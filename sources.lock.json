@@ -225,7 +225,7 @@
       "executable": false
     },
     "deploy.json": {
-      "sha256": "9611995c521ae3b975a71d3ddaa617b0502eb3d49bb5ec8112b767f94607a8bd",
+      "sha256": "84484c14e6c0d4416a7c770916521c9bcb336818a459daa63d89dc20443641ae",
       "executable": false
     },
     "docs/backup-and-restore.md": {
