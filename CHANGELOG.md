@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5
+
+- Release carries the site bundle.
+
 ## 0.1.4
 
 - Release Larder on current Base with the exact rer 0.2.134 pin; the public demo now redeploys on each published release.
