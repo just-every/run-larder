@@ -750,7 +750,7 @@ const minuteOccupancy = operations => {
 }
 
 test('CAP-001 persisted overnight holiday calendars, breaks, outages, efficiency and parallel named machine intervals survive archive restore', async t => {
-  const h = await installation(); t.after(() => h.close())
+  const h = await installation({ now: scheduleNow }); t.after(() => h.close())
   const w = await workshop(h), owner = (await h.state()).actor, other = await h.person('capacity-one@example.test', 'operator')
   const planner = await h.person('capacity-planner@example.test', 'planner')
   await h.command('capacity.labor', capacityCalendar('Night team', { operatorIds: [owner.id, other.id], skills: ['cutting'] }))
@@ -785,7 +785,7 @@ test('CAP-001 persisted overnight holiday calendars, breaks, outages, efficiency
   await h.command('capacity.machine', { ...definition, id: machine.id, version: 1 }, { error: 'STALE' })
   await h.command('capacity.machine', { ...definition, name: 'Invalid zone', timeZone: 'Moon/Crater' }, { error: 'INPUT' })
   let changed = await finite(h, '2026-11-26T00:00:00Z'); assert.ok(changed.operations.every(o => o.startsAt !== plan.operations.find(p => p.key === o.key).startsAt || o.endsAt !== plan.operations.find(p => p.key === o.key).endsAt))
-  const hold = await h.command('maintenance.create', { workCentre: 'Bench', kind: 'breakdown', expectedReturnAt: new Date(Date.now() + 3600000).toISOString(), repairOwner: 'synthetic-larder-19 repair owner', note: 'synthetic-larder-20 unavailable machine until explicit release' })
+  const hold = await h.command('maintenance.create', { workCentre: 'Bench', kind: 'breakdown', expectedReturnAt: '2026-11-26T01:00:00Z', repairOwner: 'synthetic-larder-19 repair owner', note: 'synthetic-larder-20 unavailable machine until explicit release' })
   assert.equal((await finite(h, '2026-11-26T00:00:00Z')).counts.unscheduled, 3, 'unreleased equipment remains unavailable beyond its ETA')
   await h.command('maintenance.release', { maintenanceId: hold.id, version: hold.version, note: 'synthetic-larder-21 inspected repair', evidence: evidence('synthetic-larder-22 repair evidence') })
   let datedMachine = await h.command('capacity.machine', { ...machine, effectiveTo: '2026-11-24', reason: 'synthetic-larder-33 calendar no longer effective' })
