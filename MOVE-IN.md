@@ -71,7 +71,7 @@ Larder uses `PartNumber` as the SKU, `PartDescription` as the name, `UOM` as the
 
 The preview lists rejected rows by their starting line and names the columns kept in the original CSV only, including part details, PO item type, custom fields and tracking counters. Owners and managers can retrieve the original CSV and digest in **Settings → Business archive**. `fixtures/fishbowl/Part.csv` is a test fixture based on the published Part column reference.
 
-Review the proposed items and have an owner or manager commit the batch. The same file can be uploaded again without creating duplicate parts. This export brings in catalogue items. Product records, inventory quantities and values, BOMs and orders require their own exports.
+Review the proposed items and have an owner or manager commit the batch. If the preview reports a batch size limit, split the CSV at record boundaries and copy the column headers into each smaller file. The same file can be uploaded again without creating duplicate parts. This export brings in catalogue items. Product records, inventory quantities and values, BOMs and orders require their own exports.
 
 ## Source history (MOVE-008)
 

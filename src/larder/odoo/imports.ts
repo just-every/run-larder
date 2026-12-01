@@ -25,14 +25,15 @@ export const MAPPING = 'odoo-import-compatible-1'
 const mappings = { odoo: MAPPING, katana: 'katana-csv-1' }
 type Kit = keyof typeof mappings
 const LIMIT = 1536 * 1024
-function checkMrpeasyBatchSize(batch: Row) {
-  // D1 caps statement bindings at 2 MB. Publication binds this record as a
-  // JSON string inside a JSON array and adds the UUID and version of each
-  // created item. Leave room for approval, undo and statement metadata.
-  const packedSize = new TextEncoder().encode(JSON.stringify(JSON.stringify(batch))).length
-  if (packedSize + 90 * batch.plan.items.length + 8192 > 2_000_000) {
-    fail('KIT_SIZE', 'This MRPeasy export makes a move-in batch too large to save. Export smaller groups of items and preview each file separately.')
+
+function checkImportSize(batch: Row, newItems?: number) {
+  // Publication binds the record JSON inside a JSON array. Reserve space
+  // below D1's 2 MB limit for the approval, command envelope and undo reason.
+  const record = newItems === undefined ? batch : {
+    ...batch, created: Array.from({ length: newItems }, () => ({ kind: 'items', id: batch.id, version: 1 })),
   }
+  const bytes = new TextEncoder().encode(JSON.stringify([['imports', batch.id, batch.version, JSON.stringify(record)]])).length
+  if (bytes > 1_950_000) fail('KIT_SIZE', 'This move-in is too large to commit as one batch. Split the CSV into smaller files with the same headers or export smaller groups, then preview each file.')
 }
 
 const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed' && (!i.kit || i.kit === 'odoo')).map(i => i.plan.units))
@@ -75,7 +76,7 @@ function preview(c: Context, p: any) {
     const plan = mapMrpeasyItems(c.s, file, defaults), valuation = null
     const described = { ...plan.files[0], sha256: sha256(new TextEncoder().encode(file.content)), size, content: file.content }
     const batch = row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: MRPEASY_ITEMS_MAPPING, files: [described], defaults, opening: null, currency: usdCurrency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: { products: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
-    checkMrpeasyBatchSize(batch)
+    checkImportSize(batch, plan.items.length)
     return batch
   }
   const label = text(p.label, 'label', 200)
@@ -93,11 +94,13 @@ function preview(c: Context, p: any) {
       asOf,
     }
     const { plan, valuation, fingerprint } = stageKatana(c.s, files[0], katana)
-    return row(c, 'imports', {
+    const batch = row(c, 'imports', {
       label, kit: 'katana', katana, mappingVersion: KATANA_MAPPING, files: describeFiles(files, plan.files), opening: null, currency: null,
       valuation, plan, fingerprint, counts: { products: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped,
       unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id,
     })
+    checkImportSize(batch, plan.items.length)
+    return batch
   }
   const common = { label, kit, status: 'previewed', preparedBy: c.actor.id }
   if (kit === 'fishbowl') {
@@ -105,7 +108,9 @@ function preview(c: Context, p: any) {
     const kind = oneOf(p.kind ?? 'buy', ['buy', 'make'] as const, 'procurement type')
     const plan = mapFishbowlParts(c.s, files[0], kind)
     const sourceVersion = optionalText(p.sourceVersion, 'Fishbowl version', 80) || null
-    return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan.files), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+    const batch = row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan.files), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+    checkImportSize(batch, plan.items.length)
+    return batch
   }
   const day = kit === 'katana' ? calendarDay : date
   const currency = sourceCurrency(p.currency, day)
@@ -114,8 +119,9 @@ function preview(c: Context, p: any) {
   const opening = plan.openings.length || hasStock ? { countedOn: day(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
   const described = describeFiles(files, plan.files)
   const valuation = opening ? valueStock(opening.countedOn) : null
-  return row(c, 'imports', { label, kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: previewFingerprint(plan, valuation, itemVersions), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
-
+  const batch = row(c, 'imports', { label, kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: previewFingerprint(plan, valuation, itemVersions), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+  checkImportSize(batch)
+  return batch
 }
 
 function describeFiles(files: MoveInFile[], metadata: { name: string; model: string; rows: number }[]) {
@@ -194,7 +200,6 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       const before = structuredClone(c.s)
       if (staged.kit === 'mrpeasy') {
         if (!staged.plan.items.length) fail('INPUT', 'There are no new MRPeasy items to commit.')
-        checkMrpeasyBatchSize(batch)
         for (const item of staged.plan.items) saveItem(c, item, batch.id)
       } else if (staged.kit === 'katana-catalogue') {
         if (!staged.plan.items.length) fail('NO_CHANGES', 'This Katana preview has no new items to commit.')
@@ -204,7 +209,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
 
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
-      return bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
+      bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
+      checkImportSize(batch)
+      return batch
     }
     case 'import.undo': {
       approver(c, ['manager'])
@@ -307,23 +314,27 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     matchesCount(n) { return sql('(SELECT COUNT(*) FROM larder_import_graphs)=?', n) },
   }
   const namespace = batch.kit ?? 'odoo'
+  const operationKey = 'larder:' + batch.id
+  const job = await db.prepare("SELECT id,principal_id FROM ik_jobs WHERE operation_key=? AND destination='larder' AND namespace=?")
+    .bind(operationKey, namespace).first<{ id: string; principal_id: string }>()
+  // Older jobs may be bound to the role which published them. The current
+  // owner or manager still has to pass the live authorization predicate.
+  const principalId = job && ['role:owner', 'role:manager'].includes(job.principal_id) ? job.principal_id : 'role:move-in-manager'
   const context: D1ImportContext = {
-    destination: 'larder', namespace, mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
+    destination: 'larder', namespace, mappingVersion: batch.mappingVersion, operationKey, batchSize: 1000,
     storage: { database: db, targets },
     // Owners and managers share move-in custody. The predicate still checks
     // the acting person's live session and role for each write.
-    authorization: { principalId: batch.kit === 'katana' ? 'role:move-in-manager' : 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
+    authorization: { principalId, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
   if (undo) {
-    const job = await db.prepare('SELECT id FROM ik_jobs WHERE operation_key=?').bind(context.operationKey).first<{ id: string }>()
     if (!job) fail('IMPORT_JOURNAL', 'The move-in journal is missing.')
     const done = await undoD1Import(job!.id, context)
     if (done.state !== 'undone') fail('IMPORT_PUBLICATION', 'The undo did not finish. Send the same command again.')
     return
   }
-  const pending = await db.prepare('SELECT id FROM ik_jobs WHERE operation_key=?').bind(context.operationKey).first<{ id: string }>()
-  if (pending) {
-    const done = await applyD1ImportBatches(pending.id, context)
+  if (job) {
+    const done = await applyD1ImportBatches(job.id, context)
     if (done.state !== 'completed') fail('IMPORT_PUBLICATION', 'The move-in did not finish. Send the same command again.')
     return
   }
@@ -340,7 +351,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
   }
   const plan = await planD1Import(source, { version: batch.mappingVersion, map: () => ({ effects: [{ targetKind: 'batch', targetId: batch.id, value: descriptor as any }] }) } as any, context)
   context.reviewedFingerprint = plan.fingerprint
-  const job = await createD1ImportJob(plan, context)
-  const done = await applyD1ImportBatches(job.id, context)
+  const created = await createD1ImportJob(plan, context)
+  const done = await applyD1ImportBatches(created.id, context)
   if (done.state !== 'completed') fail('IMPORT_PUBLICATION', 'The move-in did not finish. Send the same command again.')
 }

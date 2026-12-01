@@ -103,7 +103,14 @@ const checkFishbowlPartCSVRefusesInvalidFilesStale = ['MOVE-003 Fishbowl Part CS
   const file = await readParts()
   await previewParts(h, { ...file, content: 'PartNumber,PartDescription\n001,Part\n' }, {}, { error: 'KIT_SHAPE' })
   await previewParts(h, { ...file, content: file.content + '"unclosed' }, {}, { error: 'CSV' })
+  const oversized = 'PartNumber,PartDescription,UOM,PartType,PartDetails\n' + Array.from({ length: 8000 }, (_, index) =>
+    `S${index},Stock item ${index},ea,Inventory,${'shop notes '.repeat(8)}\n`).join('')
+  assert.ok(Buffer.byteLength(oversized) < 1.5 * 1024 * 1024)
+  const refusal = await previewParts(h, { ...file, content: oversized }, {}, { error: 'KIT_SIZE' })
+  assert.match(refusal.error.message, /Split the CSV into smaller files/)
   assert.deepEqual((await h.state()).imports, [])
+  assert.deepEqual((await h.state()).items, [])
+  assert.equal((await h.db.prepare('SELECT count(*) AS count FROM ik_jobs').first()).count, 0)
 
   const preview = await previewParts(h, file)
   const existing = await h.command('item.save', { sku: '00043', name: 'Existing blank', baseUnit: 'each' })
@@ -112,7 +119,8 @@ const checkFishbowlPartCSVRefusesInvalidFilesStale = ['MOVE-003 Fishbowl Part CS
 
   const fresh = await previewParts(h, file)
   assert.match(fresh.skipped.find(r => r.sourceId === '00043').reason, /already exists/)
-  const committed = await h.command('import.commit', review(fresh))
+  const manager = await h.person('fishbowl-undo-manager@example.test', 'manager')
+  const committed = await manager.run('import.commit', review(fresh))
   const undone = await h.command('import.undo', { importId: committed.id, version: committed.version, reason: 'Re-export correct parts' })
   assert.equal(undone.status, 'undone')
   assert.deepEqual((await h.state()).items.map(i => i.id), [existing.id])
