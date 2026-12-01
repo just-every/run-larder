@@ -31,6 +31,7 @@ export function operationReadiness(s: LarderState, w: Rec, step: any) {
 export function WorkOperations({ larder, w, sequence: onlySequence }: { larder: Larder; w: Rec; sequence?: number }) {
   const s = larder.state!, actor = s.actor, operate = can(s, ['manager', 'production', 'operator']), released = w.status === 'released'
   const states: any[] = w.operationStates ?? []
+  const clockedSteps = new Set(rows(s, 'timeEntries').filter(entry => entry.workOrderId === w.id).map(entry => entry.sequence))
   if (!w.routing?.length) return null
   return <section aria-label="Pinned operation tasks">
     <h3>Operation tasks · BOM revision {w.bomRevision}</h3>
@@ -111,7 +112,7 @@ export function WorkOperations({ larder, w, sequence: onlySequence }: { larder: 
         {task.events?.length > 0 && <details><summary>Step {sequence} execution history</summary><ul className="history">{task.events.map((event: any, i: number) => <li key={i}>{words(event.type)} · {personName(s, event.by)} · {when(event.at)} · station {event.station || 'not recorded'} · {event.reason}</li>)}</ul></details>}
         {released && <WorkDowntime larder={larder} w={w} task={task} sequence={sequence} />}
         {released && <WorkLedgerControls larder={larder} w={w} task={task} sequence={sequence} />}
-        {released && <TimeClock larder={larder} w={w} sequence={sequence} />}
+        {(released || clockedSteps.has(sequence)) && <TimeClock larder={larder} w={w} sequence={sequence} />}
       </fieldset>
     })}
   </section>

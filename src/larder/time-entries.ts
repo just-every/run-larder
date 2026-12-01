@@ -7,17 +7,21 @@
 import { decimal, format, SCALE } from './decimal'
 import { fail } from './problem'
 import { allow, approver } from './roles'
+import { effectiveScope, scopeOf, type Scope } from './scope'
+import { refuseHidden, visibleState } from './scope-view'
+import { maxClockSpan, maxRecoverySegments } from './time-clock-limits'
 import { timestamp } from './timestamp'
 import { bump, fresh, get, newId, oneOf, text, row, type Context, type Row, type State } from './model'
 
 export const phases = ['setup', 'run', 'cleanup'] as const
 const pauseReasons = ['breakdown', 'waiting-material', 'changeover', 'quality', 'break', 'other'] as const
-const longest = 16 * 3600000
+type Segment = { startedAt: string; stoppedAt: string }
 
 const ms = (v: string) => Date.parse(v)
 // The intervals an entry actually worked: its span minus pauses.
 const worked = (e: Row, stop = e.stoppedAt) => Math.max(0, ms(stop) - ms(e.startedAt) - (e.pauses ?? []).reduce((n: number, p: any) => n + Math.max(0, Math.min(ms(p.stoppedAt ?? stop), ms(stop)) - Math.max(ms(p.startedAt), ms(e.startedAt))), 0))
 const live = (e: Row) => e.status === 'open' || e.status === 'paused'
+const overlong = (e: Row, now: string) => live(e) && ms(now) - ms(e.startedAt) > maxClockSpan
 
 // Is this instant inside a locked period?
 export const locked = (s: State, at: string) => s.timeLocks.find(l => l.status === 'locked' && at.slice(0, 10) <= l.through)
@@ -25,6 +29,34 @@ export const locked = (s: State, at: string) => s.timeLocks.find(l => l.status =
 // The person already on something else during [from, to) (an open entry runs to now).
 function overlapping(s: State, operatorId: string, from: string, to: string | null, now: string, except?: string) {
   return s.timeEntries.find(e => e.operatorId === operatorId && e.id !== except && e.status !== 'withdrawn' && ms(e.startedAt) < ms(to ?? now) && ms(e.stoppedAt ?? now) > ms(from))
+}
+
+function checkScope(s: State, entry: Row, scope: Scope) {
+  if (scope.locations !== null) refuseHidden(entry.id, visibleState(s, scope).hidden)
+}
+
+function checkSpan(c: Context, entry: Row, { startedAt, stoppedAt }: Segment) {
+  if (ms(stoppedAt) <= ms(startedAt)) fail('IMPOSSIBLE', 'The stop must be after the start.')
+  if (ms(stoppedAt) > ms(c.now)) fail('IMPOSSIBLE', 'A stop cannot be in the future.')
+  if (ms(stoppedAt) - ms(startedAt) > maxClockSpan) fail('IMPOSSIBLE', 'One entry cannot span more than sixteen hours.')
+  const l = locked(c.s, startedAt) ?? locked(c.s, entry.startedAt)
+  if (l) fail('PERIOD_LOCKED', `The period through ${l.through} is locked; accounts must reopen it first.`, { lockId: l.id })
+  if (overlapping(c.s, entry.operatorId, startedAt, stoppedAt, c.now, entry.id)) fail('OVERLAP', 'This person has other recorded time in that span; one person cannot work two things at once.')
+}
+
+function checkRecovery(c: Context, entry: Row, segments: Segment[]) {
+  if (!overlong(entry, c.now)) fail('STATE', 'Only an open clock entry over sixteen hours can be recovered in segments.')
+  for (const [i, segment] of segments.entries()) {
+    checkSpan(c, entry, segment)
+    if (i > 0 && segments[i - 1].stoppedAt > segment.startedAt) fail('OVERLAP', 'Worked segments cannot overlap one another.')
+    if (entry.pauses.some((pause: Row) => pause.startedAt < segment.stoppedAt && (pause.stoppedAt ?? c.now) > segment.startedAt))
+      fail('OVERLAP', 'A worked segment overlaps a recorded pause. Enter only the time worked.')
+  }
+}
+
+function requireRecovery(entry: Row, now: string) {
+  if (overlong(entry, now))
+    fail('IMPOSSIBLE', 'This entry has run longer than sixteen hours. Submit the actual worked segments for supervisor approval.', { recoverEntryId: entry.id })
 }
 
 export function timeEntries(c: Context, type: string, p: any): Row | undefined {
@@ -43,16 +75,31 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   if (!['time.start', 'time.pause', 'time.resume', 'time.stop', 'time.correct', 'time.decide'].includes(type)) return
   if (type === 'time.decide') {
     // A supervisor decides a correction with a reason; the person who asked never decides their own.
-    const entry = get(c.s, 'timeEntries', p.entryId, 'time entry'), request = entry.corrections?.find((x: any) => x.id === p.correctionId) ?? fail('NOT_FOUND', 'Choose the correction to decide.')
+    allow(c, ['manager'])
+    const entry = get(c.s, 'timeEntries', p.entryId, 'time entry')
+    checkScope(c.s, entry, scopeOf(c.actor))
+    const request = entry.corrections?.find((x: any) => x.id === p.correctionId) ?? fail('NOT_FOUND', 'Choose the correction to decide.')
     approver(c, ['manager'], request.requestedBy)
     if (entry.operatorId === c.actor.id && c.actor.role !== 'owner') fail('FORBIDDEN', 'A person never approves a correction to their own time.')
     if (request.status !== 'pending') fail('STATE', 'This correction was already decided.')
     const decision = oneOf(p.decision, ['approve', 'decline'] as const, 'decision'), reason = text(p.reason, 'decision reason', 400)
     if (decision === 'approve') {
-      const l = locked(c.s, request.startedAt) ?? locked(c.s, entry.startedAt)
-      if (l) fail('PERIOD_LOCKED', `The period through ${l.through} is locked; accounts must reopen it first.`, { lockId: l.id })
-      if (overlapping(c.s, entry.operatorId, request.startedAt, request.stoppedAt, c.now, entry.id)) fail('OVERLAP', 'This person has other recorded time in that span; one person cannot work two things at once.')
-      Object.assign(entry, { startedAt: request.startedAt, stoppedAt: request.stoppedAt, status: 'closed', corrected: true })
+      if (request.segments) {
+        const preparer = c.s.roles.find(r => r.id === request.requestedBy)
+        if (preparer && request.requestedBy !== c.actor.id)
+          checkScope(c.s, entry, effectiveScope(preparer, c.s.customRoles.find(r => r.id === preparer.customRoleId), c.s.locations))
+        checkRecovery(c, entry, request.segments)
+        const { workOrderId, reference, sequence, operatorId, phase, station } = entry
+        for (const segment of request.segments) row(c, 'timeEntries', {
+          workOrderId, reference, sequence, operatorId, phase, station, ...segment, status: 'closed',
+          pauses: [], corrections: [], corrected: true, recoveredFromEntryId: entry.id,
+        })
+        Object.assign(entry, { status: 'withdrawn', recoveryId: request.id })
+      } else {
+        requireRecovery(entry, c.now)
+        checkSpan(c, entry, request as Segment)
+        Object.assign(entry, { startedAt: request.startedAt, stoppedAt: request.stoppedAt, status: 'closed', corrected: true })
+      }
     }
     Object.assign(request, { status: decision === 'approve' ? 'approved' : 'declined', decidedBy: c.actor.id, decidedAt: c.now, decisionReason: reason })
     return bump(entry, {})
@@ -85,20 +132,32 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   }
   if (type === 'time.stop') {
     if (!live(entry)) fail('DUPLICATE', 'This entry is already stopped.')
-    if (ms(c.now) - ms(entry.startedAt) > longest) fail('IMPOSSIBLE', 'This entry has run longer than sixteen hours; ask a supervisor to correct it.')
+    requireRecovery(entry, c.now)
     return bump(entry, { status: 'closed', stoppedAt: c.now, pauses: entry.pauses.map((x: any) => x.stoppedAt ? x : { ...x, stoppedAt: c.now }) })
   }
   // time.correct: a missed or wrong stop (or start) is asked for with a reason and decided by a supervisor.
   if (entry.operatorId !== c.actor.id && !['owner', 'manager'].includes(c.actor.role)) fail('FORBIDDEN', 'Ask for corrections only to your own time; a supervisor may correct anyone\'s.')
-  const startedAt = p.startedAt === undefined ? entry.startedAt : timestamp(p.startedAt, 'start time'), stoppedAt = timestamp(p.stoppedAt, 'stop time')
-  if (ms(stoppedAt) <= ms(startedAt)) fail('IMPOSSIBLE', 'The stop must be after the start.')
-  if (ms(stoppedAt) > ms(c.now)) fail('IMPOSSIBLE', 'A stop cannot be in the future.')
-  if (ms(stoppedAt) - ms(startedAt) > longest) fail('IMPOSSIBLE', 'One entry cannot span more than sixteen hours.')
-  if (overlapping(c.s, entry.operatorId, startedAt, stoppedAt, c.now, entry.id)) fail('OVERLAP', 'This person has other recorded time in that span; one person cannot work two things at once.')
-  const l = locked(c.s, startedAt) ?? locked(c.s, entry.startedAt)
-  if (l) fail('PERIOD_LOCKED', `The period through ${l.through} is locked; accounts must reopen it first.`, { lockId: l.id })
-  if (entry.corrections.some((x: any) => x.status === 'pending')) fail('STATE', 'Decide the pending correction first.')
-  return bump(entry, { corrections: [...entry.corrections, { id: newId(), startedAt, stoppedAt, reason: text(p.reason, 'correction reason', 400), requestedBy: c.actor.id, requestedAt: c.now, status: 'pending' }] })
+  checkScope(c.s, entry, scopeOf(c.actor))
+  if (entry.status === 'withdrawn') fail('STATE', 'This original clock has already been recovered.')
+  if (entry.corrections.some((x: Row) => x.status === 'pending')) fail('STATE', 'Decide the pending correction first.')
+  let corrected: Segment | { segments: Segment[] }
+  if (p.segments !== undefined) {
+    if (!Array.isArray(p.segments) || p.segments.length < 1 || p.segments.length > maxRecoverySegments || p.startedAt !== undefined || p.stoppedAt !== undefined)
+      fail('INPUT', `Enter one to ${maxRecoverySegments} worked segments with a start and stop for each.`)
+    const segments: Segment[] = p.segments.map((value: any) => ({
+      startedAt: timestamp(value?.startedAt, 'segment start'),
+      stoppedAt: timestamp(value?.stoppedAt, 'segment stop'),
+    }))
+    segments.sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+    checkRecovery(c, entry, segments)
+    corrected = { segments }
+  } else {
+    requireRecovery(entry, c.now)
+    const span = { startedAt: p.startedAt === undefined ? entry.startedAt : timestamp(p.startedAt, 'start time'), stoppedAt: timestamp(p.stoppedAt, 'stop time') }
+    checkSpan(c, entry, span)
+    corrected = span
+  }
+  return bump(entry, { corrections: [...entry.corrections, { id: newId(), ...corrected, reason: text(p.reason, 'correction reason', 400), requestedBy: c.actor.id, requestedAt: c.now, status: 'pending' }] })
 }
 
 // Closed entries priced at the rate in force when each began; an unknown rate stays unknown.
@@ -110,8 +169,9 @@ export function timeCosts(s: State) {
       const calendar = s.laborCalendars.find(l => [...(l.history ?? []), l].filter((v: any) => (v.updatedAt ?? v.createdAt) <= at).sort((a: any, b: any) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) || b.version - a.version)[0]?.operatorIds.includes(e.operatorId))
       return s.laborRates.filter(r => r.laborId === calendar?.id).flatMap(r => [...(r.history ?? []), r]).filter(r => (r.updatedAt ?? r.createdAt) <= at).sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) || b.version - a.version)[0]
     }
-    const rate = priced(e.startedAt) ?? priced(e.createdAt)
+    const original = e.recoveredFromEntryId ? s.timeEntries.find(parent => parent.id === e.recoveredFromEntryId) : e
+    const retained = priced(e.startedAt), rate = retained ?? (original && priced(original.createdAt))
     const cost = (r: string) => format((BigInt(milliseconds) * decimal(r) + 1800000n) / 3600000n)
-    return { entryId: e.id, workOrderId: e.workOrderId, reference: e.reference, sequence: e.sequence, phase: e.phase, operatorId: e.operatorId, startedAt: e.startedAt, stoppedAt: e.stoppedAt, corrected: Boolean(e.corrected), rateId: rate?.id ?? null, rateVersion: rate?.version ?? null, activeMilliseconds: milliseconds, hours: format((BigInt(milliseconds) * SCALE + 1800000n) / 3600000n), hourlyRate: rate?.hourlyRate ?? null, burdenRate: rate?.burdenRate ?? null, laborCost: rate ? cost(rate.hourlyRate) : null, burdenCost: rate ? cost(rate.burdenRate) : null, currency: 'USD', basis: rate ? 'Clocked time minus recorded pauses at the retained rate in force at the entry start; costing evidence only, never payroll.' : 'No retained rate in force when the entry started; cost unknown.' }
+    return { entryId: e.id, ...(e.recoveredFromEntryId ? { recoveredFromEntryId: e.recoveredFromEntryId } : {}), workOrderId: e.workOrderId, reference: e.reference, sequence: e.sequence, phase: e.phase, operatorId: e.operatorId, startedAt: e.startedAt, stoppedAt: e.stoppedAt, corrected: Boolean(e.corrected), rateId: rate?.id ?? null, rateVersion: rate?.version ?? null, activeMilliseconds: milliseconds, hours: format((BigInt(milliseconds) * SCALE + 1800000n) / 3600000n), hourlyRate: rate?.hourlyRate ?? null, burdenRate: rate?.burdenRate ?? null, laborCost: rate ? cost(rate.hourlyRate) : null, burdenCost: rate ? cost(rate.burdenRate) : null, currency: 'USD', basis: retained ? 'Worked time at the retained rate in force at the entry start. Costing only.' : rate ? 'Costing assumption: no historical rate at the worked start. Using the retained rate when first clocked.' : 'No retained rate in force when the entry started or was first clocked. Cost unknown.' }
   })
 }

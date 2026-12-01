@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { installation } from './harness.mjs'
+import { overlongClock } from './time-recovery-fixture.mjs'
 
 test('FLOOR-007 broken-tool pause, supervisor notice/ack, real intervals, progress history and unchanged physical completion', async t => {
   const h = await installation(); t.after(() => h.close())
@@ -157,4 +158,78 @@ test('FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop 
   assert.ok(audit.entries.some(e => e.commandType === 'time.decide' && e.actorId === manager.id && e.reason === 'Checked against the shift sheet'))
   assert.ok(['time.start', 'time.pause', 'time.resume', 'time.stop', 'time.correct'].every(type => audit.entries.some(e => e.commandType === type)))
   await h.invariant()
+})
+
+test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and cost each segment once', async t => {
+  const { h, operator, manager, accounts, work, start, original, segments, span } = await overlongClock(fn => t.after(fn))
+  const entryId = original.id
+  const refused = await operator.run('time.stop', { entryId }, { error: 'IMPOSSIBLE' })
+  assert.equal(refused.error.details.recoverEntryId, entryId)
+  assert.deepEqual((await h.state()).timeEntries.find(e => e.id === entryId), original)
+  await operator.run('time.correct', { entryId, ...segments[1], reason: 'Only one part of the shift' }, { error: 'IMPOSSIBLE' })
+  const request = { entryId, reason: 'Three intervals confirmed against station logs', segments }
+  const submit = (times, error) => operator.run('time.correct', { ...request, segments: times }, { error })
+  await submit([], 'INPUT')
+  await submit([span(11, 8, 7)], 'IMPOSSIBLE')
+  await submit([span(12, 10, 11)], 'IMPOSSIBLE')
+  await submit([span(11, 1, 18)], 'IMPOSSIBLE')
+  await submit([segments[0], span(10, 16, 18)], 'OVERLAP')
+  await submit([span(10, 7, 9)], 'OVERLAP')
+  await submit([span(11, 11, 14)], 'OVERLAP')
+  await submit([span(12, 7, 8)], 'OVERLAP')
+  const lockPeriod = () => accounts.run('time.lock', { through: '2026-10-10', reason: 'Close prior day' })
+  const reopen = lock => accounts.run('time.reopen', { lockId: lock.id, version: lock.version, reason: 'Review shift evidence' })
+  const firstLock = await lockPeriod()
+  const blocked = await submit(segments, 'PERIOD_LOCKED')
+  assert.equal(blocked.error.details.lockId, firstLock.id)
+  await reopen(firstLock)
+
+  const asked = await operator.run('time.correct', { ...request, segments: [...segments].reverse() })
+  const correction = asked.corrections[0]
+  assert.deepEqual([correction.status, correction.requestedBy, correction.segments], ['pending', operator.id, segments])
+  await operator.run('time.correct', request, { error: 'STATE' })
+  await operator.run('time.start', start, { error: 'DUPLICATE' })
+  const costs = async () => (await h.request('/api/larder/scheduling/labor-costs', { as: manager.cookie })).json()
+  assert.equal((await costs()).entries.filter(e => e.phase === 'run').length, 0)
+  const decide = { entryId, correctionId: correction.id, decision: 'approve', reason: 'Verified all three actual intervals' }
+  await operator.run('time.decide', decide, { error: 'FORBIDDEN' })
+  const lock = await lockPeriod()
+  await manager.run('time.decide', decide, { error: 'PERIOD_LOCKED' })
+  assert.equal((await costs()).entries.filter(e => e.phase === 'run').length, 0)
+  await reopen(lock)
+
+  const options = { commandId: crypto.randomUUID() }
+  const approved = await manager.run('time.decide', decide, options)
+  assert.deepEqual([approved.status, approved.startedAt, approved.stoppedAt, approved.pauses], ['withdrawn', original.startedAt, original.stoppedAt, original.pauses])
+  assert.equal(approved.recoveryId, correction.id)
+  assert.deepEqual([approved.corrections[0].status, approved.corrections[0].decidedBy], ['approved', manager.id])
+  assert.deepEqual(await manager.run('time.decide', decide, options), approved)
+  await manager.run('time.decide', decide, { error: 'STATE' })
+  const next = await operator.run('time.start', start)
+  assert.notEqual(next.id, entryId)
+  assert.equal(next.status, 'open')
+  await operator.run('wo.operation.complete', { workOrderId: work.id, version: work.version, sequence: 1, reason: 'Completed drill operation' })
+  const allCosts = await costs()
+  assert.ok(allCosts.rows.every(e => e.workOrderId !== work.id), 'operation timestamps do not add a second cost')
+  const recorded = allCosts.entries.filter(e => e.workOrderId === work.id && e.phase === 'run').sort((a, b) => a.startedAt.localeCompare(b.startedAt))
+  assert.deepEqual(recorded.map(e => [e.startedAt, e.stoppedAt, e.hours, e.laborCost, e.burdenCost, e.rateVersion]), [
+    [segments[0].startedAt, segments[0].stoppedAt, '4', '160', '40', 1],
+    [segments[1].startedAt, segments[1].stoppedAt, '4', '160', '40', 1],
+    [segments[2].startedAt, segments[2].stoppedAt, '10', '600', '150', 2],
+  ])
+  assert.ok(recorded.every(e => e.recoveredFromEntryId === entryId && e.entryId !== entryId))
+  assert.match(recorded[0].basis, /Costing assumption/)
+  assert.match(recorded[1].basis, /retained rate in force/)
+  const audit = await (await h.request('/api/larder/audit?domain=time&kind=timeEntries&limit=100')).json()
+  assert.equal(audit.entries.filter(e => e.commandType === 'time.decide' && e.actorId === manager.id).length, 4)
+  await h.restart()
+  assert.deepEqual((await costs()).entries.filter(e => e.phase === 'run').sort((a, b) => a.startedAt.localeCompare(b.startedAt)), recorded)
+  const archive = await (await h.request('/api/larder/archive')).json()
+  assert.deepEqual(archive.records.timeEntries.find(e => e.id === entryId), approved)
+  assert.deepEqual(archive.records.timeEntries.filter(e => e.recoveredFromEntryId === entryId).map(e => e.id).sort(), recorded.map(e => e.entryId).sort())
+  const restored = await installation(); t.after(() => restored.close())
+  const result = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(result.status, 200, await result.text())
+  const restoredCosts = await (await restored.request('/api/larder/scheduling/labor-costs')).json()
+  assert.deepEqual(restoredCosts.entries.filter(e => e.phase === 'run').sort((a, b) => a.startedAt.localeCompare(b.startedAt)), recorded)
 })

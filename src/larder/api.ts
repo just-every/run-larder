@@ -178,7 +178,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
     // A recorded outcome that names a location the member has since lost stays closed to them.
-    if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
+    const scope = scopeOf(actor)
+    if (scope.locations !== null) {
+      const state = await load(env.DB)
+      const hidden = type === 'time.correct' || type === 'time.decide' ? visibleState(state, scope).hidden : hiddenLocations(state, scope)
+      if (names(previous.result, hidden)) forbidden('This outcome involves a location outside your location scope.')
+    }
     return respond(previous)
   }
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
