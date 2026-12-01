@@ -105,6 +105,7 @@ test('AUTO-002 Today configures, displays and snoozes in-app alerts', async ({ p
   await snooze.getByLabel('Snooze for (minutes)', { exact: true }).fill('45')
   await save(page, snooze, 'Snooze escalation')
   await expect(occurrence.getByText(/^Snoozed until /)).toBeVisible()
+  expect(await card.evaluate(element => element.scrollWidth)).toBeLessThanOrEqual(390)
   await command(page, 'receipt.create', { poId: po.id, supplierReference: 'Alert receipt', lines: [
     { lineId: po.lines[0].id, locationId: loc.id, quantity: '1', inspection: 'accept' },
   ] })

@@ -20,7 +20,7 @@ function AlertPolicy({ larder, kind, policy }: { larder: Larder; kind: keyof typ
     ...roles.filter(role => role !== 'agent').map(role => ({ value: `role:${role}`, label: `Role · ${words(role)}` })),
   ]
   const profile = rows(s, 'businessProfiles')[0]
-  return <details className="proposal">
+  return <details>
     <summary>{title} · {policy ? (policy.enabled ? 'Enabled' : 'Paused') : 'Set up'}</summary>
     <p className="muted">{kind === 'low-stock'
       ? <>Uses free, usable stock at each location and the highest of its reorder point, safety stock and minimum. Set these quantities in <a href="#more/setup">Catalog CSV</a>.</>
@@ -56,21 +56,21 @@ export function ScheduledAlerts({ larder }: { larder: Larder }) {
   const policies = rows(s, 'alertPolicies'), open = rows(s, 'alertOccurrences').filter(entry => !entry.closedAt)
   const active = mine.filter(entry => !entry.closedAt), closed = mine.filter(entry => entry.closedAt)
   if (!s.canManageAlerts && !mine.length) return null
-  const notices = (entries: Rec[]) => <ul className="queue">{entries.map(entry => <li key={entry.id}>
+  const notices = (entries: Rec[]) => <ul className="queue alert-list">{entries.map(entry => <li key={entry.id}>
     <Chip tone={entry.stage === 'escalation' ? 'bad' : 'warn'}>{words(entry.stage)}</Chip>{' '}<SourceLink source={entry.source} />
-    <small className="muted">{when(entry.at)}{entry.closedAt && ` · ${entry.closure === 'restored' ? 'Stopped on restore' : 'Resolved'} ${when(entry.closedAt)}`}</small>
+    <small className="muted"><time dateTime={entry.at}>{when(entry.at)}</time>{entry.closedAt && ` · ${entry.closure === 'restored' ? 'Stopped on restore' : 'Resolved'} ${when(entry.closedAt)}`}</small>
   </li>)}</ul>
-  return <Card title="In-app alerts">
+  return <Card title="In-app alerts" className="alerts">
     {active.length ? notices(active) : <Empty>No open alerts assigned to you.</Empty>}
-    {closed.length > 0 && <details className="proposal"><summary>Alert history ({closed.length})</summary>{notices(closed)}</details>}
-    {s.canManageAlerts && <details className="proposal">
+    {closed.length > 0 && <details><summary>Alert history ({closed.length})</summary>{notices(closed)}</details>}
+    {s.canManageAlerts && <details>
       <summary>Manage alert policies</summary>
       {Object.entries(labels).map(([kind]) => <AlertPolicy key={kind} larder={larder} kind={kind as keyof typeof labels} policy={policies.find(p => p.kind === kind)} />)}
       {policies.some(p => p.enabled) && <div className="actions"><button type="button" className="button" disabled={larder.busy} onClick={async () => {
         const result = await larder.run('alert.check', {})
         if (result) larder.setNotice(`Recorded ${result.recorded.initial} new alerts and ${result.recorded.escalated} escalations.`)
       }}>Check for due alerts</button></div>}
-      {open.length > 0 && <><h3>Open alert occurrences</h3><ul className="queue">{open.map(entry => <li key={entry.id}>
+      {open.length > 0 && <><h3>Open alert occurrences</h3><ul className="queue alert-list">{open.map(entry => <li key={entry.id}>
         <SourceLink source={entry.source} />
         <small className="muted">Alerted {entry.initial.recipientIds.map((id: string) => personName(s, id)).join(', ')} · {when(entry.initial.at)}</small>
         {entry.escalation && <small className="muted">Escalated to {entry.escalation.recipientIds.map((id: string) => personName(s, id)).join(', ')} · {when(entry.escalation.at)}</small>}
