@@ -147,3 +147,17 @@ test('MOVE-003 preserves primary tracking and flags configurations Larder cannot
   await h.command('import.commit', review(preview))
   assert.deepEqual((await h.state()).items.map(({ tracking }) => tracking).sort(), ['batch', 'serial'])
 })
+
+test('MOVE-003 refuses a preview that cannot fit through atomic publication', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const content = 'PartNumber,PartDescription,UOM,PartType,PartDetails\n' + Array.from({ length: 8000 }, (_, index) =>
+    `S${index},Stock item ${index},ea,Inventory,${'shop notes '.repeat(8)}\n`).join('')
+  assert.ok(Buffer.byteLength(content) < 1.5 * 1024 * 1024)
+  const refusal = await previewParts(h, { name: 'Part.csv', content }, {}, { error: 'KIT_SIZE' })
+  assert.match(refusal.error.message, /Split the CSV into smaller files with the same headers/)
+  const state = await h.state()
+  assert.deepEqual(state.imports, [])
+  assert.deepEqual(state.items, [])
+  assert.equal((await h.db.prepare('SELECT count(*) AS count FROM ik_jobs').first()).count, 0)
+})

@@ -18,6 +18,9 @@ import { valuate } from './valuation'
 
 export const MAPPING = 'odoo-import-compatible-1'
 const LIMIT = 1536 * 1024
+// Base's D1 publisher allows 2,000,000 bytes per statement's bound values.
+// Reserve room for the approval, the undo reason and the command envelope.
+const FISHBOWL_RECORD_LIMIT = 1_950_000
 
 const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed').map(i => i.plan.units))
 const counts = (plan: any) => ({ contacts: plan.parties.length, products: plan.items.length, locations: plan.locations.length, boms: plan.boms.length, openingLines: plan.openings.reduce((n: number, o: any) => n + o.lines.length, 0), salesOrders: plan.salesOrders.length, purchaseOrders: plan.purchaseOrders.length })
@@ -40,7 +43,12 @@ function preview(c: Context, p: any) {
     const kind = oneOf(p.kind ?? 'buy', ['buy', 'make'] as const, 'procurement type')
     const plan = mapFishbowlParts(c.s, files[0], kind)
     const sourceVersion = optionalText(p.sourceVersion, 'Fishbowl version', 80) || null
-    return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+    const batch = row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+    // Commit retains the IDs for undo. Item and batch IDs are both UUIDs, so
+    // measure the published record using an ID of the same length per item.
+    const created = plan.items.map(() => ({ kind: 'items', id: batch.id, version: 1 }))
+    assertFishbowlBatchFits({ ...batch, created })
+    return batch
   }
   const currency = sourceCurrency(p.currency)
   const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
@@ -59,6 +67,13 @@ function describeFiles(files: OdooFile[], plan: { files: { name: string; model: 
 
 function fishbowlFingerprint(plan: ReturnType<typeof mapFishbowlParts>, sourceVersion: string | null) {
   return sha256(canonicalJson({ plan, sourceVersion, mappingVersion: FISHBOWL_PARTS_MAPPING }))
+}
+
+function assertFishbowlBatchFits(batch: Row) {
+  // writeSql binds the record's JSON inside a JSON array. Count the escaped
+  // bytes, including source CSV and review fields, the same way here.
+  const bytes = new TextEncoder().encode(JSON.stringify([['imports', batch.id, batch.version, JSON.stringify(batch)]])).length
+  if (bytes > FISHBOWL_RECORD_LIMIT) fail('KIT_SIZE', 'This Fishbowl move-in is too large to commit as one batch. Split the CSV into smaller files with the same headers and preview each file.')
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
@@ -114,7 +129,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       else applyPlan(c, batch, staged.plan)
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
-      return bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
+      bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
+      if (staged.kit === 'fishbowl') assertFishbowlBatchFits(batch)
+      return batch
     }
     case 'import.undo': {
       approver(c, ['manager'])

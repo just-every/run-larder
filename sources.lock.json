@@ -481,7 +481,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "81240e224d6fe49294938260a675069cb78bf52ca3ba742045b533325f573011",
+      "sha256": "208581dee976ff3583428dfd69853fdea7cd8fee92e161e1bfe5630eb046f484",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2125,7 +2125,7 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "faf4fae5f443fb26ccfddeb0bc4a5f429c7450b378b3c7b5b6784ea4d6536404",
+      "sha256": "e248c27853b56a49ec56ec7e48e6322b0919a29a6ec1d892cfac8075578a2755",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -5261,7 +5261,7 @@
       "executable": false
     },
     "tests/api/fishbowl-move-in.test.mjs": {
-      "sha256": "36cb8aba9a8f18e903c365695563b7d84c1be812e54a18469a8d0e69321b4100",
+      "sha256": "6bce9126d456a8e722ca9b76b727e11d7748ed8342aa22faf63cf1d9515080a3",
       "executable": false
     },
     "tests/api/flows.test.mjs": {
