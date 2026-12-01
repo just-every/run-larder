@@ -136,11 +136,11 @@ export function performanceReport(s: State, q = new URLSearchParams()) {
     .filter((o) => o.completedAt)
     .map((o) => {
       const booking = s.scheduleBookings
-        .filter(
-          (b) =>
-            b.approvedAt <= o.startedAt &&
-            b.operations?.some((x: any) => x.workOrderId === o.workOrderId && x.sequence === o.sequence),
-        )
+        .filter((b) => {
+          const bookedAt = b.agentDecision?.at ?? b.approvedAt
+          return typeof bookedAt === 'string' && bookedAt <= o.startedAt &&
+            b.operations?.some((x: any) => x.workOrderId === o.workOrderId && x.sequence === o.sequence)
+        })
         .at(-1)
       const slot = booking?.operations.find((x: any) => x.workOrderId === o.workOrderId && x.sequence === o.sequence)
       return { ...o, scheduledEnd: slot?.endsAt ?? null, onTime: slot ? o.completedAt <= slot.endsAt : null }

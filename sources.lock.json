@@ -1917,7 +1917,7 @@
       "executable": false
     },
     "src/larder/costing/performance.ts": {
-      "sha256": "6d6a7f18641637987d7331602ea8bb492930a6c106ed1e251f06108d4afc140b",
+      "sha256": "ddb3d47c77f3c8235636d2f3275623f477861db4acd1da6724d4a98433092731",
       "executable": false
     },
     "src/larder/costing/valuation.ts": {
@@ -5205,7 +5205,7 @@
       "executable": false
     },
     "tests/api/agent-recovery.test.mjs": {
-      "sha256": "3474c11d8978a20da2edb5f98537c876bd18dc0169362a545adac84e0450798b",
+      "sha256": "e1c4aceeb44400fbd8d515b07f4f20504512a69cea221c3fca5a3b50b6ab4bd1",
       "executable": false
     },
     "tests/api/audit-retention.test.mjs": {

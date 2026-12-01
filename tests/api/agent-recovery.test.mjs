@@ -184,4 +184,18 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
   await h.command('role.assign', {operatorId:planner.id,customRoleId:custom.id})
   assert.equal(errorCode(await adopt(args)), 'forbidden')
   assert.equal((await h.state()).scheduleBookings.length, 1)
+
+  const slot = booking.operations.find(op => op.workOrderId === job.id)
+  const operation = {workOrderId:job.id,sequence:slot.sequence}
+  let execution = await h.command('wo.operation.assign', {...operation,version:after.workOrders.find(w => w.id === job.id).version,operatorId:slot.operatorId})
+  await h.advanceClock(slot.startsAt)
+  execution = await h.command('wo.operation.start', {...operation,version:execution.version,workCentre:slot.machine,station:'Recovery bench',reason:'Start on the booked alternate'})
+  await h.advanceClock(slot.endsAt)
+  await h.command('wo.operation.complete', {...operation,version:execution.version,reason:'Recovered operation completed'})
+  const day = slot.endsAt.slice(0,10)
+  const performance = await h.request(`/api/larder/costing/performance?from=${day}&to=${day}&itemId=${job.itemId}`)
+  assert.equal(performance.status, 200)
+  const {scheduleAdherence} = (await performance.json()).metrics
+  assert.equal(scheduleAdherence.percent, '100')
+  assert.equal(scheduleAdherence.sources.find(source => source.workOrderId === job.id).scheduledEnd, slot.endsAt)
 })
