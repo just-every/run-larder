@@ -18,19 +18,35 @@ import { OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList }
 const reservedFor = (s: LarderState, orderId: string, lineId: string) => plus(...rows(s, 'reservations').filter(r => r.demandId === orderId && r.lineId === lineId).map(r => r.quantity))
 const openOf = (l: any) => minus(minus(l.quantity, l.shipped), l.cancelled)
 const statusTone = (status: string) => status === 'confirmed' || status === 'shipped' ? 'good' : status === 'part shipped' ? 'warn' : status === 'cancelled' ? 'bad' : 'neutral'
+const externalChannels = [{ value: 'shopify', label: 'Shopify' }, { value: 'amazon', label: 'Amazon (merchant-fulfilled)' }]
+const channels = [{ value: 'wholesale', label: 'Wholesale' }, ...externalChannels]
+const channelOf = (order: Rec) => order.channelImport ? order.channel : 'wholesale'
+const channelLabel = (order: Rec) => channels.find(channel => channel.value === channelOf(order))?.label
 
 export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   const s = larder.state!
   const statuses = useOrderStatusList(s, 'sales')
+  const [channel, setChannel] = useState('all')
   const order = id ? byId(s, 'salesOrders', id) : undefined
   if (order) return <OrderWorkspace larder={larder} order={order} />
-  const list = statuses.list(rows(s, 'salesOrders'))
+  const orders = rows(s, 'salesOrders')
+  const list = statuses.list(orders.filter(order => channel === 'all' || channelOf(order) === channel))
   return <div className="page">
     <header className="page-head"><p className="eyebrow">Orders</p><h1>Sales orders</h1></header>
     <WavePicking larder={larder} />
-    <Card title="Open and recent orders">{statuses.controls}{list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or move open orders in from Odoo.'}</Empty> :
-      <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Value']} numeric={[5]}>{list.map(o => <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td><td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>)}</Table>}
+    <Card title="Open and recent orders">
+      <Choose label="Sales channel" name="sales-channel" value={channel} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setChannel(e.target.value || 'all')} options={[{ value: 'all', label: 'All channels' }, ...channels]} />
+      {statuses.controls}
+      {list.length === 0 ? <Empty>{orders.length ? 'No orders match these filters.' : 'No orders yet. Save a quote or import open orders.'}</Empty> :
+        <Table head={['Order', 'Channel', 'Customer', 'Promised', 'Status', 'Materials / production', 'Remaining to ship', 'Value']} numeric={[7]}>{list.map(o => <tr key={o.id}>
+          <td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.channelImport && <small>{o.channelImport.reference}</small>}{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td>
+          <td>{channelLabel(o)}</td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td>
+          <td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
+          <td><RemainingToShip s={s} order={o} /></td>
+          <td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td>
+        </tr>)}</Table>}
     </Card>
+    <ChannelOrderImport larder={larder} />
     {can(s, ['manager', 'sales']) && <Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
       <Choose label="Customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), r => r.name)} />
       <Field label="Promise date" name="promiseDate" type="date" />
@@ -39,6 +55,36 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
     </Form></Card>}
     <ConfigureQuote larder={larder} />
   </div>
+}
+
+function RemainingToShip({ s, order }: { s: LarderState; order: Rec }) {
+  if (order.status === 'quote') return <>—</>
+  const lines = order.lines.filter((line: any) => positive(openOf(line)))
+  return lines.length ? lines.map((line: any) => <div key={line.id}>{qty(openOf(line))} {unitLabel(unitOf(s, line.itemId))} · {sku(s, line.itemId)}</div>) : <>0</>
+}
+
+function ChannelOrderImport({ larder }: { larder: Larder }) {
+  const s = larder.state!
+  const scope = (s.actor as { scope?: { locations: string[] | null; costs: boolean; removed?: string[] } }).scope
+  if (!can(s, ['manager', 'sales']) || scope?.locations != null || scope?.costs || scope?.removed?.includes('so.confirm')) return null
+  return <Card title="Import channel orders">
+    <Form submit="Import orders" busy={larder.busy} note="Upload a local order file for one channel and customer. Larder reserves available stock for orders that pass your margin policy." onSubmit={async d => {
+      const file = d.get('file') as File
+      const result = await larder.run('so.importChannel', { channel: text(d, 'channel'), customerId: text(d, 'customerId'), content: await file.text() })
+      if (result) {
+        const outcomes = result.orders.map((order: { outcome: string }) => order.outcome)
+        larder.setNotice(`${outcomes.filter((outcome: string) => outcome === 'imported').length} imported, ${outcomes.filter((outcome: string) => outcome === 'replayed').length} already imported, ${outcomes.filter((outcome: string) => outcome === 'needs approval').length} awaiting margin approval.`)
+      }
+      return result
+    }}>
+      <Choose label="Import channel" name="channel" options={externalChannels} />
+      <Choose label="Import customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), p => p.name)} />
+      <Field label="Order JSON file" name="file" type="file" accept=".json,application/json" />
+    </Form>
+    <details><summary>Order file format</summary>
+      <p>Supply a JSON object with <code>currency</code> set to <code>USD</code> and an <code>orders</code> array. Each order needs <code>sourceId</code>, <code>reference</code>, <code>promiseDate</code> (YYYY-MM-DD), <code>fulfillment</code> set to <code>merchant</code>, and a <code>lines</code> array. Each line needs a catalog <code>sku</code>, <code>quantity</code> in its base unit and <code>unitPrice</code> in USD. Write quantities and prices as decimal strings.</p>
+    </details>
+  </Card>
 }
 
 
@@ -78,7 +124,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
   return <div className="page workspace">
     <header className="page-head"><p className="eyebrow"><a href="#orders">Orders</a></p><h1>{order.reference}</h1>
       <p className="subtitle"><span className="customer">{partyName(s, order.customerId)}</span><Chip tone={statusTone(order.status)}>{words(order.status)}</Chip></p>
-      <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · Odoo ${order.sourceReference}`}</p></header>
+      <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.channelImport ? ` · ${channelLabel(order)} ${order.channelImport.reference}` : order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · Odoo ${order.sourceReference}`}</p></header>
     <div className="workspace-grid">
       <Card title="Order lines" className="lines-card">
         {order.currency && order.currency !== 'USD' && <>
