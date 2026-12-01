@@ -8,7 +8,7 @@ import { fail } from './problem'
 import { caseHumanRoleSql } from './follow-up'
 import { auditInsertSql, auditParams, type AuditEntry } from './audit'
 import { erasureStatements, type ErasurePlan } from './audit-erasure'
-import { collections, type Actor, type Context, type State } from './model'
+import { collections, type Actor, type Context, type Row, type State } from './model'
 import { ledgerApprovalDoor } from './approval-policy'
 
 export const roleSql = `CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='roles' AND id=o.id) THEN (SELECT json_extract(data,'$.role') FROM larder_records WHERE kind='roles' AND id=o.id) WHEN o.role='owner' THEN 'owner' ELSE 'viewer' END`
@@ -97,25 +97,40 @@ export function changes(db: D1Database, c: Context, before: State): D1PreparedSt
   return out
 }
 
+// The business version fences policy, scope, and delegation edits. Native
+// membership and the passage of time can still change before this batch runs.
+function journalApprovalGuards(db: D1Database, c: Context, outcome: Row) {
+  const decision = outcome.decision
+  const signatures = decision
+    ? c.s.approvalSignatures.filter(sig => decision.signatureIds.includes(sig.id))
+    : [outcome]
+  const people = new Set(signatures.flatMap(sig => [sig.signerId, sig.seat]))
+  if (decision?.onBehalfOf) people.add(decision.onBehalfOf)
+  if (decision?.override) people.add(decision.override.accountableId)
+  const guards = (c.people ?? []).filter(p => p.id !== c.actor.id && people.has(p.id)).map(p =>
+    db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active' AND ${roleSql}=?) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), p.id, p.role))
+
+  const delegations = new Set([...signatures.map(sig => sig.delegationId), decision?.delegationId])
+  const deadlines: string[] = signatures.map(sig => sig.expiresAt)
+  for (const d of c.s.approvalDelegations) if (delegations.has(d.id)) deadlines.push(d.validUntil)
+  if (deadlines.length) {
+    const expiresAt = deadlines.sort()[0]
+    guards.push(db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN julianday('now') < julianday(?) THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), expiresAt))
+  }
+  return guards
+}
+
 export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan) {
   const a = authority(c.actor)
   const report = c.reportAuthority ? authority(c.reportAuthority) : undefined
   const response = { ok: true, result, version: before.version + 1 }
-  const journal = type === ledgerApprovalDoor ? result as import('./model').Row : undefined
-  const journalSigners = new Set(journal?.decision?.signatureIds
-    ? c.s.approvalSignatures.filter(s => journal.decision.signatureIds.includes(s.id)).flatMap(s => [s.signerId, s.seat])
-    : [])
-  for (const id of [journal?.seat, journal?.decision?.onBehalfOf, journal?.decision?.override?.accountableId]) if (id) journalSigners.add(id)
-  journalSigners.delete(c.actor.id)
   await db.batch([
     db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (${a.sql}) AND (SELECT version FROM larder_meta WHERE id=1)=? THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), ...a.params, before.version),
     ...(erasure ? [db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END)`).bind(crypto.randomUUID())] : []),
     // Native target changes do not advance the business version. Fence the
     // exact person facts used for classification in the same batch as access.
     ...(c.scopeTarget ? [db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND version=? AND role=? AND status=?) THEN 1 ELSE 0 END)').bind(crypto.randomUUID(), c.scopeTarget.id, c.scopeTarget.version, c.scopeTarget.role, c.scopeTarget.status)] : []),
-    // Prior signers, deputizing principals and override owners must still be active at release.
-    ...(c.people ?? []).filter(p => journalSigners.has(p.id)).map(p =>
-      db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active' AND ${roleSql}=?) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), p.id, p.role)),
+    ...(type === ledgerApprovalDoor ? journalApprovalGuards(db, c, result as Row) : []),
     // Original report consent is fenced with the snapshot, audit and replay.
     ...(report ? [db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (${report.sql}) AND EXISTS(SELECT 1 FROM larder_report_sessions b JOIN oa_sessions s ON s.id=json_extract(b.actor,'$.sessionId') JOIN oa_operators o ON o.id=s.operator_id WHERE b.schedule_id=? AND b.actor=? AND o.role='owner' ${c.automaticReport ? "AND s.kind IN ('native','oidc','password')" : ''}) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), ...report.params, (result as any).id, JSON.stringify(c.reportAuthority))] : []),
     // A supervisor can lose authority after the handler read. Verify the

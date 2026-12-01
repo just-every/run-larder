@@ -165,11 +165,13 @@ export function handoff(c: Context, type: string, p: any): Row | undefined {
       const decision = gate(c, { category: 'ledger', subjectKind: 'journalAdjustments', subject: j, measure: () => decimal(j.totalUsd), permitted: ledgerApprovers, preparedBy: j.preparedBy, p })
       if (decision && 'pending' in decision) return decision.pending
       if (!decision && p.override !== undefined) fail('STATE', 'There is no ledger threshold approval to override.')
-      const seat = decision ? decision.seat : authorize(c, ledgerApprovers, 'ledger', j.preparedBy).seat
+      const reviewer = decision ?? authorize(c, ledgerApprovers, 'ledger', j.preparedBy)
       decision?.consume(j.id)
       return bump(j, { status: 'approved', decision: {
         by: c.actor.id, name: c.actor.name, role: c.actor.role, at: c.now, commandId: c.commandId, revision: j.version,
-        onBehalfOf: seat === c.actor.id ? null : seat, signatureIds: decision?.signatureIds ?? [], override: decision?.override ?? null,
+        onBehalfOf: reviewer.seat === c.actor.id ? null : reviewer.seat,
+        ...('deputy' in reviewer && reviewer.deputy ? { delegationId: reviewer.deputy.id } : {}),
+        signatureIds: decision?.signatureIds ?? [], override: decision?.override ?? null,
         note: optionalText(p.note, 'note', 400),
       } })
     }

@@ -261,7 +261,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       if (reportAuthority) await liveReportOwner(env.DB, payload.scheduleId, automaticReport)
       if (/oversold|reserved_stock|negative_stock/.test(message)) fail('DEPENDENCY', 'Stock changed underneath this action. Reload and try again.')
       if (/CHECK constraint failed/.test(message) && (await env.DB.prepare(`SELECT CASE WHEN (${authority(actor).sql}) THEN 1 ELSE 0 END AS ok`).bind(...authority(actor).params).first<{ ok: number }>())?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
-      if (/CHECK constraint failed/.test(message) && (c.scopeTarget || type === ledgerApprovalDoor) && attempt < 7) continue
+      if (/CHECK constraint failed/.test(message) && type === ledgerApprovalDoor) fail('STALE', 'Journal approval authority changed or expired. Reload and review the current signatures.')
+      if (/CHECK constraint failed/.test(message) && c.scopeTarget && attempt < 7) continue
       throw error
     }
   }

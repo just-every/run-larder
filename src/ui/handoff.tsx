@@ -41,7 +41,7 @@ function Batch({ larder, h }: { larder: Larder; h: Rec }) {
   const s = larder.state!, state = new Map<string, any>((h.reconciliation ?? []).map((r: any) => [r.lineId, r]))
   return <>
     <Card title="Lines" aside={<><Chip tone={tone(h.status)}>{words(h.status)}</Chip> {s.journalAccess?.prepare && <a className="button" href={`/api/larder/handoffs/${h.id}.csv`} download>Download CSV</a>}</>}>
-      <Table head={['Date', 'Type', 'Document', 'Party', 'Item', 'Qty', 'Amount', 'Ledger']} numeric={[5, 6]}>{h.lines.map((l: any) => { const r = state.get(l.id); const moved = s.movements.find((m: any) => m.id === l.movementIds[0]); return <tr key={l.id}><td>{moved ? localDay(moved.createdAt) : day(l.date)}</td><td>{l.type}{l.corrects && <small>corrects {l.corrects.reference}</small>}</td><td>{l.document}</td><td>{l.party}{l.partyReference && <small>{l.partyReference}</small>}</td><td>{l.itemName}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.amountCents)}</td><td>{r && r.state !== 'waiting' ? <><Chip tone={r.state === 'matched' ? 'good' : 'bad'}>{r.state === 'matched' ? r.ledgerId : `${r.ledgerId}: ${money(r.amount)}`}</Chip></> : <Chip>Waiting</Chip>}</td></tr> })}</Table>
+      <Table head={['Date', 'Type', 'Document', 'Party', 'Item', 'Qty', 'Amount', 'Ledger']} numeric={[5, 6]}>{h.lines.map((l: any, i: number) => { const r = state.get(l.id); const moved = s.movements.find((m: any) => m.id === l.movementIds[0]); return <tr key={l.id}><td>{moved ? localDay(moved.createdAt) : day(l.date)}</td><td>{l.type}{l.corrects && <small>corrects {l.corrects.reference}</small>}</td><td>{l.document}<small>Line {i + 1}</small></td><td>{l.party}{l.partyReference && <small>{l.partyReference}</small>}</td><td>{l.itemName}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.amountCents)}</td><td>{r && r.state !== 'waiting' ? <><Chip tone={r.state === 'matched' ? 'good' : 'bad'}>{r.state === 'matched' ? r.ledgerId : `${r.ledgerId}: ${money(r.amount)}`}</Chip></> : <Chip>Waiting</Chip>}</td></tr> })}</Table>
     </Card>
     {can(s, ['manager', 'accounts']) && <Card title="Record the accountant's acknowledgement"><Form submit="Reconcile" busy={larder.busy} note="Paste one line per entry: line, ledger reference, amount. Amounts that differ are flagged as mismatches; a later entry for the same line records a correction." onSubmit={d => larder.run('handoff.acknowledge', { handoffId: h.id, version: h.version, entries: parseAck(text(d, 'entries')) })}>
       <label className="field wide"><span>Acknowledged lines</span><textarea name="entries" rows={6} required placeholder="line from the CSV,INV-1043,178.00" /></label></Form></Card>}
@@ -50,12 +50,18 @@ function Batch({ larder, h }: { larder: Larder; h: Rec }) {
   </>
 }
 
+function sourceLineLabel(line: any, index: number) {
+  return [`Line ${index + 1}`, line.type, line.document, line.itemSku || line.itemName, money(line.amountCents)].filter(Boolean).join(' · ')
+}
+
 function JournalStatus({ j }: { j: Rec }) {
   return <Chip tone={j.status === 'approved' ? 'good' : 'warn'}>{j.status === 'approved' ? 'Ready to export' : 'Awaiting approval'}</Chip>
 }
 
 function Journal({ larder, j }: { larder: Larder; j: Rec }) {
   const s = larder.state!, approved = j.status === 'approved'
+  const batch = byId(s, 'handoffs', j.source.handoffId)
+  const sourceIndex = batch?.lines.findIndex((line: any) => line.id === j.source.lineId) ?? -1
   const signatures = rows(s, 'approvalSignatures').filter(sig => sig.category === 'ledger' && sig.subjectId === j.id)
   const current = signatures.filter(sig => sig.status === 'valid'), policy = rows(s, 'approvalPolicies').find(p => p.category === 'ledger' && p.enabled)
   const thresholdApplies = policy && decimal(j.totalUsd) >= decimal(policy.threshold)
@@ -65,7 +71,7 @@ function Journal({ larder, j }: { larder: Larder; j: Rec }) {
   const approve = (extra: object) => larder.run('handoff.journal.approve', { journalId: j.id, version: j.version, ...extra })
   return <>
     <Card title="Journal adjustment" aside={<><JournalStatus j={j} /> {approved && s.journalAccess?.prepare && <a className="button" href={`/api/larder/handoffs/journals/${j.id}.csv`} download>Download journal CSV</a>}</>}>
-      <p><a href={`#handoff/${j.source.handoffId}`}>{j.source.reference}</a> · {j.source.type} {j.source.document}</p>
+      <p><a href={`#handoff/${j.source.handoffId}`}>{j.source.reference}</a> · {sourceIndex >= 0 ? sourceLineLabel(batch!.lines[sourceIndex], sourceIndex) : j.source.lineId}</p>
       <p>{day(j.date)} · {j.reason}</p>
       <Table head={['Account', 'Debit (USD)', 'Credit (USD)']} numeric={[1, 2]}>
         {j.lines.map((line: any, i: number) => <tr key={i}><td>{line.account}</td><td className="num">{line.side === 'debit' ? money(line.amountUsd) : '—'}</td><td className="num">{line.side === 'credit' ? money(line.amountUsd) : '—'}</td></tr>)}
@@ -100,7 +106,7 @@ function JournalForm({ larder, batch, journal }: { larder: Larder; batch?: Rec; 
     if (result) window.location.hash = `handoff/${result.id}`
     return result
   }}>
-    {batch && <Choose label="Source line" name="source" options={batch.lines.map((line: any, i: number) => ({ value: line.id, label: `${i + 1}. ${line.type} · ${line.document || line.itemName} · ${money(line.amountCents)}` }))} />}
+    {batch && <Choose label="Source line" name="source" options={batch.lines.map((line: any, i: number) => ({ value: line.id, label: sourceLineLabel(line, i) }))} />}
     <Field label="Journal date" name="date" type="date" defaultValue={journal?.date} />
     <Field label="Reason" name="reason" defaultValue={journal?.reason} maxLength={400} />
     <fieldset className="lines wide"><legend>Journal lines</legend>

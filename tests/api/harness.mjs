@@ -12,7 +12,7 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
 
 let bundle
-async function script(now, beforeCommit = false) {
+async function script(now, beforeCommit = false, commitAt = now) {
   if (now !== undefined || beforeCommit) {
     if (now !== undefined) assert.equal(new Date(now).toISOString(), now, 'Use an explicit fixed command clock')
     const fixed = await build({ entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022', external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
@@ -32,10 +32,17 @@ async function script(now, beforeCommit = false) {
           assert.equal(source.split(needle).length, 2, 'Instrument the one dispatch projection clock')
           return { contents: source.replace(needle, `now = ${JSON.stringify(now)}`), loader: 'ts' }
         })
-        // Test-only barrier: interleave a second real HTTP command before the
-        // first command's atomic batch. Production has no barrier or override.
-        if (beforeCommit) builder.onLoad({ filter: /[/\\]larder[/\\]storage\.ts$/ }, async ({ path }) => {
-          const source = await readFile(path, 'utf8'), needle = '  await db.batch(['
+        // The journal commit clock may cross expiry after the command read.
+        // The optional concurrency barrier interleaves real HTTP commands.
+        if (beforeCommit || now !== undefined) builder.onLoad({ filter: /[/\\]larder[/\\]storage\.ts$/ }, async ({ path }) => {
+          let source = await readFile(path, 'utf8')
+          if (now !== undefined) {
+            assert.equal(new Date(commitAt).toISOString(), commitAt)
+            assert.equal(source.split("julianday('now')").length, 2, 'Instrument the journal commit clock')
+            source = source.replace("julianday('now')", `julianday('${commitAt}')`)
+          }
+          if (!beforeCommit) return { contents: source, loader: 'ts' }
+          const needle = '  await db.batch(['
           assert.equal(source.split(needle).length, 2, 'Instrument the one command batch')
           const barrier = `  if (['member.scope', 'po.approve', 'so.changeApprove', 'receipt.create'].includes(type)) await fetch('https://scope-commit.synthetic.invalid/', { method: 'POST', body: JSON.stringify({ type, commandId: c.commandId, stateVersion: before.version }) })\n`
           return { contents: source.replace(needle, barrier + needle), loader: 'ts' }
@@ -182,9 +189,9 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
       const confirmed = await request('/auth/confirm', { method: 'POST', as: '', body: { token: decodeURIComponent(token[1]) } })
       assert.equal(confirmed.status, 303, await confirmed.text())
       owner = confirmed.headers.getSetCookie().map(v => v.split(';')[0]).join('; ')
-    }, async advanceClock(next) {
+    }, async advanceClock(next, commitAt = next) {
       assert.ok(now !== undefined && next > now, 'Advance an explicitly fixed command clock')
-      code = await script(next, Boolean(beforeCommit)); now = next
+      code = await script(next, Boolean(beforeCommit), commitAt); now = next
       await mf.setOptions(options(Number(new URL(origin).port)))
       db = await mf.getD1Database('DB')
     }, outboundCount: () => outboundRequests, get mf() { return mf }, origin, get db() { return db }, async restart() {

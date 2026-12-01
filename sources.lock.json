@@ -265,7 +265,7 @@
       "executable": false
     },
     "docs/handoff.md": {
-      "sha256": "a773151f2c46fb6e95195afa42fc4adc9c9c4ef4e86101fb0ec3016da4199e94",
+      "sha256": "4704391864594edd5353218f9b3328b7362d28c06f7a6d831fe9a255c3981360",
       "executable": false
     },
     "docs/make-and-buy.md": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "869e4d4dc473d30bebbc8ceb295544fc2bc9520812d79787d01face8bac889c8",
+      "sha256": "38cc9b61b7ec377a11aa00c903b6cfb20dde7fcb79c879aa24ec38ae10217b31",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2033,7 +2033,7 @@
       "executable": false
     },
     "src/larder/handoff.ts": {
-      "sha256": "76199a1ca6fb2cc8bb51d91f2064108a92f8d95df1e20b82c003d58c31dead56",
+      "sha256": "c9c83bc1a7cc627e3fc219fc26b20b7242c238e1611862e1a06d1207190435a6",
       "executable": false
     },
     "src/larder/history.ts": {
@@ -2373,7 +2373,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "565511f90f352083fbfa17a76f3b41612579ebc46e7c581be40210e6bdc905a0",
+      "sha256": "46659c06cc0be8e3d999f5f2617d224a7f211e1681077a031bc541b98fb2d550",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -4929,7 +4929,7 @@
       "executable": false
     },
     "src/ui/handoff.tsx": {
-      "sha256": "0430b6a696077b1da6671cd20ceb9e00a876ac026b56a85d9abfa2f3cb36373a",
+      "sha256": "737579cbbc4fcc45141957b3c0f11bfc6dfc5a62c23d091aab67ed47b4ee02a6",
       "executable": false
     },
     "src/ui/icons.tsx": {
@@ -5265,7 +5265,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "dbccc7ae4c0bf3f630e8cb0ca28df15b65c89410dbeac426f173103c17bfa127",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5273,7 +5273,7 @@
       "executable": false
     },
     "tests/api/journal-approval.test.mjs": {
-      "sha256": "cfbd36bc58ce7038a37fbc21229a23be6b7d68d07e3cdcdd48d8ab55a81cfd72",
+      "sha256": "4fb193583326d55bce5b59fbedb32e4b5905efeb7b509d85b151098e0101ad44",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {
@@ -5429,7 +5429,7 @@
       "executable": false
     },
     "tests/browser/journal-approval.spec.ts": {
-      "sha256": "08d755e44818cdb90d0eb074959a0878f802796d56dc9028f8c904cdcfbab494",
+      "sha256": "2e69b9ea878d43bbf9a45d2b72ac912d16ae7f8afae345dd7895eb83ed9f15ae",
       "executable": false
     },
     "tests/browser/journey.spec.ts": {

@@ -24,7 +24,7 @@ Open a handoff batch and choose the source line under **Prepare journal adjustme
 
 The owner sets the USD threshold, signature count and lifetime for **Journal adjustments** in **Settings → Approvals**. An adjustment at or above the threshold needs the stated number of distinct reviewers. Below the threshold, one independent reviewer can release it. Accounts, managers and the owner can review another person's draft. A deputy can sign for a qualified principal while their delegation is active.
 
-Reviewers see the source batch and the exact account lines. Saving a revision invalidates prior signatures. The owner can record an emergency override with a reason and an accountable owner or manager. Once the review is complete, the journal locks and **Download journal CSV** gives the accountant the approved revision, separate debit and credit columns, and the source batch and line identifiers.
+Reviewers see the source batch, line number, item and amount beside the proposed debit and credit lines. Saving a revision invalidates prior signatures. The owner can record an emergency override with a reason and an accountable owner or manager. Once the review is complete, the journal locks and **Download journal CSV** gives the accountant the approved revision, separate debit and credit columns, and the source batch and line identifiers.
 
 ## Record the acknowledgement
 
