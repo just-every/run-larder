@@ -9,7 +9,12 @@ async function command(page: Page, type: string, payload: object) {
   const response = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
   const body = await response.json(); expect(body.ok, JSON.stringify(body.error)).toBe(true); return body.result
 }
-async function open(page: Page, path: string) { await page.goto(origin + '/app#' + path); await page.reload(); await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false') }
+async function open(page: Page, path: string) {
+  await page.goto(origin + '/app'); await page.reload()
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+  await page.evaluate(path => { window.location.hash = path }, path)
+  await page.waitForURL(url => url.hash === '#' + path)
+}
 async function shot(page: Page, stage: string) {
   if (!process.env.LARDER_SCREENSHOTS) return
   await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })
