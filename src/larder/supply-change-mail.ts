@@ -6,20 +6,23 @@ import type { MailMessage, MailSender } from '../modules/operator-auth/index.mjs
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { auditEntries } from './audit'
 import { commandTime } from './clock'
-import { bump, get, type Actor, type Context } from './model'
+import { decimal, format } from './decimal'
+import { bump, fresh, get, oneOf, text, type Actor, type Context } from './model'
 import { fail, forbidden } from './problem'
+import { confirmationSources } from './purchasing'
 import { scopeOf } from './scope'
 import { refuseHidden, visibleState } from './scope-view'
 import { authority, commit, load } from './storage'
-import { currentSupplyChange } from './supply-changes'
+import { cancellationOrderedQuantity, currentSupplyChange } from './supply-changes'
 
 export const supplyChangeSend = 'supply.change.send'
+export const supplyChangeConfirmCancellation = 'supply.change.confirmCancellation'
 
-export function allowSupplyChangeSend(actor: Actor) {
+export function allowSupplyChangeCommunication(actor: Actor) {
   if (actor.agentDoor || !['owner', 'manager', 'buyer'].includes(actor.role)) forbidden()
 }
 
-export function scopeSupplyChangeSend(s: Context['s'], actor: Actor, p: any) {
+export function scopeSupplyChangeCommunication(s: Context['s'], actor: Actor, p: any) {
   if (scopeOf(actor).locations !== null) refuseHidden([p.poId, p.approvalId], visibleState(s, scopeOf(actor)).hidden)
 }
 
@@ -28,17 +31,36 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&a
 
 type Dispatch = { sender: MailSender; message: MailMessage; approvalId: string; provider: string }
 
-export async function prepareSupplyChangeMail(env: Bindings, c: Context, p: any) {
-  if (Object.keys(p).some(k => !['poId', 'approvalId', 'recipient'].includes(k))) fail('INPUT', 'Choose the purchase order and its approved change.')
-  scopeSupplyChangeSend(c.s, c.actor, p)
+function approvedChange(c: Context, p: any) {
+  scopeSupplyChangeCommunication(c.s, c.actor, p)
   const po = get(c.s, 'purchaseOrders', p.poId, 'purchase order')
   const approval = get(c.s, 'approvals', p.approvalId, 'supply-change approval')
   if (approval.category !== 'supply-change' || approval.decision !== 'approved' || approval.subjectKind !== 'purchaseOrders' || approval.subjectId !== po.id)
     fail('STATE', 'Choose an approved supply change on this purchase order.')
+  return { po, approval }
+}
+
+export function confirmSupplyChangeCancellation(c: Context, p: any) {
+  const { po, approval } = approvedChange(c, p)
+  fresh(approval, p.version)
+  if (approval.recommendation.kind !== 'cancel' || !approval.delivery || approval.cancellationConfirmation)
+    fail('STATE', 'Choose a sent cancellation awaiting supplier acknowledgment.')
+  const orderedQuantity = format(decimal(p.orderedQuantity, 'supplier-confirmed ordered quantity'))
+  if (orderedQuantity !== cancellationOrderedQuantity(approval))
+    fail('INPUT', 'The supplier-confirmed ordered quantity must match the approved cancellation.')
+  const source = oneOf(p.source, confirmationSources, 'source')
+  const reference = text(p.supplierReference, 'supplier reference', 120)
+  bump(approval, { cancellationConfirmation: { orderedQuantity, source, reference, by: c.actor.id, at: c.now } })
+  return { id: approval.id, version: approval.version, poId: po.id }
+}
+
+export async function prepareSupplyChangeMail(env: Bindings, c: Context, p: any) {
+  if (Object.keys(p).some(k => !['poId', 'approvalId', 'recipient'].includes(k))) fail('INPUT', 'Choose the purchase order and its approved change.')
+  const { po, approval } = approvedChange(c, p)
   let dispatch: Dispatch | undefined
   if (!approval.delivery) {
     const rec = approval.recommendation
-    if (!currentSupplyChange(po, approval)) fail('STALE', 'The approved change no longer matches the purchase order. Review the current terms.')
+    if (!currentSupplyChange(po, approval, c.now.slice(0, 10))) fail('STALE', 'The approved change no longer matches the purchase order or its requested date has passed. Review the current terms.')
     const local = env.AUTH_LOCAL === 'true' && env.MAIL_PROVIDER === 'development'
     const provider = env.MAIL_PROVIDER
     if (!provider || provider === 'none' || env.RER_DEMO === '1' || (provider === 'development' && !local))
@@ -55,7 +77,7 @@ export async function prepareSupplyChangeMail(env: Bindings, c: Context, p: any)
     const sku = approval.supplierTerms?.sku ?? item.sku, unit = approval.supplierTerms?.unit ?? item.baseUnit
     const action = labels[rec.kind as keyof typeof labels]
     const details = rec.kind === 'cancel'
-      ? [`Cancel ${rec.quantity} ${unit}.`, `Revised ordered quantity: ${approval.supplierTerms?.orderedQuantity ?? line.quantity} ${unit}.`]
+      ? [`Revise total ordered quantity to ${cancellationOrderedQuantity(approval)} ${unit}.`, `Quantity cancelled in this approval: ${rec.quantity} ${unit}.`]
       : [`${action} ${rec.quantity} ${unit} to ${rec.requestedDate}.`, `Previous delivery date: ${rec.currentDate}.`]
     const paragraphs = [`Purchase order ${po.reference}, line ${lineIndex + 1} (${sku}).`, ...details, 'Please confirm this change.', branding.name]
     const message: MailMessage = {

@@ -71,6 +71,7 @@ every read and carry no state.
 | `supply.change.approve` | `{key, version, asOf, inputsDigest?, reason}` from a current read | owner, manager, buyer; a `cancel` owner or manager |
 | `supply.change.reject` | `{key, version, asOf, reason}` | manager, buyer; never an agent |
 | `supply.change.send` | `{poId, approvalId, recipient?}` | owner, manager, buyer |
+| `supply.change.confirmCancellation` | `{poId, approvalId, version, orderedQuantity, source, supplierReference}` | owner, manager, buyer |
 
 A stale `version` or `asOf` (the UTC day) answers `STALE`, an unknown `key`
 `NOT_FOUND`. An approved expedite or deferral records a `supplyRequest` and
@@ -85,7 +86,8 @@ and the usual audit entries.
 Send from **Approved supply changes** on the PO, including a fully cancelled PO.
 The command binds an approved change on that PO to the supplier's current email
 and refuses superseded terms. When supplied, `recipient` must match the current
-supplier email. The command returns the approval and PO IDs.
+supplier email. Sending requires the purchase-orders channel to be routed to
+Larder after cutover. The command returns the approval and PO IDs.
 `GET /api/larder/state` shows the approval's exact `delivery.message` and its
 status: `local`, `accepted`, `rejected`, `rate_limited` or `uncertain`.
 Development mail is captured in the local D1 outbox. With a configured
@@ -93,7 +95,12 @@ provider, `accepted` records provider acceptance. An uncertain outcome calls
 for checking with the supplier. A replay or a new command for the same approval
 keeps the original attempt. The business archive retains the message and
 outcome. Record a supplier's date separately with `po.confirm`, including for
-outstanding lines on a partially received PO.
+outstanding lines on a partially received PO. For a sent cancellation, record
+the supplier's acknowledgment against the current approval version. Give the
+acknowledged total ordered quantity, which must match the approved revised
+quantity, and the source (phone, email, portal, in person or other) and reference.
+The approval retains the acknowledgment and its attribution. The PO dates,
+quantities and mail outcome stay as recorded.
 
 ## Planning result provenance
 

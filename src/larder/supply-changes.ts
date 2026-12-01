@@ -121,14 +121,21 @@ export function supplyChange(c: Context, type: string, p: any): Row | undefined 
 }
 
 // Use PO history, whose order is stable even when decisions share a timestamp.
-export function currentSupplyChange(po: Row, approval: Row) {
+export function currentSupplyChange(po: Row, approval: Row, today: string) {
   const rec = approval.recommendation
   const line = po.lines.find((l: any) => l.id === rec.lineId)
   const latest = po.history.findLast((h: any) => h.line === rec.lineId && (rec.kind === 'cancel'
     ? h.change === 'supply change approved: cancel'
     : ['supply change approved: expedite', 'supply change approved: defer'].includes(h.change)))
   return line && latest?.approvalId === approval.id && (rec.kind === 'cancel'
-    ? line.quantity === (approval.supplierTerms?.orderedQuantity ?? line.quantity)
-    : openPurchase.includes(po.status) && line.requestedDate === rec.requestedDate && purchaseDate(po, line) === rec.currentDate &&
+    ? line.quantity === cancellationOrderedQuantity(approval)
+    : openPurchase.includes(po.status) && rec.requestedDate >= today && line.requestedDate === rec.requestedDate && purchaseDate(po, line) === rec.currentDate &&
       decimal(line.quantity) - decimal(line.received) >= decimal(rec.quantity))
+}
+
+export function cancellationOrderedQuantity(approval: Row): string | undefined {
+  if (approval.supplierTerms?.orderedQuantity !== undefined) return approval.supplierTerms.orderedQuantity
+  // Before supplier terms were stored, the exact approved quantities were kept in effect.
+  const quantities = /^cancelled (\d+(?:\.\d{1,6})?) of (\d+(?:\.\d{1,6})?) ordered$/.exec(approval.effect)
+  if (quantities) return format(decimal(quantities[2]) - decimal(quantities[1]))
 }

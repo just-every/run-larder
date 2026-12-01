@@ -603,10 +603,10 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 **Requirement.** An authorized supply-change decision updates the requested PO line date or quantity and reaches the supplier by mail or portal, retaining the decision and supplier-confirmed result. BUY-001 supplies terms, MRP-007 the exact decision and BUY-007 the communications door. The native decision follows RL-5.
 
 **Acceptance.**
-1. Approve and send one expedite and one cancellation from their POs. Read the requested date, revised ordered quantity and exact supplier message with its delivery outcome. Retry each send and see a single message for each approval. Record the supplier's confirmation and read its date beside the requested date.
+1. Approve and send one expedite and one cancellation from their POs. Read the requested date, revised ordered quantity and exact supplier message with its delivery outcome. Retry each send and see a single message for each approval. Record the supplier's confirmed date for the expedite and acknowledged ordered quantity for the cancellation, with their sources and references.
 
 **Evidence.** `tests/api/supply-changes.test.mjs` — “MRP-005 sends the exact approved expedite and cancellation once each, and only supplier confirmation changes the confirmed date” and “MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes”; `tests/browser/receiving.spec.ts` — “Receiving a short delivery allocates accepted stock and sends an approved expedite from the PO at 1440/390”
-**Gap.** Buyers can send approved changes and read the exact email and delivery outcome beside the requested and supplier-confirmed dates. The journey verifies local capture and provider submission at the test boundary. Live mailbox receipt and supplier acknowledgment of cancelled quantities remain unverified.
+**Gap.** Buyers can send approved changes, read the email and delivery outcome, and record a supplier's date or cancellation acknowledgment from outside Larder. The journeys cover local capture and provider submission at the test boundary. Live mailbox receipt and the BUY-007 inbound journey remain unverified.
 
 ### Capacity planning
 

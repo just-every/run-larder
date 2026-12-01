@@ -21,7 +21,7 @@ import { exceptionRows } from './exceptions'
 import { followUpView } from './follow-up-state'
 import { commandTime } from './clock'
 import { shortages } from './planning'
-import { currentSupplyChange } from './supply-changes'
+import { cancellationOrderedQuantity, currentSupplyChange } from './supply-changes'
 import { positions } from './stock'
 import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
@@ -65,8 +65,9 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const purchases = new Map(s.purchaseOrders.map(po => [po.id, po]))
   records.approvals = s.approvals.map(a => {
     const po = purchases.get(a.subjectId)
-    return a.category === 'supply-change' && a.decision === 'approved' && po
-      ? { ...a, canSend: !a.delivery && Boolean(currentSupplyChange(po, a)) } : a
+    if (a.category !== 'supply-change' || a.decision !== 'approved' || !po) return a
+    return { ...a, canSend: !a.delivery && Boolean(currentSupplyChange(po, a, today)),
+      ...(a.recommendation.kind === 'cancel' ? { revisedOrderedQuantity: cancellationOrderedQuantity(a) } : {}) }
   })
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, ...order }) => order)
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).

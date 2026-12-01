@@ -69,7 +69,7 @@ import { planning } from './planning'
 import { materialDates } from './material-dates'
 import { materialPegging } from './material-pegging'
 import { supplyChange, supplyChanges } from './supply-changes'
-import { allowSupplyChangeSend, finishSupplyChangeMail, prepareSupplyChangeMail, scopeSupplyChangeSend, supplyChangeSend } from './supply-change-mail'
+import { allowSupplyChangeCommunication, confirmSupplyChangeCancellation, finishSupplyChangeMail, prepareSupplyChangeMail, scopeSupplyChangeCommunication, supplyChangeConfirmCancellation, supplyChangeSend } from './supply-change-mail'
 import { workTransfers } from './work-transfers'
 import { salesAllocation } from './sales-allocation'
 import { nesting } from './scheduling/nesting'
@@ -157,9 +157,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'business.save' && actor.role !== 'owner') forbidden('Only the owner configures the business identity.')
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
   gateCommand(actor, type, payload)
-  if (type === supplyChangeSend) {
-    allowSupplyChangeSend(actor)
-    if (scopeOf(actor).locations !== null) scopeSupplyChangeSend(await load(env.DB), actor, payload)
+  if (type === supplyChangeSend || type === supplyChangeConfirmCancellation) {
+    allowSupplyChangeCommunication(actor)
+    if (scopeOf(actor).locations !== null) scopeSupplyChangeCommunication(await load(env.DB), actor, payload)
   }
   refuseCommercialFacts(type, payload)
   if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
@@ -229,7 +229,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     enforcePayload(c, payload)
     if (type === 'import.undo') enforceRetention(before, s, payload.importId)
     const mail = type === supplyChangeSend ? await prepareSupplyChangeMail(env, c, payload) : undefined
-    let result: Row | undefined = mail?.result ?? roleCommand(c, type, payload)
+    let result: Row | undefined = mail?.result ?? (type === supplyChangeConfirmCancellation
+      ? confirmSupplyChangeCancellation(c, payload) : roleCommand(c, type, payload))
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
     enforceScope(c, before)
@@ -238,7 +239,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     observeFollowUps(c)
     voidBatchReviews(c)
     enforceRetention(before, s, undefined, type)
-    cutoverGuard(before, s, c.now)
+    cutoverGuard(before, s, c.now, Boolean(c.localMail || mail?.dispatch || type === supplyChangeConfirmCancellation))
     attributeAgentChanges(c,before)
     const audit = auditEntries(c, before, type, payload, type.startsWith('import.'))
     if (type === 'import.commit' || type === 'import.undo') {

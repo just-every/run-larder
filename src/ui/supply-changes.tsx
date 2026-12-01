@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { can, rows, type Rec } from './api'
 import type { Larder } from './app'
-import { Chip, Choose, Details, Field, Form, text } from './controls'
-import { day, qty } from './format'
+import { Chip, Choose, Field, Form, text } from './controls'
+import { day, qty, words } from './format'
 
 const noun: Record<string, string> = { expedite: 'Ask for it sooner', defer: 'Ask for it later', cancel: 'Cancel the unneeded quantity' }
 const action: Record<string, string> = { expedite: 'Expedite', defer: 'Deferral', cancel: 'Cancellation' }
@@ -23,17 +23,34 @@ export function ApprovedSupplyChanges({ larder, po }: { larder: Larder; po: Rec 
       const rec = a.recommendation, delivery = a.delivery
       const index = po.lines.findIndex((line: any) => line.id === rec.lineId), line = po.lines[index]
       const unit = a.supplierTerms?.unit ?? rows(s, 'items').find(i => i.id === rec.itemId)?.baseUnit
-      const ordered = a.supplierTerms?.orderedQuantity ?? line?.quantity
+      const ordered = a.revisedOrderedQuantity
+      const confirmation = a.cancellationConfirmation
       const status = delivery ? deliveryLabels[delivery.status] ?? deliveryLabels.uncertain : a.canSend ? 'Ready to send' : 'Approval no longer current'
       return <div className="line" key={a.id}>
         <p><strong>{action[rec.kind]} · line {index + 1}</strong> <Chip tone={delivery?.status === 'uncertain' || delivery?.status === 'rejected' || delivery?.status === 'rate_limited' ? 'warn' : 'info'}>{status}</Chip></p>
         <p>{rec.kind === 'cancel'
-          ? <>Requested cancellation of {qty(rec.quantity)} {unit}. Revised ordered quantity {qty(ordered)} {unit}.</>
-          : <>Requested {qty(rec.quantity)} {unit} by {day(rec.requestedDate)}.</>}
-          {' '}Supplier-confirmed date {line?.confirmedDate ? day(line.confirmedDate) : 'pending'}.
+          ? <>Requested cancellation of {qty(rec.quantity)} {unit}.{ordered !== undefined && ` Revised ordered quantity ${qty(ordered)} ${unit}.`}
+            {confirmation ? ` Supplier confirmed ${qty(confirmation.orderedQuantity)} ${unit} · ${words(confirmation.source)} · ${confirmation.reference}.`
+              : ' Supplier acknowledgment pending.'}</>
+          : <>Requested {qty(rec.quantity)} {unit} by {day(rec.requestedDate)}. Supplier-confirmed date {line?.confirmedDate ? day(line.confirmedDate) : 'pending'}.</>}
         </p>
-        {delivery && <Details label="View supplier email" value={{ to: delivery.message.to[0], subject: delivery.message.subject, text: delivery.message.text.split('\n') }} />}
+        {delivery && <details className="details">
+          <summary>View supplier email</summary>
+          <dl><dt>From</dt><dd>{delivery.message.from}</dd><dt>To</dt><dd>{delivery.message.to.join(', ')}</dd><dt>Subject</dt><dd>{delivery.message.subject}</dd></dl>
+          <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{delivery.message.text}</p>
+        </details>}
         {delivery?.status === 'uncertain' && <p className="muted">Check with the supplier before following up.</p>}
+        {rec.kind === 'cancel' && delivery && !confirmation && buyer && ordered !== undefined && <details className="details">
+          <summary>Record supplier acknowledgment</summary>
+          <Form submit="Save acknowledgment" quiet busy={larder.busy} onSubmit={d => larder.run('supply.change.confirmCancellation', {
+            poId: po.id, approvalId: a.id, version: a.version, orderedQuantity: text(d, 'quantity'),
+            source: text(d, 'source'), supplierReference: text(d, 'reference'),
+          })}>
+            <Field label="Supplier-confirmed ordered quantity" name="quantity" inputMode="decimal" />
+            <Choose label="Acknowledgment received by" name="source" options={['phone', 'email', 'portal', 'in person', 'other'].map(value => ({ value, label: words(value) }))} />
+            <Field label="Acknowledgment reference" name="reference" />
+          </Form>
+        </details>}
         {a.canSend && buyer && supplier?.email && <div>
           <p className="muted" style={{ overflowWrap: 'anywhere' }}>To {supplier.email}</p>
           <button type="button" className="button" disabled={larder.busy} onClick={() => void larder.run('supply.change.send', { poId: po.id, approvalId: a.id, recipient: supplier.email })}>Send to supplier</button>

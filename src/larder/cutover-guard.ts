@@ -21,9 +21,10 @@ const written: Record<Channel, (s: State) => string> = {
 // The approved plan whose cutover time has passed, if any.
 export const livePlan = (s: State, now: string) => s.cutovers.find(p => p.status === 'approved' && p.cutoverAt <= now)
 
-export function cutoverGuard(before: State, after: State, now: string) {
+export function cutoverGuard(before: State, after: State, now: string, purchaseCommunication = false) {
   const plan = livePlan(before, now)
   if (!plan) return
-  const touched = channels.filter(ch => plan.channels[ch] === 'source' && written[ch](before) !== written[ch](after))
+  const touched = channels.filter(ch => plan.channels[ch] === 'source'
+    && ((ch === 'purchase-orders' && purchaseCommunication) || written[ch](before) !== written[ch](after)))
   if (touched.length) fail('AUTHORITY', `Since the cutover at ${plan.cutoverAt}, ${touched.map(ch => ch.replace('-', ' ')).join(' and ')} are written in the source system. Ask the owner to route ${touched.length > 1 ? 'these channels' : 'this channel'} to Larder first.`, { channels: touched, cutoverAt: plan.cutoverAt })
 }

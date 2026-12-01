@@ -36,6 +36,8 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   }
   const expedite = await approve(buyer, po.id, 'expedite')
   const cancel = await approve(manager, excess.id, 'cancel')
+  // An approval made before mail support carried its exact cancellation in effect.
+  await h.db.prepare("UPDATE larder_records SET data=json_remove(data, '$.supplierTerms') WHERE kind='approvals' AND id=?").bind(cancel.id).run()
   assert.deepEqual(await outbox().list(), [])
   const readOrders = async () => (await h.state()).purchaseOrders
   const terms = async () => {
@@ -44,9 +46,12 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   }
   assert.deepEqual(await terms(), [date(8), date(20), date(20)])
   const payload = { poId: po.id, approvalId: expedite.id }
+  const cancelPayload = { poId: excess.id, approvalId: cancel.id }
+  const acknowledgment = { ...cancelPayload, version: cancel.version, orderedQuantity: '0', source: 'email', supplierReference: 'Cancellation reply' }
   await agent.run('supply.change.send', payload, { error: 'FORBIDDEN' })
   await buyer.run('supply.change.send', { ...payload, poId: excess.id }, { error: 'STATE' })
   await buyer.run('supply.change.send', { ...payload, recipient: 'old@example.test' }, { error: 'STALE' })
+  await buyer.run('supply.change.confirmCancellation', acknowledgment, { error: 'STATE' })
   const commandId = 'supply-send-expedite'
   const [first, concurrent] = await Promise.all([
     buyer.run('supply.change.send', payload, { commandId }),
@@ -56,7 +61,7 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   assert.deepEqual(await terms(), [date(8), date(20), date(20)])
   const cancelled = (await readOrders()).find(p => p.id === excess.id)
   assert.deepEqual([cancelled.status, cancelled.lines[0].quantity, cancelled.lines[0].cancelled], ['cancelled', '0', '5'])
-  const cancelPayload = { poId: excess.id, approvalId: cancel.id }, cancelOptions = { commandId: 'supply-send-cancel' }
+  const cancelOptions = { commandId: 'supply-send-cancel' }
   const sentCancel = await buyer.run('supply.change.send', cancelPayload, cancelOptions)
   await h.restart()
   assert.deepEqual(await buyer.run('supply.change.send', payload, { commandId }), first)
@@ -68,7 +73,7 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   }
   const exact = [
     message(expedite, po.reference, 'expedite', item.sku, [`Expedite 5 each to ${date(8)}.`, `Previous delivery date: ${date(20)}.`]),
-    message(cancel, excess.reference, 'cancel', 'synthetic-mrp005-cancel', ['Cancel 5 each.', 'Revised ordered quantity: 0 each.']),
+    message(cancel, excess.reference, 'cancel', 'synthetic-mrp005-cancel', ['Revise total ordered quantity to 0 each.', 'Quantity cancelled in this approval: 5 each.']),
   ]
   assert.equal((await outbox().list()).length, 2)
   const live = await h.state()
@@ -83,12 +88,29 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   assert.equal(current.version, confirmed.version + 1)
   await buyer.run('po.confirm', { poId: po.id, version: current.version, confirmedDate: date(9), source: 'email', supplierReference: 'supplier-reply' })
   assert.deepEqual(await terms(), [date(8), date(9), date(9)])
+  await buyer.run('supply.change.confirmCancellation', acknowledgment, { error: 'STALE' })
+  acknowledgment.version = sentCancel.version
+  await agent.run('supply.change.confirmCancellation', acknowledgment, { error: 'FORBIDDEN' })
+  await buyer.run('supply.change.confirmCancellation', { ...acknowledgment, orderedQuantity: '1' }, { error: 'INPUT' })
+  await buyer.run('supply.change.confirmCancellation', { ...acknowledgment, supplierReference: '' }, { error: 'INPUT' })
+  const confirmOptions = { commandId: 'supply-confirm-cancellation' }
+  const recorded = await buyer.run('supply.change.confirmCancellation', acknowledgment, confirmOptions)
+  assert.deepEqual(await buyer.run('supply.change.confirmCancellation', acknowledgment, confirmOptions), recorded)
+  const acknowledged = (await h.state()).approvals.find(a => a.id === cancel.id).cancellationConfirmation
+  assert.deepEqual(acknowledged, { orderedQuantity: '0', source: 'email', reference: 'Cancellation reply', by: buyer.id, at: acknowledged.at })
+  assert.ok(Number.isFinite(Date.parse(acknowledged.at)))
+  assert.deepEqual((await readOrders()).find(p => p.id === excess.id), cancelled)
+  assert.equal((await outbox().list()).length, 2)
   const archive = await (await h.request('/api/larder/archive')).json()
   const restored = await installation(); t.after(() => restored.close())
+  assert.equal((await restored.request('/api/larder/state', { as: buyer.cookie })).status, 401)
+  await restored.command('supply.change.send', cancelPayload, { error: 'NOT_FOUND' })
   const reply = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
   assert.equal(reply.status, 200)
   assert.equal(restored.outboundCount(), 0)
   assert.deepEqual((await restored.state()).approvals.filter(a => a.delivery).map(a => a.delivery.message).sort((a, b) => a.subject.localeCompare(b.subject)), exact)
+  const reexported = await (await restored.request('/api/larder/archive')).json()
+  assert.deepEqual(reexported.records.approvals, archive.records.approvals)
   assert.deepEqual(await createD1DevelopmentOutbox({ db: restored.db }).list(), [])
 })
 
