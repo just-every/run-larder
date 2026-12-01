@@ -1387,7 +1387,7 @@ async function billedServiceOrder(h, w) {
   return { po, order, receive }
 }
 
-test('a cost-restricted member cannot recover prices from purchase, service-order or cutover totals or the supplier bill', async t => {
+test('a cost-restricted member cannot recover prices from purchases, service orders, cutover totals, import files or supplier bills', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const clerk = await h.person('synthetic-larder-604@example.test', 'warehouse')
@@ -1395,14 +1395,17 @@ test('a cost-restricted member cannot recover prices from purchase, service-orde
   await h.command('member.scope', { operatorId: clerk.id, locations: null, costsRestricted: true })
   const { po, order, receive } = await billedServiceOrder(h, w)
   // Purchase 3 × 7.4141; service 5 × 2.3131; 2 walnut consumed; 2 units of service accrued; billed 5.0001; Odoo says 1.5 is on order.
-  const billedAmount = '5.0001'
-  const secrets = ['7.4141', '22.2423', '2.3131', '11.5655', '17.95705', '4.6262', '11.291625', billedAmount, '0.3739', '5.9141']
+  const billedAmount = '5.0001', importedPrice = '397.1423'
+  const secrets = ['7.4141', '22.2423', '2.3131', '11.5655', '17.95705', '4.6262', '11.291625', billedAmount, '0.3739', '5.9141', importedPrice]
   const found = text => secrets.filter(x => text.includes(x))
   const received = await h.send('subcontract.receive', receive, { as: clerk.cookie })
   assert.equal(received.res.status, 200, JSON.stringify(received.body)); assert.deepEqual(found(JSON.stringify(received.body)), [])
   const invoice = `Supplier invoice: USD ${billedAmount}`
   await accounts.run('subcontract.bill', { orderId: order.id, version: received.body.result.version, amount: billedAmount, reference: 'synthetic-larder-605', evidence: evidence(invoice) })
-  const files = await Promise.all((await readdir('fixtures/odoo')).filter(n => n.endsWith('.csv')).map(async name => ({ name, content: await readFile(`fixtures/odoo/${name}`, 'utf8') })))
+  const files = await Promise.all((await readdir('fixtures/odoo')).filter(n => n.endsWith('.csv')).map(async name => {
+    const content = await readFile(`fixtures/odoo/${name}`, 'utf8')
+    return { name, content: name === 'purchase.order.csv' ? content.replace(',95.0,', `,${importedPrice},`) : content }
+  }))
   const preview = await h.command('import.preview', { label: 'Parallel run', files, opening: { countedOn: '2026-10-01', valuationBasis: 'standard-cost', countedBy: 'Olive' } })
   let plan = await h.command('cutover.plan', { label: 'Parallel run', importIds: [preview.id] })
   plan = await h.command('cutover.compare', { cutoverId: plan.id, version: plan.version, day: day(0), source: { openPurchaseValueUsd: '1.5', openPurchaseOrders: '1' } })
@@ -1428,8 +1431,13 @@ test('a cost-restricted member cannot recover prices from purchase, service-orde
   assert.deepEqual(await download(slip, clerk.cookie), [200, 'Finisher slip'])
   await h.command('member.scope', { operatorId: clerk.id, locations: null, costsRestricted: false })
   for (const cookie of [h.owner(), accounts.cookie, clerk.cookie]) assert.deepEqual(await download(bill, cookie), [200, invoice])
+  const importDownload = `/api/larder/imports/${preview.id}.json`
+  assert.equal((await h.request(importDownload, { as: clerk.cookie })).status, 403)
   await h.command('member.scope', { operatorId: clerk.id, locations: null, costsRestricted: true })
   await denied()
+  await h.command('member.scope', { operatorId: clerk.id, locations: [w.loc.id], costsRestricted: false })
+  assert.deepEqual((await h.state(clerk.cookie)).imports, [])
+  assert.equal((await h.request(importDownload, { as: clerk.cookie })).status, 403)
 })
 
 test('a deputy holds a delegated approval only while the principal\'s custom role still includes it', async t => {
