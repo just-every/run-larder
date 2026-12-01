@@ -41,7 +41,7 @@ Move in a copy of your Odoo export on your own computer and run this week's orde
 
 In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in → Preview a Katana export**, upload the CSV and choose Buy or Make for the file's items. Use separate exports for each kind. Enter a default unit only for rows that share it and have no unit in the CSV. For a historical export, enter the date selected in Katana. Review the results and commit the batch as an owner or manager.
 
-Larder creates catalogue items from variant codes, names, units and categories. Re-uploading a SKU you already moved in skips it. The original CSV stays with the batch, including stock quantities and values, which you can use when preparing opening counts. [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
+Expand the mapped catalogue items to review each SKU, name, unit, category and item kind. Re-uploading a SKU you already moved in skips it. The preview lists columns kept only in the original CSV, including stock quantities, values, average cost and default supplier. An unscoped owner or manager can download the original from the batch to prepare opening counts. [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
 
 ## Keep closed source history
 

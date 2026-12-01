@@ -18,7 +18,7 @@ export function mapKatana(s: State, file: OdooFile, options: KatanaOptions) {
   const column = (...name: string[]) => keys.findIndex(h => name.includes(h))
   const skuColumn = column('variant code', 'variant code / sku', 'sku')
   const nameColumn = column('name', 'item name', 'item')
-  const unitColumn = column('unit of measure', 'uom', 'unit')
+  const unitColumn = column('units of measure', 'unit of measure', 'uom', 'unit')
   const categoryColumn = column('category')
   const stockColumn = column('in stock', 'in stock quantity')
   if ([skuColumn, nameColumn, stockColumn].includes(-1)) {

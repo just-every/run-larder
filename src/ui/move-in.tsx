@@ -8,6 +8,7 @@ import { Valuation } from './valuation'
 
 export function MoveIn({ larder }: { larder: Larder }) {
   const s = larder.state!, batches = [...rows(s, 'imports')].reverse()
+  const canPreviewKatana = can(s, ['manager', 'agent']) && !s.actor.scope?.costs && s.actor.scope?.locations == null
   const [selected, setSelected] = useState<string | undefined>(batches[0]?.id)
   const [fileError, setFileError] = useState('')
   const batch = batches.find(b => b.id === selected)
@@ -29,8 +30,8 @@ export function MoveIn({ larder }: { larder: Larder }) {
         <Field label="Rate to USD" name="rate" required={false} inputMode="decimal" /><Field label="Rate date" name="rateDate" type="date" required={false} /><Field label="Rate source" name="rateSource" required={false} />
         <Choose label="Valuation basis" name="valuationBasis" required={false} options={[{ value: 'standard-cost', label: 'Odoo standard cost' }, { value: 'last-purchase', label: 'Last purchase price' }, { value: 'supplier-invoice', label: 'Supplier invoices' }, { value: 'owner-estimate', label: 'Owner estimate' }]} />
       </Form></Card>}
-    {can(s, ['manager', 'agent']) && <Card title="Preview a Katana export">
-      <p className="muted">In Katana, go to Stock → Inventory → Export → Inventory list (CSV). Larder brings in the item catalogue and keeps the source CSV with the batch.</p>
+    {canPreviewKatana && <Card title="Preview a Katana export">
+      <p className="muted">In Katana, go to Stock → Inventory → Export → Inventory list (CSV). This imports catalogue items only. Keep the source CSV for opening counts and stock valuation.</p>
       <Form submit="Preview Katana move-in" busy={larder.busy} onSubmit={async d => {
         const file = d.get('file') as File
         setFileError('')
@@ -72,7 +73,11 @@ function Review({ larder, b }: { larder: Larder; b: Rec }) {
     <dl className="facts counts">{Object.entries(b.counts).map(([k, v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{qty(String(v))}</dd></div>)}<div><dt>Rejected rows</dt><dd className={b.rejected.length ? 'bad' : undefined}>{b.rejected.length}</dd></div></dl>
     {katana && b.katana?.asOf && <p>Katana inventory date {day(b.katana.asOf)}</p>}
     <Valuation v={b.valuation} />
-    <h3>Files</h3><ul>{b.files.map((f: any) => <li key={f.name}>{f.name} · {qty(String(f.rows))} rows</li>)}</ul>
+    <h3>Files</h3><ul>{b.files.map((f: any) => <li key={f.name}>{katana && manager ? <a href={`/api/larder/imports/${b.id}.csv`} download>Download {f.name}</a> : f.name} · {qty(String(f.rows))} rows</li>)}</ul>
+    {katana && b.items.length > 0 && <details>
+      <summary>{qty(String(b.items.length))} mapped catalogue items</summary>
+      <Table head={['SKU', 'Name', 'Unit', 'Category', 'Kind']}>{b.items.map((item: any) => <tr key={item.sku}><td className="mono">{breakable(item.sku)}</td><td>{item.name}</td><td>{item.baseUnit}</td><td>{item.category || '—'}</td><td>{words(item.kind)}</td></tr>)}</Table>
+    </details>}
     {b.rejected.length > 0 && <><h3>Rejected rows (stay out of Larder)</h3><Table head={['File', 'Line', katana ? 'SKU' : 'External ID', 'Why']}>{b.rejected.map((r: any, i: number) => <tr key={i}><td>{r.file}</td><td>{r.line}</td><td className="mono">{r.sourceId ? breakable(r.sourceId) : '—'}</td><td>{r.reason}</td></tr>)}</Table></>}
     {b.skipped.length > 0 && <details className="skipped"><summary>{b.skipped.length} rows skipped on purpose</summary><ul>{b.skipped.map((r: any, i: number) => <li key={i}>{r.file} line {r.line}: {r.reason}</li>)}</ul></details>}
     {b.unsupported.length > 0 && <p className="muted">Columns not read: {b.unsupported.map((u: any) => `${u.file} (${u.columns.join(', ')})`).join('; ')}</p>}

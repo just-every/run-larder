@@ -84,3 +84,46 @@ test('MOVE-001 Katana imports are isolated by company installation and refuse st
   await first.command('import.preview', { ...single, files: [{ name, content: 'Variant code,Name,In stock\nTOTE,"Unclosed' }] }, { error: 'CSV' })
   await first.command('import.preview', { ...single, katana: { asOf: '2026-02-30' } }, { error: 'INPUT' })
 })
+
+test('MOVE-001 Katana documented headers map units and keep the original CSV within move-in authority', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const agent = await h.person('katana-export-agent@example.test', 'agent')
+  const manager = await h.person('katana-export-manager@example.test', 'manager')
+  const viewer = await h.person('katana-export-viewer@example.test', 'viewer')
+  const exportName = 'inventory-list-export.csv'
+  // The public export example supplies the headers. The fixture rows are synthetic.
+  const source = await readFile(new URL(`../../fixtures/katana/${exportName}`, import.meta.url), 'utf8')
+  const csv = '\uFEFF' + source.replaceAll('\n', '\r\n')
+  const payload = { kit: 'katana', label: 'Katana inventory', files: [{ name: exportName, content: csv }] }
+  const preview = await agent.run('import.preview', payload)
+  assert.equal(preview.currency, null)
+  assert.deepEqual(preview.rejected, [])
+  assert.deepEqual(preview.items.map(i => [i.sku, i.baseUnit]), [['BOARD-S', 'pcs'], ['00017', 'kg']])
+  assert.deepEqual(preview.unsupported, [{ file: exportName, columns: ['Default supplier', 'Average cost', 'Value in stock', 'In stock'] }])
+  assert.equal(preview.files[0].content, undefined)
+  assert.deepEqual((await h.state()).items, [])
+
+  const download = `/api/larder/imports/${preview.id}.csv`
+  const review = `/api/larder/imports/${preview.id}.json`
+  for (const member of [agent, viewer]) assert.equal((await h.request(download, { as: member.cookie })).status, 403)
+  assert.equal((await h.request(review, { as: viewer.cookie })).status, 403)
+  assert.equal((await h.state(viewer.cookie)).imports.length, 0)
+  const original = await h.request(download, { as: manager.cookie })
+  assert.equal(original.status, 200)
+  assert.equal(original.headers.get('content-disposition'), 'attachment; filename="inventory-list-export.csv"')
+  assert.deepEqual(Buffer.from(await original.arrayBuffer()), Buffer.from(csv))
+
+  let cutover = await h.command('cutover.plan', { label: 'Rehearsal', importIds: [preview.id] })
+  cutover = await h.command('cutover.rehearse', { cutoverId: cutover.id, version: cutover.version })
+  assert.equal(cutover.rehearsals[0].results[0].differenceUsd, null)
+  const committed = await manager.run('import.commit', { importId: preview.id, version: preview.version })
+  assert.deepEqual((await h.state()).items.map(i => [i.sku, i.baseUnit, i.standardCost]).sort(), [['00017', 'kg', '0'], ['BOARD-S', 'pcs', '0']])
+  assert.deepEqual((await h.state()).movements, [])
+
+  const location = await h.command('location.save', { name: 'Workshop' })
+  await h.command('member.scope', { operatorId: manager.id, locations: [location.id], reason: 'Workshop access only' })
+  assert.equal((await h.request(download, { as: manager.cookie })).status, 403)
+  assert.equal((await h.state(manager.cookie)).imports.length, 0)
+  await manager.run('import.undo', { importId: committed.id, version: committed.version, reason: 'Rehearsal finished' }, { error: 'FORBIDDEN' })
+})
