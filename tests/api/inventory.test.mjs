@@ -4,6 +4,94 @@ import { installation, evidence } from './harness.mjs'
 const today = () => new Date().toISOString().slice(0, 10)
 const days = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 
+test('AGENT-007 backtest two purchased batches on fixed demand and lead times, approve a future revision and preserve past forecasts', async t => {
+  const on = day => `2026-06-${String(day).padStart(2, '0')}`
+  const h = await installation({ now: on(1) + 'T12:00:00.000Z' }); t.after(() => h.close())
+  const planner = await h.person('batch-planner@example.test', 'planner')
+  const manager = await h.person('batch-manager@example.test', 'manager')
+  const agent = await h.person('batch-agent@example.test', 'agent')
+  const settings = await h.command('location.save', { name: 'Batch policy settings' })
+  const bin = await h.command('location.save', { name: 'Purchased inventory bin' })
+  const item = await h.command('item.save', { sku: 'CASTING', name: 'Purchased casting', kind: 'buy', baseUnit: 'each', standardCost: '10',
+    catalogLocations: [{ locationId: settings.id, defaultBin: bin.id, reorderPoint: '0', maxStock: '2' }] })
+  const supplier = await h.command('party.save', { name: 'Foundry supplier', kind: 'supplier' })
+  const customer = await h.command('party.save', { name: 'Foundry customer', kind: 'customer' })
+  await h.command('opening.record', { locationId: bin.id, countedOn: on(1), countedBy: 'Olive', valuationBasis: 'owner-estimate', evidence: evidence(),
+    lines: [{ itemId: item.id, quantity: '4', unitCost: '10' }] })
+  const old = await planner.run('inventory.policy', { itemId: item.id, locationId: settings.id, mode: 'make-to-stock', effectiveOn: on(1), batchSize: '2', orderMultiple: '1', reason: 'Original stock batch' })
+  await planner.run('forecast.import', { stateVersion: (await h.state()).version, reason: 'Historical planning forecast',
+    file: { name: 'forecast.csv', content: 'sku,week,quantity,seasonality\nCASTING,2026-06-01,20,1\n' } })
+  async function purchase(expectedDate) {
+    const po = await h.command('po.draft', { supplierId: supplier.id, expectedDate, reason: 'Casting stock', lines: [{ itemId: item.id, quantity: '8', unitPrice: '10' }] })
+    return h.command('po.approve', { poId: po.id, version: po.version })
+  }
+  async function receive(po) {
+    await h.command('receipt.create', { poId: po.id, supplierReference: po.reference, lines: [{ lineId: po.lines[0].id, locationId: bin.id, quantity: '8' }] })
+  }
+  async function ship(quantity, date) {
+    const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: date, lines: [{ itemId: item.id, quantity }] })
+    const order = await h.command('so.confirm', { orderId: quote.id, version: quote.version, reserve: true })
+    const picked = await h.command('shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: bin.id, quantity }] })
+    const packed = await h.command('shipment.pack', { shipmentId: picked.id, version: picked.version, packages: 1 })
+    await h.command('shipment.ship', { shipmentId: packed.id, version: packed.version, carrier: 'Local dispatch' })
+  }
+  const first = await purchase(on(2))
+  let second
+  for (const [index, quantity] of ['4', '3', '2', '1', '3'].entries()) {
+    const date = on(index + 2)
+    await h.advanceClock(date + 'T12:00:00.000Z')
+    if (index === 0) { await receive(first); second = await purchase(on(4)) }
+    if (index === 2) await receive(second)
+    await ship(quantity, date)
+  }
+  const before = await h.state()
+  const input = { itemId: item.id, locationId: settings.id, from: on(2), through: on(6), batchA: '2', batchB: '5' }
+  await agent.run('inventory.backtest.preview', input, { error: 'FORBIDDEN' })
+  await planner.run('inventory.backtest.preview', { ...input, from: on(3), through: on(3) }, { error: 'HISTORY' })
+  const scoped = await h.person('batch-scoped@example.test', 'planner')
+  await h.command('member.scope', { operatorId: scoped.id, locations: [settings.id], reason: 'Settings only' })
+  await scoped.run('inventory.backtest.preview', input, { error: 'FORBIDDEN' })
+  const stale = await planner.run('inventory.backtest.preview', input)
+  const review = await planner.run('inventory.backtest.preview', input)
+  assert.equal(review.openingOnHand, '4')
+  assert.equal(review.demandUnits, '13')
+  assert.deepEqual(review.leadSamples.map(sample => sample.days), [1, 2])
+  assert.deepEqual(review.alternatives, [
+    { batchSize: '2', filledOrders: 3, filledUnits: '10', ordersPlaced: 3, orderFillPercent: '60', averageOnHand: '0.6', averageInventoryValue: '6' },
+    { batchSize: '5', filledOrders: 4, filledUnits: '12', ordersPlaced: 2, orderFillPercent: '80', averageOnHand: '0.8', averageInventoryValue: '8' },
+  ])
+  const choice = { backtestId: review.id, version: review.version, batchSize: '5', effectiveOn: '2026-07-01', reason: 'Accept higher inventory for improved service' }
+  await manager.run('inventory.backtest.approve', { ...choice, backtestId: stale.id, version: stale.version }, { error: 'STALE' })
+  await planner.run('inventory.backtest.approve', choice, { error: 'FORBIDDEN' })
+  await manager.run('inventory.backtest.approve', { ...choice, effectiveOn: on(6) }, { error: 'INPUT' })
+  await manager.run('inventory.backtest.approve', { ...choice, batchSize: '7' }, { error: 'INPUT' })
+  const commandId = crypto.randomUUID()
+  const approved = await manager.run('inventory.backtest.approve', choice, { commandId })
+  assert.deepEqual(await manager.run('inventory.backtest.approve', choice, { commandId }), approved)
+  assert.equal(approved.approvedBy, manager.id)
+  const plan = policyId => planner.run('inventory.preview', { policyId, orderIds: [], reason: 'Check effectivity' })
+  assert.equal((await plan(old.id)).preview.settings.batchSize, '2')
+  await planner.run('inventory.preview', { policyId: approved.policyId, orderIds: [], reason: 'Before effectivity' }, { error: 'POLICY_EFFECTIVE' })
+  await h.advanceClock('2026-07-01T00:00:00.000Z')
+  assert.equal((await plan(approved.policyId)).preview.settings.batchSize, '5')
+  await planner.run('inventory.preview', { policyId: old.id, orderIds: [], reason: 'Superseded policy' }, { error: 'POLICY_EFFECTIVE' })
+  const after = await h.invariant()
+  assert.deepEqual(after.forecasts, before.forecasts)
+  assert.deepEqual(after.movements, before.movements)
+  assert.deepEqual(after.purchaseOrders, before.purchaseOrders)
+  assert.deepEqual(after.reservations, before.reservations)
+  const revision = after.inventoryPolicies.find(p => p.id === approved.policyId)
+  assert.deepEqual([revision.previousId, revision.backtestId, revision.effectiveOn], [old.id, review.id, choice.effectiveOn])
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await installation(); t.after(() => restored.close())
+  const restoredResponse = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restoredResponse.status, 200, await restoredResponse.text())
+  const restoredState = await restored.state()
+  assert.deepEqual(restoredState.inventoryBacktests, after.inventoryBacktests)
+  assert.deepEqual(restoredState.inventoryPolicies, after.inventoryPolicies)
+  assert.deepEqual(restoredState.forecasts, before.forecasts)
+})
+
 test('DEMAND-004 stock/order/assembly policies, catalog location settings, reviewed common stock and exact customer-pegged batches', async t => {
   const h = await installation(); t.after(() => h.close())
   const planner = await h.person('planner@example.test', 'production'), manager = await h.person('manager@example.test', 'manager'), agent = await h.person('agent@example.test', 'agent'), sales = await h.person('sales@example.test', 'sales')

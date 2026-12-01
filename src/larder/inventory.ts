@@ -1,14 +1,17 @@
 // Reviewed SKU/location quantity policies. Physical and spending doors stay separate.
 import { toBase } from './catalogue'
 import { decimal, divide, format } from './decimal'
+import { compareInventoryBatches } from './inventory-backtest'
 import { inventoryPlan } from './inventory-plan'
 import { inventoryPolicyFields } from './inventory-policy-fields'
 import { draftPurchase } from './purchasing'
 import { draftWork } from './production'
 import { fail } from './problem'
-import { allow, approver } from './roles'
+import { allow, approver, type Role } from './roles'
+import { scopeOf } from './scope'
+import { refuseHidden, visibleState } from './scope-view'
 import { reserve } from './stock'
-import { bump, fresh, get, row, text, type Context, type Row, type State } from './model'
+import { bump, date, fresh, get, row, text, type Context, type Row, type State } from './model'
 
 export function currentInventoryPolicy(s: State, itemId: string, locationId: string, on: string) {
   return s.inventoryPolicies.filter(p => p.itemId === itemId && p.locationId === locationId && p.effectiveOn <= on)
@@ -24,14 +27,48 @@ function planningBin(s: State, policy: Row) {
   return get(s, 'items', policy.itemId).catalogLocations?.find((l: any) => l.locationId === policy.locationId)?.defaultBin ?? policy.locationId
 }
 
+export const inventoryBacktestRoles: Role[] = ['manager', 'production', 'planner']
+
+function latestPolicy(s: State, itemId: string, locationId: string) {
+  return s.inventoryPolicies.filter(p => p.itemId === itemId && p.locationId === locationId).sort((a, b) => b.revision - a.revision)[0]
+}
+
+function savePolicy(c: Context, p: any, provenance?: { backtestId: string }) {
+  const fields = inventoryPolicyFields(c.s, p)
+  const latest = latestPolicy(c.s, fields.itemId, fields.locationId)
+  if ((p.previousId ?? null) !== (latest?.id ?? null)) fail('STALE', 'This policy changed. Review its latest revision.')
+  return row(c, 'inventoryPolicies', { ...fields, revision: (latest?.revision ?? 0) + 1, previousId: latest?.id ?? null, ...provenance })
+}
+
 export function inventory(c: Context, type: string, p: any): Row | undefined {
   if (!type.startsWith('inventory.')) return
   if (type === 'inventory.policy') {
     allow(c, ['manager', 'production', 'planner'])
-    const fields = inventoryPolicyFields(c.s, p)
-    const revisions = c.s.inventoryPolicies.filter(x => x.itemId === fields.itemId && x.locationId === fields.locationId).sort((a, b) => b.revision - a.revision)
-    if ((p.previousId ?? null) !== (revisions[0]?.id ?? null)) fail('STALE', 'This policy changed. Review its latest revision.')
-    return row(c, 'inventoryPolicies', { ...fields, revision: (revisions[0]?.revision ?? 0) + 1, previousId: revisions[0]?.id ?? null })
+    return savePolicy(c, p)
+  }
+  if (type === 'inventory.backtest.preview') {
+    allow(c, inventoryBacktestRoles)
+    const current = currentInventoryPolicy(c.s, p.itemId, p.locationId, c.now.slice(0, 10))
+    const preview = compareInventoryBatches(c, p, current)
+    const latest = latestPolicy(c.s, preview.itemId, preview.locationId)
+    return row(c, 'inventoryBacktests', { ...preview, status: 'preview', stateVersion: c.s.version + 1, preparedBy: c.actor.id, previousId: latest?.id ?? null })
+  }
+  if (type === 'inventory.backtest.approve') {
+    allow(c, inventoryBacktestRoles)
+    const review = get(c.s, 'inventoryBacktests', p.backtestId, 'backtest')
+    const scope = scopeOf(c.actor)
+    if (scope.locations !== null) refuseHidden(review, visibleState(c.s, scope).hidden)
+    fresh(review, p.version)
+    approver(c, inventoryBacktestRoles, review.preparedBy)
+    if (review.status !== 'preview') fail('STATE', 'Only a backtest awaiting approval can schedule a revision.')
+    if (review.stateVersion !== c.s.version || review.asOf !== c.now.slice(0, 10)) fail('STALE', 'Records or the UTC day changed. Run a fresh backtest.')
+    const selected = review.alternatives.find((entry: { batchSize: string }) => entry.batchSize === p.batchSize)
+    if (!selected) fail('INPUT', 'Choose one of the two reviewed batch sizes.')
+    const effectiveOn = date(p.effectiveOn, 'effective date')
+    if (effectiveOn <= review.asOf) fail('INPUT', 'Choose a future UTC effective date.')
+    const policy = savePolicy(c, { ...review, mode: 'make-to-stock', batchSize: selected.batchSize, effectiveOn, reason: p.reason }, { backtestId: review.id })
+    return bump(review, { status: 'approved', policyId: policy.id, effectiveOn: policy.effectiveOn,
+      selectedBatchSize: policy.batchSize, approvedBy: c.actor.id, approvedAt: c.now, reason: policy.reason })
   }
   if (type === 'inventory.supplyAssign') {
     allow(c, ['manager', 'production', 'planner'])

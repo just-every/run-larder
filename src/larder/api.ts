@@ -55,7 +55,7 @@ import { timeEntries, timeCosts } from './time-entries'
 import { exportBatch, imports, publishImport } from './odoo/imports'
 import { handoff, handoffCsv } from './handoff'
 import { forecasts } from './forecast'
-import { inventory } from './inventory'
+import { inventory, inventoryBacktestRoles } from './inventory'
 import { certificates } from './certificates'
 import { certificatePack } from './certificate-pack'
 import { maintenance } from './maintenance'
@@ -178,6 +178,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
     // A recorded outcome that names a location the member has since lost stays closed to them.
+    if (type.startsWith('inventory.backtest.')) {
+      if (actor.role !== 'owner' && !inventoryBacktestRoles.some(role => role === actor.role)) forbidden()
+      const scope = scopeOf(actor)
+      if (scope.locations !== null) refuseHidden(previous.result, visibleState(await load(env.DB), scope).hidden)
+      return respond(previous)
+    }
     if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     return respond(previous)
   }

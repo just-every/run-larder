@@ -21,12 +21,16 @@ export type InventoryDemand = Peg & { reference: string; rank: number | null; ha
 export type InventorySuggestion = { key: string; kind: 'work' | 'purchase'; itemId: string; locationId: string; defaultBin: string; quantity: string; netRequirement: string; surplus: string; requiredBy: string; plannedStart: string; late: boolean; orderId: string | null; lineId: string | null; pegs: Peg[]; bomId: string | null; bomRevision: number | null; components: any[]; readiness: string }
 
 const cleanSupply = ({ remaining: _remaining, ...supply }: Supply) => supply
-function multiple(quantity: bigint, batch: bigint, order: bigint) {
+export function inventoryMultiple(quantity: bigint, batch: bigint, order: bigint) {
   let a = batch, b = order
   while (b) { const remainder = a % b; a = b; b = remainder }
   const step = batch / a * order, result = quantity ? (quantity + step - 1n) / step * step : 0n
   if (result > MAX) fail('DECIMAL', 'The rounded inventory batch exceeds the supported quantity range.')
   return result
+}
+
+export function stockReplenishment(projected: bigint, reorder: bigint, floor: bigint, target: bigint) {
+  return max(0n, (projected <= reorder ? target : floor) - projected)
 }
 
 function supplyAt(s: State, itemId: string, locationId: string) {
@@ -132,7 +136,7 @@ export function inventoryPlan(s: State, policy: InventoryPolicy | Row, asOf: str
   const componentPools = new Map<string, bigint>(), componentFuture = new Map<string, ReturnType<typeof supplyAt>>()
   function suggest(net: bigint, pegs: Peg[], requiredBy: string, dedicated = false) {
     if (!net) return
-    const quantity = multiple(net, batch, orderMultiple), plannedStart = addDays(requiredBy, -leadDays)
+    const quantity = inventoryMultiple(net, batch, orderMultiple), plannedStart = addDays(requiredBy, -leadDays)
     const result: InventorySuggestion = { key: `${policy.id}:${suggestions.length + 1}`, kind: item.kind === 'make' ? 'work' : 'purchase', itemId: item.id, locationId: location.id, defaultBin, quantity: format(quantity), netRequirement: format(net), surplus: format(quantity - net), requiredBy, plannedStart, late: plannedStart < asOf,
       orderId: dedicated ? pegs[0].orderId : null, lineId: dedicated ? pegs[0].lineId : null, pegs, bomId: null, bomRevision: null, components: [], readiness: item.kind === 'make' ? 'No BOM' : 'Purchase required' }
     if (item.kind === 'make') {
@@ -173,7 +177,7 @@ export function inventoryPlan(s: State, policy: InventoryPolicy | Row, asOf: str
   const projected = free + commonFuture - (initialCommon - common) - shortage
   let replenishment = 0n
   if (mode === 'make-to-stock') {
-    replenishment = projected <= reorder ? max(0n, target - projected) : max(0n, floor - projected)
+    replenishment = stockReplenishment(projected, reorder, floor, target)
     const pegs = demand.filter(d => decimal(d.shortage) > 0n).map(d => ({ orderId: d.orderId, lineId: d.lineId, requiredBy: d.requiredBy, quantity: d.shortage }))
     suggest(replenishment, pegs, pegs.map(p => p.requiredBy).sort()[0] ?? addDays(asOf, leadDays))
   } else for (const d of demand) suggest(decimal(d.shortage), [{ orderId: d.orderId, lineId: d.lineId, requiredBy: d.requiredBy, quantity: d.shortage }], d.requiredBy, true)
