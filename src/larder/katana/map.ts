@@ -7,32 +7,22 @@ import { fail, Problem } from '../problem'
 import { parseCsv } from '../odoo/csv'
 import type { Currency, ImportPlan, MoveInFile, Rejection } from '../odoo/map'
 import type { Valuation } from '../odoo/valuation'
+import { ingredientColumn, katanaCsv, productColumn, skuColumn } from './shape'
 
-const skuColumn = 'Variant code / SKU'
-const productColumn = 'Product variant code / SKU'
-const ingredientColumn = 'Ingredient variant code / SKU'
-const itemColumns = [skuColumn, 'Name', 'Unit of measure']
-const shapes = {
-  products: { required: itemColumns, optional: ['Type', 'Archived', 'Sales price', 'Standard cost'] },
-  materials: { required: itemColumns, optional: ['Archived', 'Standard cost'] },
-  recipes: { required: [productColumn, ingredientColumn, 'Quantity'], optional: ['Product variant name', 'Ingredient variant name', 'Notes'] },
-  batches: { required: [skuColumn, 'Location', 'Batch number', 'Quantity', 'Unit cost', 'Stock value'], optional: ['Expiration date'] },
-  'sales-orders': { required: ['Order number', 'Customer', 'Delivery date', 'Status', skuColumn, 'Quantity', 'Unit price'], optional: ['Delivered quantity'] },
-}
-type Model = keyof typeof shapes
+type Model = keyof typeof katanaCsv
 type CsvRow = { file: string; line: number; cells: Record<string, string> }
 
 function readFiles(files: MoveInFile[], plan: ImportPlan) {
   const tables = new Map<Model, CsvRow[]>()
   for (const file of files) {
     const name = file.name.toLowerCase().replace(/\.csv$/, '')
-    if (!Object.hasOwn(shapes, name) || !/\.csv$/i.test(file.name)) fail('KIT_FILE', `${file.name}: use a Katana CSV file named products.csv, materials.csv, recipes.csv, batches.csv or sales-orders.csv.`)
+    if (!Object.hasOwn(katanaCsv, name) || !/\.csv$/i.test(file.name)) fail('KIT_FILE', `${file.name}: use a Katana CSV file named products.csv, materials.csv, recipes.csv, batches.csv or sales-orders.csv.`)
     const model = name as Model
     if (tables.has(model)) fail('KIT_FILE', `Two files hold ${model}. Send one CSV per table.`)
     const rowLines: number[] = []
     const rows = parseCsv(file.content, file.name, rowLines)
     const header = (rows.shift() ?? []).map(h => h.trim())
-    const shape = shapes[model], missing = shape.required.filter(column => !header.includes(column))
+    const shape = katanaCsv[model], missing = shape.required.filter(column => !header.includes(column))
     if (missing.length) fail('KIT_SHAPE', `${file.name}: missing ${missing.join(', ')}.`, { file: file.name, missing })
     if (new Set(header).size !== header.length) fail('KIT_SHAPE', `${file.name} repeats a column.`)
     const extra = header.filter(column => !shape.required.includes(column) && !shape.optional.includes(column))

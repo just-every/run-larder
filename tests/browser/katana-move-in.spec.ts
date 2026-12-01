@@ -22,6 +22,8 @@ test('MOVE-001 Katana file upload shows rejected lines and the valuation before 
   await settled()
   await page.getByLabel('Source system').selectOption('katana')
   const form = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Preview a Katana export', exact: true }) })
+  await form.getByText('Katana CSV filenames and columns').click()
+  await expect(form.getByRole('row').filter({ hasText: 'batches.csv' })).toContainText('Stock value')
   const files = await Promise.all(names.map(async name => ({ name, mimeType: 'text/csv', buffer: await readFile(join('fixtures/katana', name)) })))
   const mismatch = files.map(file => file.name !== 'batches.csv' ? file : { ...file, buffer: Buffer.from(file.buffer.toString('utf8').replace('37.11', '37.12')) })
   const preview = async (label: string, upload: typeof files) => {
@@ -47,7 +49,7 @@ test('MOVE-001 Katana file upload shows rejected lines and the valuation before 
   await expect(valuation.getByText(/lot CADDY-14 at Studio/)).toBeVisible()
   await page.getByText('Open sales orders to import', { exact: true }).click()
   await expect(page.getByText(/KSO-108 · due .*2 × K-CADDY/)).toBeVisible()
-  const confirm = page.getByRole('button', { name: 'Commit, leaving 1 rejected rows out' })
+  const confirm = page.getByRole('button', { name: 'Commit, leaving 1 rejected row out' })
   await confirm.click()
   await settled()
   const review = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Katana October move-in Committed' }) })
