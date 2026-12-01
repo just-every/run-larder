@@ -18,7 +18,7 @@ export function applyPlan(c: Context, batch: Row, plan: ImportPlan) {
   const item = (id: string) => c.s.items.find(i => fromKit(i, id))!
   const location = (id: string) => c.s.locations.find(l => fromKit(l, id))!.id
   for (const p of plan.parties) row(c, 'parties', { name: p.name, kind: p.kind, email: p.email, abn: p.abn, terms: '', sourceId: p.sourceId, importId, ...identity })
-  for (const i of plan.items) Object.assign(saveItem(c, { sku: i.sku, name: i.name, kind: i.kind, baseUnit: i.baseUnit, template: i.template, attributes: i.attributes, conversions: i.conversions, standardCost: i.standardCost, salePrice: i.salePrice, sourceId: i.sourceId }, importId), identity, plan.currency.code === 'USD' ? {} : { sourceCurrency: plan.currency.code, sourceStandardCost: i.source!.standardCost, sourceSalePrice: i.source!.salePrice, conversionRate: plan.currency.rateToUsd })
+  for (const i of plan.items) Object.assign(saveItem(c, { sku: i.sku, name: i.name, category: i.category, kind: i.kind, baseUnit: i.baseUnit, template: i.template, attributes: i.attributes, conversions: i.conversions, standardCost: i.standardCost, salePrice: i.salePrice, sourceId: i.sourceId }, importId), identity, plan.currency.code === 'USD' ? {} : { sourceCurrency: plan.currency.code, sourceStandardCost: i.source!.standardCost, sourceSalePrice: i.source!.salePrice, conversionRate: plan.currency.rateToUsd })
   for (const l of plan.locations) row(c, 'locations', { name: l.name, note: '', archived: false, sourceId: l.sourceId, importId, ...identity })
   for (const b of plan.boms) {
     const made = item(b.itemSource), previous = activeBom(c.s, made.id)

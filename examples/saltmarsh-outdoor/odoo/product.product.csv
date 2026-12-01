@@ -1,0 +1,4 @@
+id,default_code,name,uom_id/id,categ_id/name,standard_price,list_price
+__export__.product_product_31_d41a,DRY-20,Roll-top dry bag 20 L,uom.product_uom_unit,Paddling,18.50,42
+__export__.product_product_32_ef42,LAMP-400,Rechargeable headlamp,uom.product_uom_unit,Trail lighting,24,49
+__export__.product_product_33_78fc,STAKE-6,Aluminum tent stake kit,uom.product_uom_unit,Shelter,6.25,15

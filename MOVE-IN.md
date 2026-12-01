@@ -26,7 +26,7 @@ Larder's first move-in kit reads Odoo 17/18 CSV exports made with **“I want to
 | --- | --- | --- |
 | `res.partner.csv` | `id, name` | `customer_rank, supplier_rank, email, vat` |
 | `uom.uom.csv` | `id, name, category_id/id, uom_type` | `factor` (smaller units), `factor_inv` (bigger units), `active` |
-| `product.product.csv` | `id, default_code, name, uom_id/id` | `type, product_tmpl_id/id, product_template_attribute_value_ids` (“Attribute: Value, …”), `route_ids/id` (manufacture route marks the item as made), `standard_price, list_price, active` |
+| `product.product.csv` | `id, default_code, name, uom_id/id` | `type, product_tmpl_id/id, product_template_attribute_value_ids` (“Attribute: Value, …”), `route_ids/id` (manufacture route marks the item as made), `categ_id/name` (Product Category → Name, up to 200 characters), `standard_price, list_price, active` |
 | `stock.location.csv` | `id, complete_name, usage` | — |
 | `mrp.bom.csv` | `id, product_tmpl_id/id, product_qty, product_uom_id/id, bom_line_ids/product_id/id, bom_line_ids/product_qty, bom_line_ids/product_uom_id/id` | `product_id/id, type, operation_ids/name, operation_ids/workcenter_id/id, operation_ids/workcenter_id/name` (or `operation_ids/workcenter_id`), `operation_ids/time_cycle_manual` |
 | `stock.quant.csv` | `product_id/id, location_id/id, quantity` | `id` (for row messages), `lot_id/name, product_uom_id/id` |

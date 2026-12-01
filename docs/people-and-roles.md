@@ -4,7 +4,24 @@ Invite your team, give each person a role, and let agents prepare work that a pe
 
 ## Invite someone
 
-Only the owner manages people. On **More → People and roles**, fill in **Invite someone** with their name and email and press **Send invitation**. They receive a sign-in link and join as a viewer until you give them a role under **Set a role**.
+Only the owner manages people. On **Settings → People and roles**, fill in
+**Invite someone** and press **Send invitation**. On an installation with
+outbound mail configured, the person follows the link from their inbox. An
+invited person starts with the Larder Viewer role. Use **Set a role** to grant
+the permissions their work needs.
+
+Local development sends no email. To rehearse with a synthetic teammate:
+
+1. Open the private `RER_OPEN` address and finish owner setup. Invite the
+   teammate using a synthetic address such as `supplies@example.test`.
+2. In a separate browser profile, open the same private `RER_OPEN` address
+   to establish local dev access. On that profile, visit `/signin` at the
+   local app origin and choose **Sign in as** the invited person. This accepts
+   the local invitation and opens a real session.
+3. In the owner profile, use **Set a role**. Reload the teammate's app to see
+   its current permissions. Confirm one task they should be able to do and
+   one owner action that should be refused. Keep the private dev entry on the
+   test computer.
 
 ## The thirteen roles
 
@@ -28,7 +45,7 @@ Every action checks the person's current role at the moment it is written, so a 
 
 ## Limit what a person sees and does
 
-On **More → People and roles**, **Limit a person** narrows one person (the owner is never limited, and agents only prepare):
+On **Settings → People and roles**, **Limit a person** narrows one person (the owner is never limited, and agents only prepare):
 
 - **Locations**: choose the locations they work in. They then see only records whose every location is theirs; a figure that also counts another location reads "restricted (includes other locations)", never a partial total. A command that touches any other location is refused. Trace and recall packs show other locations' records only as "restricted record", and the archive, audit, handoff and import downloads need an unrestricted owner or manager.
 - **Costs and wages restricted**: unit costs, prices, values, margins, cash exposure and hourly rates read "restricted" in every screen and download, and the actions that need them (quoting, purchase pricing and approval, rework with a rate, handoffs, imports) are refused. By default managers, accounts and the owner read costs and wages, and a production person reads the rework rate only on the order they entered it.

@@ -1,0 +1,2 @@
+id,name,category_id/id,uom_type
+uom.product_uom_unit,each,uom.product_uom_categ_unit,reference

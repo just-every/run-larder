@@ -1,4 +1,4 @@
-import branding from '../branding.json'
+import { installationBrand } from '../installation-brand'
 import { isDocumentColor } from '../larder/business'
 import { decimal, format, sum, times } from '../larder/decimal'
 import type { DocumentKind } from '../larder/document-kind'
@@ -54,7 +54,7 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
   const id = encodeURIComponent(record.id)
   const back = quote ? `/app#orders/${id}` : `/app#make/po/${id}`
   const profile = s.businessProfiles[0], company = displayName || profile?.legalName
-  const color = isDocumentColor(profile?.documentColor) ? profile.documentColor : branding.primaryColor
+  const color = isDocumentColor(profile?.documentColor) ? profile.documentColor : installationBrand.primaryColor
   const css = `:root{--accent:${color}}${style}`
   const party = s.parties.find(p => p.id === (quote ? record.customerId : record.supplierId))
   const recipient = quote ? party?.name : record.supplierSnapshot?.name ?? party?.name
@@ -103,6 +103,7 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
     </header><dl class="facts">${details}</dl>
     <table aria-label="Document line items"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Unit price</th>${quoteTerms?.reviewed ? '<th scope="col" class="num">Discount</th>' : ''}<th scope="col" class="num">Amount</th></tr></thead>
     <tbody>${body}</tbody><tfoot>${freight}<tr><th scope="row" colspan="${subtotalColumns}">Total (${escape(currency)})</th><td class="num">${escape(exactMoney(total))}</td></tr></tfoot></table>
+    ${quote && installationBrand.quoteFooter ? `<footer>${escape(installationBrand.quoteFooter)}</footer>` : ''}
     </main><script>${printScript}</script></body></html>`, { headers: {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store, no-transform',

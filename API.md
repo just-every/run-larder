@@ -1431,6 +1431,9 @@ An omitted field does not reinterpret an ABN as an EIN.
 
 ### Branded quotes and purchase orders
 
+An edition may add a plain-text `quoteFooter` to `src/branding.json` for customer
+instructions on printable quotes. See [ADAPT.md](ADAPT.md).
+
 The owner can set an optional six-digit hex `documentColor` through
 `business.save` or the Document accent color field in US business settings.
 `GET /api/larder/documents/quote/<id>` and

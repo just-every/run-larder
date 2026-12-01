@@ -21,7 +21,7 @@ import { applyPlan } from './apply'
 import { mapOdoo, usdCurrency, type Currency, type ImportPlan, type MoveInFile } from './map'
 import { valuate, type Valuation } from './valuation'
 
-export const MAPPING = 'odoo-import-compatible-1'
+export const MAPPING = 'odoo-import-compatible-2'
 const mappings = { odoo: MAPPING, katana: 'katana-csv-1' }
 type Kit = keyof typeof mappings
 const LIMIT = 1536 * 1024

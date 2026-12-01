@@ -1,0 +1,2 @@
+id,name,partner_id/id,state,date_planned,order_line/product_id/id,order_line/product_qty,order_line/qty_received,order_line/price_unit
+__export__.purchase_order_71_bb32,PO-208,__export__.res_partner_22_c831,purchase,2026-12-02,__export__.product_product_32_ef42,10,4,24

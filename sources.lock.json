@@ -205,7 +205,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "0d9e3344e52a5d81f3bef91983888dfb7d676d4d9e88b4c518315f4596144054",
+      "sha256": "00fe480283a5a5e0393e374c516dff1902a4f786538e8245c1f7a6403e76581e",
       "executable": false
     },
     "base-copies.json": {
@@ -281,7 +281,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "c2e629b806920c9eb903816c75f57056ced19bc268864938d5c9faa0b1cf17ef",
+      "sha256": "3b4aa5d4ca8658c58c2316ff93da3bdf5aa8a1caadf50289db51e55eb239a667",
       "executable": false
     },
     "docs/orders.md": {
@@ -289,7 +289,7 @@
       "executable": false
     },
     "docs/people-and-roles.md": {
-      "sha256": "8d4d8415769bfb4012ef399d8d67ccbd1bbc58b031a197313184598681ab0a7f",
+      "sha256": "a68988df15f86653fa123c59fbcc231f7002b4a9b3b419f93efaadbc044bf26d",
       "executable": false
     },
     "docs/site.json": {
@@ -326,6 +326,42 @@
     },
     "examples/kettle-and-crumb/README.md": {
       "sha256": "60945eaf7b2932f203fd2ec25c2d1a1bb74cdf062c1de05b980a7e46547e3ae9",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/branding.json": {
+      "sha256": "b1a420ba754a8d99d8cb399182820813b1e19f6a42d980541167049339f4e3cd",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/customization.json": {
+      "sha256": "2371e83cd4c1f7fde9a3053bc6917d738e17d093ec596c809943ac15d969c951",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/product.product.csv": {
+      "sha256": "d451e2a32dae64fe0b937e8d62c02254601a43e1556fcaf1c1eb8d6e5b51d693",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/purchase.order.csv": {
+      "sha256": "a6f98a189cd46d5426894148f5231fa0babe4db466e174d55a9ee292a333c854",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/res.partner.csv": {
+      "sha256": "a86cca858c02ccb63a77c6ba3bc9e559a31b9fccaf71d5e25f8fec3887ed0c57",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/sale.order.csv": {
+      "sha256": "ff571253428b3d9daf9c801f17b2fb05777c3992fc39315fd68513833287fb42",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/stock.location.csv": {
+      "sha256": "2590f0d0679c52010d623b357f8d22e192478df27867a35be1059c3f1e97b0c7",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/stock.quant.csv": {
+      "sha256": "64b31be3cafc3a9d5c3c777c209292bb526be1bc549ab45c83727c56832f851a",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/odoo/uom.uom.csv": {
+      "sha256": "1b7f8393ffd21db5e72f1537f3021024a33167196a7304473fdd963d42345b8a",
       "executable": false
     },
     "fixtures/fishbowl/Part.csv": {
@@ -541,7 +577,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "a104e993f5ff237832300cbbfce59cc69a9f029fbb0d5d317e97944d258be9e0",
+      "sha256": "68f4e39c39732b105182549f3a092c9783b2c60ab89d022c6774b386bf507d76",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1857,7 +1893,7 @@
       "executable": false
     },
     "src/installation-brand.ts": {
-      "sha256": "6bb7791449e5aca33b39484bc1221ec18dddf06ba26262d4bf534b2af5587df4",
+      "sha256": "b298e493c0e771207275f7aaac91de1548db612a21905556a69cfe03896f7c63",
       "executable": false
     },
     "src/larder/agent-attribution.ts": {
@@ -2229,7 +2265,7 @@
       "executable": false
     },
     "src/larder/odoo/apply.ts": {
-      "sha256": "5a523c49ca57858fa25d21119ced425b76264c20b0b019502c7c2eeb16a87bbb",
+      "sha256": "80d2b0b779fcdd6021fd8ed1c97dee207ca5ae5ef14122d150a0751d2383924a",
       "executable": false
     },
     "src/larder/odoo/csv.ts": {
@@ -2237,15 +2273,15 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "b1d42957b12985f3551cb1df79fc7e2f8b24bdac2ae09ef043af44bd9f9eeafe",
+      "sha256": "061ee43dc6e42db585d01e8b400bf913a31be9264dc13aabf84cb5eb472c54b1",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
-      "sha256": "a946d2640adf514db31ec8347dc2245d5cb279ad2ab17508dfcaad27b1b25922",
+      "sha256": "84147a194bf8db89f1a661a43bf68b821c8579a31c019b5e83cdac6ac8053ab1",
       "executable": false
     },
     "src/larder/odoo/shape.ts": {
-      "sha256": "e0ad1b2be4f9bc26a77202e7f7614d7a22a8810034966982b0c913882ee03a7c",
+      "sha256": "acbc857805c17e0eeec5dbec78b92f28455514bbc55dfdd2f685df89dc0cf3f4",
       "executable": false
     },
     "src/larder/odoo/valuation.ts": {
@@ -5029,7 +5065,7 @@
       "executable": false
     },
     "src/ui/commercial-document.server.ts": {
-      "sha256": "92efeb939468621e6b6f858fb5f697b29bd448167dba7c47941d52a3174883f2",
+      "sha256": "bb8e0d3af26dd1c924c1133d148d1a0ecba89955a95fd167ac60f279368f5a73",
       "executable": false
     },
     "src/ui/configure.tsx": {
@@ -5177,7 +5213,7 @@
       "executable": false
     },
     "src/ui/people.tsx": {
-      "sha256": "93a3f4c02ca2f8645be619c469456c7ed3e95fdfeeaefcf52f4625612bdfe562",
+      "sha256": "30d14004e0e57b67b5da7676447218093a9183f8c8618411dd741451fbb8e14f",
       "executable": false
     },
     "src/ui/print-document.tsx": {
@@ -5497,7 +5533,7 @@
       "executable": false
     },
     "tests/api/move-in.test.mjs": {
-      "sha256": "3c07141d595adc5279db77a86ee423f0217e50d7a92115729700c1ee4ecb2742",
+      "sha256": "4de1a704ac8e422442d6fb18f0a394a03198817c8f0905a83ec25d7a14bb34c9",
       "executable": false
     },
     "tests/api/mrp-feasibility.test.mjs": {

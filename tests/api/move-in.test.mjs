@@ -220,7 +220,27 @@ const checkRehearsedOdooReconcilesStockValueCentBlocks = ['MOVE-007 rehearsed Od
   await h.invariant()
 }]
 
+const checkProductCategories = ['Odoo product categories survive move-in and catalog export', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const files = await odooFiles(['uom.uom.csv'])
+  files.push({ name: 'product.product.csv', content: [
+    'id,default_code,name,uom_id/id,categ_id/name',
+    'product.bag,BAG,Small bag,uom.product_uom_unit,Paddling',
+    'product.pack,PACK,Trail pack,uom.product_uom_unit,',
+    `product.long,LONG,Oversized category,uom.product_uom_unit,${'x'.repeat(201)}`,
+  ].join('\n') })
+  const preview = await h.command('import.preview', { label: 'Product categories', files })
+  assert.equal(preview.unsupported.length, 0)
+  assert.ok(preview.rejected.some(r => r.sourceId === 'product.long' && r.reason.includes('200')))
+  await h.command('import.commit', { importId: preview.id, version: preview.version, acceptRejected: preview.rejected.length })
+  const state = await h.state()
+  assert.deepEqual(state.items.map(i => [i.sku, i.category]).sort(), [['BAG', 'Paddling'], ['PACK', '']])
+  const csv = await (await h.request('/api/larder/catalog.csv')).text()
+  assert.match(csv, /BAG[^\r\n]+Paddling/)
+}]
+
 journey("LARDER-016 MOVE-007 Odoo migration, valuation and cutover", [
+  checkProductCategories,
   checkOdooPreviewRejectsSourceIDsCommitJournals,
   checkRehearsedOdooReconcilesStockValueCentBlocks,
 ])

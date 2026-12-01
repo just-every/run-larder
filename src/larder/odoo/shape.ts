@@ -6,7 +6,7 @@ export type Model = 'res.partner' | 'uom.uom' | 'product.product' | 'stock.locat
 export const shapes: Record<Model, { label: string; required: string[]; optional: string[]; lines?: string }> = {
   'res.partner': { label: 'Contacts', required: ['id', 'name'], optional: ['email', 'vat', 'customer_rank', 'supplier_rank'] },
   'uom.uom': { label: 'Units of measure', required: ['id', 'name', 'category_id/id', 'uom_type'], optional: ['factor', 'factor_inv', 'active'] },
-  'product.product': { label: 'Products', required: ['id', 'default_code', 'name', 'uom_id/id'], optional: ['type', 'product_tmpl_id/id', 'product_template_attribute_value_ids', 'route_ids/id', 'standard_price', 'list_price', 'active'] },
+  'product.product': { label: 'Products', required: ['id', 'default_code', 'name', 'uom_id/id'], optional: ['type', 'product_tmpl_id/id', 'product_template_attribute_value_ids', 'route_ids/id', 'categ_id/name', 'standard_price', 'list_price', 'active'] },
   'stock.location': { label: 'Locations', required: ['id', 'complete_name', 'usage'], optional: [] },
   'mrp.bom': { label: 'Bills of materials', required: ['id', 'product_tmpl_id/id', 'product_qty', 'product_uom_id/id', 'bom_line_ids/product_id/id', 'bom_line_ids/product_qty', 'bom_line_ids/product_uom_id/id'], optional: ['product_id/id', 'type', 'operation_ids/name', 'operation_ids/workcenter_id', 'operation_ids/workcenter_id/name', 'operation_ids/workcenter_id/id', 'operation_ids/time_cycle_manual'], lines: 'bom_line_ids/' },
   'stock.quant': { label: 'On-hand quantities (opening count)', required: ['product_id/id', 'location_id/id', 'quantity'], optional: ['id', 'lot_id/name', 'product_uom_id/id'] },

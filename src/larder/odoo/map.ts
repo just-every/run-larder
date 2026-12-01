@@ -5,7 +5,7 @@ import { decimal, exactDivide, format, SCALE, times } from '../decimal'
 import { Problem } from '../problem'
 import { parseCsv } from './csv'
 import { modelOf, shapes, type Model } from './shape'
-import type { State } from '../model'
+import { optionalText, type State } from '../model'
 
 export type Rejection = { file: string; line: number; sourceId: string; reason: string }
 type Rows = { file: string; model: Model; header: string[]; records: { line: number; cells: Record<string, string>; lines: { line: number; cells: Record<string, string> }[] }[] }
@@ -133,7 +133,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
   const partyKnown = (id: string) => parties.some(p => p.sourceId === id) || s.parties.some(p => p.sourceId === id)
 
   // Products.
-  type Item = { sourceId: string; sku: string; name: string; kind: string; baseUnit: string; unitSource: string; template: string; attributes: Record<string, string>; conversions: { unit: string; factor: string }[]; standardCost: string; salePrice: string; templateSource: string; source?: { currency: string; standardCost: string; salePrice: string } }
+  type Item = { sourceId: string; sku: string; category?: string; name: string; kind: string; baseUnit: string; unitSource: string; template: string; attributes: Record<string, string>; conversions: { unit: string; factor: string }[]; standardCost: string; salePrice: string; templateSource: string; source?: { currency: string; standardCost: string; salePrice: string } }
   const items: Item[] = []
   const prt = table('product.product')
   if (prt) {
@@ -161,7 +161,8 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
           attributes[part.slice(0, at).trim()] = part.slice(at + 1).trim()
         }
         const routes = (r.cells['route_ids/id'] ?? '').toLowerCase()
-        items.push({ sourceId: id, sku, name, kind: routes.includes('manufacture') ? 'make' : 'buy', baseUnit: base.name, unitSource: r.cells['uom_id/id'].trim(), template: Object.keys(attributes).length ? name : '', attributes, conversions, standardCost: format(usd(r.cells.standard_price ? odooNumber(r.cells.standard_price, 'standard_price') : 0n)), salePrice: format(usd(r.cells.list_price ? odooNumber(r.cells.list_price, 'list_price') : 0n)), source: { currency: currency.code, standardCost: r.cells.standard_price ? format(odooNumber(r.cells.standard_price, 'standard_price')) : '0', salePrice: r.cells.list_price ? format(odooNumber(r.cells.list_price, 'list_price')) : '0' }, templateSource: r.cells['product_tmpl_id/id']?.trim() ?? '' })
+        const category = optionalText(r.cells['categ_id/name']?.trim(), 'product category', 200)
+        items.push({ sourceId: id, sku, name, ...(category ? { category } : {}), kind: routes.includes('manufacture') ? 'make' : 'buy', baseUnit: base.name, unitSource: r.cells['uom_id/id'].trim(), template: Object.keys(attributes).length ? name : '', attributes, conversions, standardCost: format(usd(r.cells.standard_price ? odooNumber(r.cells.standard_price, 'standard_price') : 0n)), salePrice: format(usd(r.cells.list_price ? odooNumber(r.cells.list_price, 'list_price') : 0n)), source: { currency: currency.code, standardCost: r.cells.standard_price ? format(odooNumber(r.cells.standard_price, 'standard_price')) : '0', salePrice: r.cells.list_price ? format(odooNumber(r.cells.list_price, 'list_price')) : '0' }, templateSource: r.cells['product_tmpl_id/id']?.trim() ?? '' })
       })
     }
   }

@@ -30,7 +30,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 | --- | --- |
 | `res.partner.csv` | Customers and suppliers |
 | `uom.uom.csv` | Units of measure and their sizes |
-| `product.product.csv` | Items, with SKU, unit, variant, cost and list price |
+| `product.product.csv` | Items with SKU, unit, variant, cost and list price. Include Product Category → Name (`categ_id/name`) for a searchable, exportable catalog category. |
 | `stock.location.csv` | Internal locations |
 | `mrp.bom.csv` | Bills of materials and routing steps |
 | `stock.quant.csv` | Opening stock on hand, by location and lot |
