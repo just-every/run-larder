@@ -31,6 +31,9 @@ local CLI may prompt for the required owner email or accept the documented
 owner-email flag. Managed secrets are kept private. The branding hook applies
 `APP_NAME` and `PRIMARY_COLOR` before the real build, preserving checkout
 wording. The owner-claim step uses the declared owner and setup-token fields.
+When changing `rer-setup.json` itself, update `setup.sha256` in
+`rer-project.json` from `sha256sum rer-setup.json`, then run
+`pnpm exec rer check --profile first-party`.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points

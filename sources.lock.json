@@ -493,7 +493,7 @@
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "4e85df97d33ffec511e0481d8e5ba371d91ce1df28031df22f987bb484a9357d",
+      "sha256": "e52df63644941e2ccd187cd4f30b4555597e032b7413b8c65f977c2ba1aabae9",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -765,7 +765,7 @@
       "executable": false
     },
     "rer-project.json": {
-      "sha256": "a617d0cf4ccf6aeb372ef46fde242dd7bdd73a7194bd7cde2e9f1bc4732b0d38",
+      "sha256": "f2592b401ef88f1dcf8fc341ceacc80ce3e9fb9e648679e4377ce387bab130e2",
       "executable": false
     },
     "rer-setup.json": {
@@ -5437,7 +5437,7 @@
       "executable": false
     },
     "tests/browser/history.spec.ts": {
-      "sha256": "f8cdad466e584d1835ccaee20358fcd8e9c3e10ae92416077f862b781331ce01",
+      "sha256": "3387e281795983bfee8cc1dbff5ddb180db5af8cf9ca5ebdf34bca57a64759ee",
       "executable": false
     },
     "tests/browser/inventory.spec.ts": {
