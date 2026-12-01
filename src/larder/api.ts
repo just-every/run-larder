@@ -395,7 +395,11 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       return new Response(handoffCsv(h), { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="larder-${h.reference}.csv"` } })
     }
     const exported = /^\/imports\/([-0-9a-f]{36})\.json$/.exec(path)
-    if (exported) return json(exportBatch(await load(env.DB), exported[1]))
+    if (exported) {
+      const report = exportBatch(await load(env.DB), exported[1])
+      if (report.kit === 'katana' && !['owner', 'manager', 'agent'].includes(actor.role)) forbidden()
+      return json(report)
+    }
     const file = /^\/attachments\/([-0-9a-f]{36})$/.exec(path)
     if (file) {
       const financialState = await load(env.DB)

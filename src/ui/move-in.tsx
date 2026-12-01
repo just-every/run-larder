@@ -1,5 +1,7 @@
 import { SourceHistory } from './source-history'
 import { useState } from 'react'
+import { katanaCsv } from '../larder/katana/shape'
+import type { ImportPlan } from '../larder/odoo/map'
 import { can, personName, rows, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Empty, Field, Form, Table, text } from './controls'
@@ -16,9 +18,13 @@ export function MoveIn({ larder }: { larder: Larder }) {
     <SourceHistory larder={larder} />
     {can(s, ['manager', 'agent']) && <Card title={katana ? 'Preview a Katana export' : 'Preview an Odoo export'}>
       <label className="field"><span>Source system</span><select value={kit} disabled={larder.busy} onChange={e => setKit(e.target.value === 'katana' ? 'katana' : 'odoo')}><option value="odoo">Odoo</option><option value="katana">Katana</option></select></label>
-      <p className="muted">{katana
-        ? <>Use products.csv, materials.csv, recipes.csv, batches.csv and sales-orders.csv. Start with the item cards, recipes, dated batches and the Open sales order export. The <a href="/docs/move-in">move-in guide</a> lists the CSV columns and which fields to add. Preview leaves inventory and orders untouched.</>
-        : 'Export each model from Odoo with “I want to update data (import-compatible export)” ticked, as CSV, and name each file after its model (res.partner.csv, uom.uom.csv, product.product.csv, stock.location.csv, mrp.bom.csv, stock.quant.csv, sale.order.csv, purchase.order.csv). The preview changes nothing.'}</p>
+      {katana ? <>
+        <p className="muted">Upload Katana item cards, recipes, dated batches and sales orders from the Open tab. Save spreadsheets as CSV. Preview leaves inventory and orders untouched.</p>
+        <details><summary>Katana CSV filenames and columns</summary>
+          <Table head={['File', 'Required columns', 'Optional columns']}>{Object.entries(katanaCsv).map(([name, columns]) => <tr key={name}><td>{name}.csv</td><td>{columns.required.join(', ')}</td><td>{columns.optional.join(', ')}</td></tr>)}</Table>
+          <p className="muted">Enter dates as YYYY-MM-DD. Include one row per batch at each location and supply both unit cost and extended stock value from the same date. For partially delivered orders, include the delivered quantity on each order line.</p>
+        </details>
+      </> : <p className="muted">Export each model from Odoo with “I want to update data (import-compatible export)” ticked, as CSV, and name each file after its model (res.partner.csv, uom.uom.csv, product.product.csv, stock.location.csv, mrp.bom.csv, stock.quant.csv, sale.order.csv, purchase.order.csv). The preview changes nothing.</p>}
       <Form key={kit} submit="Preview move-in" busy={larder.busy} onSubmit={async d => {
         const files = await Promise.all((d.getAll('files') as File[]).filter(f => f.size).map(async f => ({ name: f.name, content: await f.text() })))
         const r = await larder.run('import.preview', { kit, label: text(d, 'label'), files, opening: text(d, 'countedOn') ? { countedOn: text(d, 'countedOn'), valuationBasis: text(d, 'valuationBasis'), countedBy: text(d, 'countedBy') } : undefined, currency: text(d, 'currency') && text(d, 'currency').toUpperCase() !== 'USD' ? { code: text(d, 'currency').toUpperCase(), rateToUsd: text(d, 'rate'), recordedOn: text(d, 'rateDate'), source: text(d, 'rateSource') } : undefined })
@@ -47,11 +53,20 @@ function Review({ larder, b }: { larder: Larder; b: Rec }) {
   return <Card title={<>{b.label} <Chip tone="info">{words(b.status)}</Chip></>}>
     <dl className="facts counts">{Object.entries(b.counts).map(([k, v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{qty(String(v))}</dd></div>)}<div><dt>Rejected rows</dt><dd className={b.rejected.length ? 'bad' : undefined}>{b.rejected.length}</dd></div></dl>
     <Valuation v={b.valuation} />
+    {b.kit === 'katana' && b.status === 'previewed' && <KatanaRecords plan={b.plan} />}
     <h3>{b.kit === 'katana' ? 'Katana' : 'Odoo'} files</h3><ul>{b.files.map((f: any) => <li key={f.name}>{f.name} · {qty(String(f.rows))} rows</li>)}</ul>
     {b.rejected.length > 0 && <><h3>Rejected rows (stay out of Larder)</h3><Table head={['File', 'Line', 'External ID', 'Why']}>{b.rejected.map((r: any, i: number) => <tr key={i}><td>{r.file}</td><td>{r.line}</td><td className="mono">{r.sourceId ? breakable(r.sourceId) : '—'}</td><td>{r.reason}</td></tr>)}</Table></>}
     {b.skipped.length > 0 && <details className="skipped"><summary>{b.skipped.length} rows skipped on purpose</summary><ul>{b.skipped.map((r: any, i: number) => <li key={i}>{r.file} line {r.line}: {r.reason}</li>)}</ul></details>}
     {b.unsupported.length > 0 && <p className="muted">Columns not read: {b.unsupported.map((u: any) => `${u.file} (${u.columns.join(', ')})`).join('; ')}</p>}
-    {manager && b.status === 'previewed' && <Form submit={b.rejected.length ? `Commit, leaving ${b.rejected.length} rejected rows out` : 'Commit move-in'} busy={busy} onSubmit={() => larder.run('import.commit', { importId: b.id, version: b.version, acceptRejected: b.rejected.length })}><span /></Form>}
+    {manager && b.status === 'previewed' && <Form submit={b.rejected.length ? `Commit, leaving ${b.rejected.length} rejected ${b.rejected.length === 1 ? 'row' : 'rows'} out` : 'Commit move-in'} busy={busy} onSubmit={() => larder.run('import.commit', { importId: b.id, version: b.version, acceptRejected: b.rejected.length })}><span /></Form>}
     {manager && b.status === 'committed' && <Form submit="Undo move-in" quiet busy={busy} note="Removes everything this batch created. Refused once orders, stock or documents depend on it; then correct with reversals and counts." onSubmit={d => larder.run('import.undo', { importId: b.id, version: b.version, reason: text(d, 'reason') })}><Field label="Reason" name="reason" /></Form>}
   </Card>
+}
+
+function KatanaRecords({ plan }: { plan: ImportPlan }) {
+  return <>
+    {plan.items.length > 0 && <details><summary>Items to import</summary><ul>{plan.items.map(i => <li key={i.sourceId}>{i.sku} · {i.name} ({i.baseUnit})</li>)}</ul></details>}
+    {plan.boms.length > 0 && <details><summary>Bills of materials to import</summary><ul>{plan.boms.map(b => <li key={b.sourceId}>{b.itemSource}: {b.components.map(c => `${qty(c.quantity)} × ${c.itemSource}`).join(', ')}</li>)}</ul></details>}
+    {plan.salesOrders.length > 0 && <details><summary>Open sales orders to import</summary><ul>{plan.salesOrders.map(o => <li key={o.sourceId}>{o.reference} · due {o.date}: {o.lines.map(l => `${qty(l.quantity)} × ${l.itemSource}`).join(', ')}</li>)}</ul></details>}
+  </>
 }

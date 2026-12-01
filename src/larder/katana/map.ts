@@ -1,42 +1,34 @@
 // Map local Katana CSVs to the same reviewed plan Larder uses for Odoo.
+import { validateBomGraph } from '../bom-explosion'
 import { unitName } from '../catalogue'
 import { cents, decimal, format, times } from '../decimal'
-import { date, optionalText, text, type State } from '../model'
+import { date, optionalText, text, type Row, type State } from '../model'
 import { fail, Problem } from '../problem'
 import { parseCsv } from '../odoo/csv'
 import type { Currency, ImportPlan, MoveInFile, Rejection } from '../odoo/map'
 import type { Valuation } from '../odoo/valuation'
+import { ingredientColumn, katanaCsv, productColumn, skuColumn } from './shape'
 
-const skuColumn = 'Variant code / SKU'
-const productColumn = 'Product variant code / SKU'
-const ingredientColumn = 'Ingredient variant code / SKU'
-const itemColumns = [skuColumn, 'Name', 'Unit of measure']
-const shapes = {
-  products: { required: itemColumns, optional: ['Type', 'Archived', 'Sales price', 'Standard cost'] },
-  materials: { required: itemColumns, optional: ['Archived', 'Standard cost'] },
-  recipes: { required: [productColumn, ingredientColumn, 'Quantity'], optional: ['Product variant name', 'Ingredient variant name', 'Notes'] },
-  batches: { required: [skuColumn, 'Location', 'Batch number', 'Quantity', 'Unit cost', 'Stock value'], optional: ['Expiration date'] },
-  'sales-orders': { required: ['Order number', 'Customer', 'Delivery date', 'Status', skuColumn, 'Quantity', 'Unit price'], optional: ['Delivered quantity'] },
-}
-type Model = keyof typeof shapes
+type Model = keyof typeof katanaCsv
 type CsvRow = { file: string; line: number; cells: Record<string, string> }
 
 function readFiles(files: MoveInFile[], plan: ImportPlan) {
   const tables = new Map<Model, CsvRow[]>()
   for (const file of files) {
     const name = file.name.toLowerCase().replace(/\.csv$/, '')
-    if (!Object.hasOwn(shapes, name) || !/\.csv$/i.test(file.name)) fail('KIT_FILE', `${file.name}: use a Katana CSV file named products.csv, materials.csv, recipes.csv, batches.csv or sales-orders.csv.`)
+    if (!Object.hasOwn(katanaCsv, name) || !/\.csv$/i.test(file.name)) fail('KIT_FILE', `${file.name}: use a Katana CSV file named products.csv, materials.csv, recipes.csv, batches.csv or sales-orders.csv.`)
     const model = name as Model
     if (tables.has(model)) fail('KIT_FILE', `Two files hold ${model}. Send one CSV per table.`)
-    const lineNumbers: number[] = [], rows = parseCsv(file.content, file.name, lineNumbers)
+    const rowLines: number[] = []
+    const rows = parseCsv(file.content, file.name, rowLines)
     const header = (rows.shift() ?? []).map(h => h.trim())
-    const shape = shapes[model], missing = shape.required.filter(column => !header.includes(column))
+    const shape = katanaCsv[model], missing = shape.required.filter(column => !header.includes(column))
     if (missing.length) fail('KIT_SHAPE', `${file.name}: missing ${missing.join(', ')}.`, { file: file.name, missing })
     if (new Set(header).size !== header.length) fail('KIT_SHAPE', `${file.name} repeats a column.`)
     const extra = header.filter(column => !shape.required.includes(column) && !shape.optional.includes(column))
     if (extra.length) plan.unsupported.push({ file: file.name, columns: extra })
     const records = rows.map((cells, i) => {
-      const line = lineNumbers[i + 1]
+      const line = rowLines[i + 1]
       if (cells.length !== header.length) fail('KIT_SHAPE', `${file.name} line ${line} has ${cells.length} values for ${header.length} columns.`)
       return { file: file.name, line, cells: Object.fromEntries(header.map((column, j) => [column, cells[j].trim()])) }
     })
@@ -76,10 +68,36 @@ function calendarDay(value: string, label: string) {
 }
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase()
-const katana = (record: { sourceSystem?: string }) => record.sourceSystem === 'katana'
+const katana = (record: Row) => record.sourceSystem === 'katana'
 const usdDifference = (posted: bigint, source: bigint) => cents((BigInt(cents(posted).replace('.', '')) - BigInt(cents(source).replace('.', ''))) * 10000n)
 
-export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
+function rejectCycles(s: State, plan: ImportPlan, recipes: Map<string, CsvRow[]>, on: string) {
+  const itemIds = new Map(s.items.filter(katana).map(item => [item.sourceId, item.id]))
+  for (const item of plan.items) itemIds.set(item.sourceId, `katana:${item.sourceId}`)
+  const items = [...s.items, ...plan.items.map(item => ({ id: itemIds.get(item.sourceId)!, version: 1 }))]
+  while (plan.boms.length) {
+    const boms: Row[] = plan.boms.map(b => ({
+      id: `katana:${b.sourceId}`, version: 1, revision: 1, status: 'active', itemId: itemIds.get(b.itemSource),
+      components: b.components.map(c => ({ itemId: itemIds.get(c.itemSource) })),
+    }))
+    try {
+      validateBomGraph({ ...s, items, boms: [...s.boms, ...boms] }, on)
+      return
+    } catch (error) {
+      if (!(error instanceof Problem) || error.code !== 'BOM_CYCLE') throw error
+      const { path } = error.details as { path: string[] }
+      const cycle = new Set(path.slice(path.indexOf(path.at(-1)!)))
+      const involved = plan.boms.filter(b => cycle.has(itemIds.get(b.itemSource)!))
+      if (!involved.length) throw error
+      for (const b of involved) for (const row of recipes.get(b.sourceId)!) {
+        plan.rejected.push(diagnostic(row, b.sourceId, 'This recipe is part of a circular bill of materials.'))
+      }
+      plan.boms = plan.boms.filter(b => !involved.includes(b))
+    }
+  }
+}
+
+export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on: string) {
   const plan: ImportPlan = { currency, units: {}, parties: [], items: [], locations: [], boms: [], openings: [], salesOrders: [], purchaseOrders: [], rejected: [], skipped: [], unsupported: [], files: [] }
   const tables = readFiles(files, plan), { rejected, skipped } = plan
   const rate = decimal(currency.rateToUsd, 'rate to USD', { positive: true })
@@ -121,6 +139,11 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
   // A rejected ingredient leaves the entire recipe out.
   for (const [sku, rows] of recipes) {
     if (s.boms.some(b => katana(b) && b.sourceId === sku)) { rows.forEach(r => repeats(r, sku)); continue }
+    const priorItem = existingItem(sku)
+    if (priorItem && s.boms.some(b => b.itemId === priorItem.id)) {
+      rows.forEach(r => rejected.push(diagnostic(r, sku, 'This item already has BOM revisions in Larder.')))
+      continue
+    }
     const ingredients = groupBy(rows, r => r.cells[ingredientColumn])
     const components = rows.flatMap(r => {
       const component = check(r, sku, rejected, () => {
@@ -134,15 +157,17 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
     })
     if (components.length === rows.length) plan.boms.push({ sourceId: sku, itemSource: sku, components, routing: [] })
   }
+  rejectCycles(s, plan, recipes, on)
 
   const stock: (Rejection & { quantity: string; sourceValue: bigint | null; opening?: ImportPlan['openings'][number]['lines'][number]; excluded?: boolean })[] = []
-  const stockGroups = groupBy(tables.get('batches') ?? [], r => JSON.stringify([r.cells[skuColumn], r.cells.Location, r.cells['Batch number']]))
+  const stockGroups = groupBy(tables.get('batches') ?? [], r => JSON.stringify([r.cells[skuColumn], r.cells.Location.toLowerCase(), r.cells['Batch number']]))
   const lotExpiries = new Map<string, string>()
   for (const [sourceId, rows] of stockGroups) for (const r of rows) {
     const sku = r.cells[skuColumn], c = r.cells
     let sourceValue: bigint | null = null, excluded = false
     const opening = check(r, sourceId, rejected, () => {
-      sourceValue = decimal(c['Stock value'], 'stock value', { signed: true })
+      const value = decimal(c['Stock value'], 'stock value', { signed: true })
+      sourceValue = value
       if (rows.length > 1) fail('ROW', 'This SKU and batch appear more than once at this location.')
       const quantity = decimal(c.Quantity, 'on-hand quantity', { signed: true })
       if (quantity === 0n && sourceValue === 0n) {
@@ -165,7 +190,8 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
       if (priorPosition) {
         const sameOpening = s.openings.some(o => o.locationId === location.id && o.lines.some((l: any) =>
           l.itemId === priorItem.id && l.sourceId === sourceId && l.lotId === priorLot?.id && l.quantity === format(quantity) &&
-          l.unitCost === proposedCost && l.sourceUnitCost === format(unitCost) && l.sourceStockValue === format(sourceValue!)))
+          l.unitCost === proposedCost && l.sourceUnitCost === format(unitCost) && l.sourceStockValue === format(value) &&
+          (l.sourceCurrency ?? 'USD') === currency.code && (l.conversionRate ?? '1') === currency.rateToUsd))
         if (sameOpening && (priorLot?.dates?.expiresOn ?? '') === expiry) {
           excluded = true
           repeats(r, sourceId)
@@ -181,7 +207,7 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
       if (!location && !plan.locations.some(l => l.sourceId === locId)) plan.locations.push({ sourceId: locId, name })
       let group = plan.openings.find(o => o.locationSource === locId)
       if (!group) plan.openings.push(group = { locationSource: locId, lines: [] })
-      const line = { itemSource: sku, lot, quantity: format(quantity), unitCost: proposedCost, sourceUnitCost: format(unitCost), line: r.line, katana: { sourceId, sourceStockValue: format(sourceValue), ...(expiry ? { dates: { expiresOn: expiry } } : {}) } }
+      const line = { itemSource: sku, lot, quantity: format(quantity), unitCost: proposedCost, sourceUnitCost: format(unitCost), line: r.line, katana: { sourceId, sourceStockValue: format(value), ...(expiry ? { dates: { expiresOn: expiry } } : {}) } }
       group.lines.push(line)
       return line
     })
@@ -192,12 +218,18 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
   for (const [orderNumber, rows] of groupBy(tables.get('sales-orders') ?? [], r => r.cells['Order number'])) {
     if (s.salesOrders.some(o => katana(o) && o.sourceId === orderNumber)) { rows.forEach(r => repeats(r, orderNumber)); continue }
     const head = rows[0], cells = head.cells
+    const inconsistent = rows.filter(r => r.cells.Customer !== cells.Customer || r.cells['Delivery date'] !== cells['Delivery date'] || r.cells.Status !== cells.Status)
+    if (inconsistent.length) {
+      inconsistent.forEach(r => rejected.push(diagnostic(r, orderNumber, 'Order lines disagree on customer, delivery date or status.')))
+      continue
+    }
     const document = check(head, orderNumber, rejected, () => {
       const status = cells.Status.toLowerCase()
       if (['delivered', 'cancelled', 'canceled', 'closed'].includes(status)) {
         rows.forEach(r => skipped.push(diagnostic(r, orderNumber, 'Closed sales order')))
         return
       }
+      if (['packed', 'partially packed'].includes(status)) fail('ROW', 'Reconcile packed quantities with the stock count before moving this order in.')
       if (!['open', 'not shipped', 'not delivered', 'partially delivered', 'partially shipped'].includes(status)) fail('ROW', 'Use the open sales order export and verify this order status.')
       const reference = text(orderNumber, 'order number', 120), customer = text(cells.Customer, 'customer', 200)
       const partySource = customer.toLowerCase()
@@ -209,7 +241,6 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
     const lines = rows.flatMap(r => {
       const line = check(r, orderNumber, rejected, () => {
         const c = r.cells
-        if (c.Customer !== cells.Customer || c['Delivery date'] !== cells['Delivery date'] || c.Status !== cells.Status) fail('ROW', 'Order lines disagree on customer, delivery date or status.')
         const ordered = decimal(c.Quantity, 'ordered quantity', { positive: true })
         if (cells.Status.toLowerCase().startsWith('partially ') && !c['Delivered quantity']) fail('ROW', 'Partly shipped orders need a delivered quantity on every line.')
         const done = decimal(c['Delivered quantity'] || '0', 'delivered quantity')
@@ -255,7 +286,7 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency) {
       larder: { rows: larderRows, totalUsd: cents(larderTotal) }, differenceUsd,
       matched: differenceUsd === '0.00' && !exceptions.some(e => e.kind === 'unvalued'), exceptions, reviewCount: exceptions.length, excluded,
       lots: plan.openings.flatMap(o => o.lines.map(l => ({ sku: l.itemSource, lot: l.lot, quantity: l.quantity }))),
-      stockValues: plan.openings.flatMap(o => o.lines.map(l => ({ sku: l.itemSource, location: plan.locations.find(p => p.sourceId === o.locationSource)?.name ?? s.locations.find(p => katana(p) && p.sourceId === o.locationSource)!.name, quantity: l.quantity, unitCostUsd: l.unitCost, valueUsd: cents(times(decimal(l.quantity), decimal(l.unitCost))), asOf }))),
+      stockValues: plan.openings.flatMap(o => o.lines.map(l => ({ sku: l.itemSource, lot: l.lot, location: plan.locations.find(p => p.sourceId === o.locationSource)?.name ?? s.locations.find(p => katana(p) && p.sourceId === o.locationSource)!.name, quantity: l.quantity, unitCostUsd: l.unitCost, valueUsd: cents(times(decimal(l.quantity), decimal(l.unitCost))), asOf }))),
     }
   }
   return { plan, valuation }
