@@ -90,7 +90,6 @@ function OrderInvoices({ larder, order }: { larder: Larder; order: Rec }) {
         </Form>
       </details>}
     </>}
-    {!!order.invoices?.length && <details><summary>Local invoice history</summary><ul>{order.invoices.map((invoice: any) => <li key={invoice.id}>{invoice.reference} · {invoice.currency} {money(invoice.amount).replace('$', '')}{invoice.currency !== 'USD' && ` · USD ${money(invoice.usdAmount).replace('$', '')}`} · {day(invoice.createdAt)}</li>)}</ul></details>}
   </Card>
 }
 
@@ -138,6 +137,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
           <p>Net shipped: {order.currency} {money(s.salesMoney?.[order.id]?.netAmount).replace('$', '')} · USD {money(s.salesMoney?.[order.id]?.netUsdAmount).replace('$', '')}</p>
           <p>Locally invoiced: {order.currency} {money(s.salesMoney?.[order.id]?.invoicedAmount).replace('$', '')} · USD {money(s.salesMoney?.[order.id]?.invoicedUsdAmount).replace('$', '')}. External books and delivery are separate.</p>
         </>}
+        {!!order.invoices?.length && <details><summary>Local invoice history</summary><ul>{order.invoices.map((invoice: any) => <li key={invoice.id}>{invoice.reference} · {invoice.currency} {money(invoice.amount).replace('$', '')}{invoice.currency !== 'USD' && ` · USD ${money(invoice.usdAmount).replace('$', '')}`} · {day(invoice.createdAt)}</li>)}</ul></details>}
         <Table head={['Product', 'Ordered', 'Reserved', 'Shipped', 'Short']} numeric={[1, 2, 3, 4]} stack={false}>{order.lines.map((l: any) => {
           const reserved = reservedFor(s, order.id, l.id), short = order.status === 'quote' ? '0' : minus(openOf(l), reserved)
           return <tr key={l.id} className={selected === l.itemId ? 'selected' : undefined} onClick={() => setSelected(l.itemId)}>
