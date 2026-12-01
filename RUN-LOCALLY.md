@@ -32,6 +32,12 @@ with exit 3 and a message naming the field.
   If the calling command is killed the launch carries on; run `rer dev` again to
   reattach or to finish an install or setup that stopped. A second `rer dev`
   reprints the ready lines.
+- **Linux containers.** Use an init that reaps orphaned processes, such as
+  Docker's `--init`. If the container's init leaves exited processes behind,
+  setup can fail during cleanup after claiming the owner. In a container you
+  cannot restart, run the same command under a subreaper, for example
+  `tini -s -- rer dev` if Tini is installed. Setup can resume with the saved
+  owner and local state.
 - **Server limit.** Up to 10 dev or preview servers run on one computer. Set
   `RER_SERVER_LIMIT=N` to change it.
 - **Idle timeout.** A server stops after 12 hours (43200 seconds) without
