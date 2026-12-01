@@ -183,7 +183,7 @@ test('DEMAND-005 owner reviews and approves an exact receipt reservation split a
   }
 })
 
-test('Costed quote review shows reconciled CAD terms and USD estimates at desktop and phone widths without accepting a commitment', async ({ page }) => {
+test('Costed quote review shows reconciled CAD terms and USD estimates at desktop and phone widths without accepting a commitment', async ({ page, browser }) => {
   if (!process.env.LARDER_OPEN) throw new Error('A private local owner entry is required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(url => url.pathname === '/app') }
@@ -243,10 +243,23 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await command(page, 'opening.record', { locationId: location.id, countedOn: '2026-01-01', countedBy: 'Owner', valuationBasis: 'standard-cost', evidence: { name: 'synthetic-larder-929.txt', contentType: 'text/plain', base64: Buffer.from('Four counted blanks').toString('base64') }, lines: [{ itemId: raw.id, quantity: '4', unitCost: '10' }] })
   let purchase = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: '2099-11-24', reason: 'Only two replenishment blanks', lines: [{ itemId: raw.id, quantity: '2', unitPrice: '10' }] })
   purchase = await command(page, 'po.approve', { poId: purchase.id, version: purchase.version })
-  const owner = state.people.find((person: any) => person.role === 'owner')
+  const email = `comparison-milling-${suffix}@example.test`, operatorName = `Comparison operator ${suffix}`
+  const invited = await page.request.post(origin + '/auth/invite', { headers: { Origin: origin }, data: { email, displayName: operatorName, role: 'member' } })
+  expect(invited.status()).toBe(202)
+  const operatorContext = await browser.newContext({ storageState: await page.context().storageState() })
+  let operatorId: string
+  try {
+    const operator = await operatorContext.newPage()
+    await operator.goto(origin + '/auth/dev/enter?as=' + encodeURIComponent(email))
+    await operator.waitForURL(u => u.pathname === '/app')
+    operatorId = (await (await operator.request.get(origin + '/auth/session')).json()).operator.id
+  } finally {
+    await operatorContext.close()
+  }
+  await command(page, 'role.set', { operatorId, role: 'production' })
   const definition = { name: centre, timeZone: 'UTC', effectiveFrom: '2099-11-23', effectiveTo: '2099-12-31', shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Four recorded hours per day' }
   const machine = await command(page, 'capacity.machine', definition)
-  const labor = await command(page, 'capacity.labor', { ...definition, name: `Qualified milling person ${suffix}`, operatorIds: [owner.id], skills: ['comparison-milling'] })
+  const labor = await command(page, 'capacity.labor', { ...definition, name: `Qualified milling person ${suffix}`, operatorIds: [operatorId], skills: ['comparison-milling'] })
   let busy = await command(page, 'wo.draft', { itemId: made.id, quantity: '2', requiredBy: '2099-11-23', plannedStart: '2099-11-23', reason: 'Existing customer commitment' })
   busy = await command(page, 'wo.release', { workOrderId: busy.id, version: busy.version })
   const madeQuote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: '2099-12-01', lines: [{ itemId: made.id, quantity: '4', unitPrice: '100' }] })
@@ -276,7 +289,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await expect(split).toContainText(displayed('2099-11-24')); await expect(split).toContainText(displayed('2099-11-25'))
   await expect(split).toContainText(`${made.name} · 2 · first`); await expect(split).toContainText(`${made.name} · 2 · remainder`)
   await expect(split).toContainText('stock · 2'); await expect(split).toContainText(`${purchase.reference} · purchase · 2`)
-  await expect(split).toContainText(`${centre} · ${owner.name}`)
+  await expect(split).toContainText(`${centre} · ${operatorName}`)
   await expect(split).toContainText('2099-11-23T11:00:00.000Z to 2099-11-23T12:00:00.000Z')
   await expect(overtime).toContainText('Cost: USD $280.00'); await expect(overtime).toContainText('USD $20.00')
   await expect(overtime).toContainText(displayed('2099-11-24')); await expect(overtime).toContainText('Assumption only; separate overtime authorization required.')
