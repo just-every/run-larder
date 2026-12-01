@@ -745,7 +745,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "18977fa015cd2df623366048bf18c1805b781beed55fa51ca55278f982f65f67",
+      "sha256": "40188b8f82452190654b0cc6043be8e504427780ba8031c20e8768c8e5f052ff",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -5293,7 +5293,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "cf6199de13adae37a34b90ee92376c66ba83fc8fb86b249e1c9d827420f54f94",
+      "sha256": "86b46fa63dee21b0cf6e874e941529270ad245399b263cbcf5851377b38655c9",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {

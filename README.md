@@ -112,6 +112,7 @@ rer describe
 Run `pnpm exec playwright install chromium` once on a new machine. The browser
 journey runner uses Corepack to install dependencies in its disposable checkout.
 The full verification runs the build, typecheck, API, runtime and browser checks.
+RER also checks hosted build assets, hydration, the agent door and statement size.
 
 Reset is destructive local cleanup. Import requires an empty destination and
 explicit confirmation. Use `rer describe` to inspect the
