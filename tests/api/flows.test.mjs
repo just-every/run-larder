@@ -2834,7 +2834,7 @@ test('DEMAND-001 sales books the reviewed full-batch ship date once and stale st
   assert.deepEqual(after.movements, before.movements)
   assert.deepEqual([work.status, work.requiredBy, work.quotePromise.lineId, work.shortages], ['released', acceptedOption.shipDate, quote.lines[0].id, []])
   const reservations = after.reservations.filter(r => r.demandId === work.id)
-  assert.deepEqual(reservations.map(r => [r.locationId, r.itemId, r.quantity]), [[bin.id, raw.id, '3'], [extra.id, raw.id, '1']])
+  assert.deepEqual(new Map(reservations.map(r => [r.locationId, [r.itemId, r.quantity]])), new Map([[bin.id, [raw.id, '3']], [extra.id, [raw.id, '1']]]))
   assert.deepEqual(accepted.quotePromise.work[0].materials, reservations.map(r => ({ reservationId: r.id, itemId: r.itemId, locationId: r.locationId, quantity: r.quantity })))
   const booking = after.scheduleBookings.find(b => b.id === accepted.quotePromise.bookingId)
   assert.equal(booking.approvedBy, sales.id)

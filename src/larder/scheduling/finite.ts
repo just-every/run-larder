@@ -41,18 +41,16 @@ export function finitePlan(s: State, people: Person[], at = new Date().toISOStri
   const families = new Map(machines.map(m => [m.id, m.calendar.sequencing?.initialFamily ?? ''])), machineCursor = new Map<string, number>()
   const operations: ScheduledOperation[] = [], unscheduled: any[] = [], jobs: any[] = [], protectionConflicts: string[] = []
   const pins = new Map<string, ScheduledOperation>()
-  const activeBookings = s.scheduleBookings.filter(b => b.status === 'active' && (!options.releaseBookings || b.kind === 'quote-promise'))
-  const quoteKeys = new Set(activeBookings.filter(b => b.kind === 'quote-promise').flatMap(b => b.operations.map((op: ScheduledOperation) => op.key)))
-  const booking = activeBookings.flatMap(b => b.operations)
+  const booking = s.scheduleBookings.filter(b => b.status === 'active' && (!options.releaseBookings || b.kind === 'quote-promise')).flatMap(b => b.operations)
   const protectedPins = s.schedulePolicies[0]?.protectedOperations ?? []
   for (const op of [...booking, ...protectedPins] as ScheduledOperation[]) pins.set(op.key, op)
   const fixed = new Map<string, ScheduledOperation>()
   for (const op of pins.values()) {
     const job = s.workOrders.find(w => w.id === op.workOrderId && ['draft','released'].includes(w.status))
     if (!job || job.operationStates?.some((t: any) => t.sequence === op.sequence && t.status === 'done')) continue
-    // Retain the exact promise pin, but don't treat a booking wholly outside
+    // Retain the exact pin, but don't treat a booking wholly outside
     // this window as a conflict with the capacity inside it.
-    if (quoteKeys.has(op.key) && (Date.parse(op.endsAt) <= from || Date.parse(op.startsAt) >= until)) continue
+    if (Date.parse(op.endsAt) <= from || Date.parse(op.startsAt) >= until) continue
     const m = machines.find(m => m.calendar.id === op.machineId && Number(m.id.split(':').at(-1)) === op.machineSlot), l = labor.find(l => l.id === op.operatorId && l.calendar.id === op.laborId)
     const slots = op.intervals.flatMap(span => { const a = (Date.parse(span.startsAt)-from)/60000, b = (Date.parse(span.endsAt)-from)/60000; return Array.from({length: Math.max(0,b-a)},(_,i)=>a+i) })
     const valid = m && l && slots.length && slots.every(i=>Number.isInteger(i) && i>=0 && i<length && m.available[i] && !m.used[i] && l.available[i] && l.used[i]!<l.capacity)

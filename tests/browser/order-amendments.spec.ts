@@ -1,5 +1,5 @@
 import { foreignCurrencyJourney } from '../api/foreign-currency-journey.mjs'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Browser, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
@@ -20,6 +20,19 @@ async function submit(page: Page, name: string, type: string) {
   await page.getByRole('button', { name, exact: true }).click()
   const body = await (await saved).json(); expect(body.ok, JSON.stringify(body.error)).toBe(true)
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); return body.result
+}
+
+async function quoteOperator(page: Page, browser: Browser, suffix: string) {
+  const email = `quote-operator-${suffix}@example.test`, name = `Quote operator ${suffix}`
+  expect((await page.request.post(origin + '/auth/invite', { headers: { Origin: origin }, data: { email, displayName: name, role: 'member' } })).status()).toBe(202)
+  const context = await browser.newContext({ storageState: await page.context().storageState() })
+  try {
+    const operator = await context.newPage()
+    await operator.goto(origin + '/auth/dev/enter?as=' + encodeURIComponent(email)); await operator.waitForURL(url => url.pathname === '/app')
+    const id = (await (await operator.request.get(origin + '/auth/session')).json()).operator.id
+    await command(page, 'role.set', { operatorId: id, role: 'operator' })
+    return { id, name }
+  } finally { await context.close() }
 }
 
 test('DEMAND-002 customer-approved split dates, prospective prices and cancellation retain shipments and incurred work at 1440/390', async ({ page }) => {
@@ -183,7 +196,7 @@ test('DEMAND-005 owner reviews and approves an exact receipt reservation split a
   }
 })
 
-test('Costed quote review shows reconciled CAD terms and USD estimates at desktop and phone widths without accepting a commitment', async ({ page }) => {
+test('Costed quote review shows reconciled CAD terms and USD estimates at desktop and phone widths without accepting a commitment', async ({ page, browser }) => {
   if (!process.env.LARDER_OPEN) throw new Error('A private local owner entry is required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(url => url.pathname === '/app') }
@@ -191,6 +204,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   const item = await command(page, 'item.save', { sku: `synthetic-larder-928-${suffix}`, name: `Wholesale part ${suffix}`, kind: 'buy', baseUnit: 'each', standardCost: '4' })
   const customer = await command(page, 'party.save', { name: `Canadian wholesale ${suffix}`, kind: 'customer' })
   const order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: '2099-12-31', lines: [{ itemId: item.id, quantity: '1.25', unitPrice: '7' }] })
+  const beforeReview = await (await page.request.get(origin + '/api/larder/state')).json()
   await open(page, `orders/${order.id}`)
   await page.getByLabel('Customer quote currency', { exact: true }).selectOption('CAD')
   await page.getByLabel('USD per customer currency unit', { exact: true }).fill('0.75')
@@ -231,7 +245,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   expect(retained.quoteReviewHistory[0].totalUsdAmount).toBe('11.34')
   expect(retained.quoteReviewHistory[0].disposition.reason).toBe('Proceed with original USD quote instead')
   expect(retained.quoteReviewHistory[0].disposition.actorId).toBe(retained.reviewClearedBy)
-  expect(state.scheduleBookings).toHaveLength(0)
+  expect(state.scheduleBookings).toEqual(beforeReview.scheduleBookings)
   expect(state.reservations.filter((row: any) => row.demandId === order.id)).toHaveLength(0)
 
   const raw = await command(page, 'item.save', { sku: `synthetic-larder-929-raw-${suffix}`, name: `Limited blanks ${suffix}`, kind: 'buy', baseUnit: 'each', standardCost: '10' })
@@ -242,10 +256,10 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await command(page, 'opening.record', { locationId: location.id, countedOn: '2026-01-01', countedBy: 'Owner', valuationBasis: 'standard-cost', evidence: { name: 'synthetic-larder-929.txt', contentType: 'text/plain', base64: Buffer.from('Four counted blanks').toString('base64') }, lines: [{ itemId: raw.id, quantity: '4', unitCost: '10' }] })
   let purchase = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: '2099-11-24', reason: 'Only two replenishment blanks', lines: [{ itemId: raw.id, quantity: '2', unitPrice: '10' }] })
   purchase = await command(page, 'po.approve', { poId: purchase.id, version: purchase.version })
-  const owner = state.people.find((person: any) => person.role === 'owner')
+  const operator = await quoteOperator(page, browser, suffix)
   const definition = { name: centre, timeZone: 'UTC', effectiveFrom: '2099-11-23', effectiveTo: '2099-12-31', shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Four recorded hours per day' }
   const machine = await command(page, 'capacity.machine', definition)
-  const labor = await command(page, 'capacity.labor', { ...definition, name: `Qualified milling person ${suffix}`, operatorIds: [owner.id], skills: ['comparison-milling'] })
+  const labor = await command(page, 'capacity.labor', { ...definition, name: `Qualified milling person ${suffix}`, operatorIds: [operator.id], skills: ['comparison-milling'] })
   let busy = await command(page, 'wo.draft', { itemId: made.id, quantity: '2', requiredBy: '2099-11-23', plannedStart: '2099-11-23', reason: 'Existing customer commitment' })
   busy = await command(page, 'wo.release', { workOrderId: busy.id, version: busy.version })
   const madeQuote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: '2099-12-01', lines: [{ itemId: made.id, quantity: '4', unitPrice: '100' }] })
@@ -275,7 +289,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await expect(split).toContainText(displayed('2099-11-24')); await expect(split).toContainText(displayed('2099-11-25'))
   await expect(split).toContainText(`${made.name} · 2 · first`); await expect(split).toContainText(`${made.name} · 2 · remainder`)
   await expect(split).toContainText('stock · 2'); await expect(split).toContainText(`${purchase.reference} · purchase · 2`)
-  await expect(split).toContainText(`${centre} · ${owner.name}`)
+  await expect(split).toContainText(`${centre} · ${operator.name}`)
   await expect(split).toContainText('2099-11-23T11:00:00.000Z to 2099-11-23T12:00:00.000Z')
   await expect(overtime).toContainText('Cost: USD $280.00'); await expect(overtime).toContainText('USD $20.00')
   await expect(overtime).toContainText(displayed('2099-11-24')); await expect(overtime).toContainText('Assumption only; separate overtime authorization required.')
@@ -337,7 +351,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
 
 })
 
-test('DEMAND-001 accept a reviewed ship date and read its booked work and resources at desktop and phone widths', async ({ page }) => {
+test('DEMAND-001 accept a reviewed ship date and read its booked work and resources at desktop and phone widths', async ({ page, browser }) => {
   if (!process.env.LARDER_OPEN) throw new Error('A private local owner entry is required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(url => url.pathname === '/app') }
@@ -350,13 +364,13 @@ test('DEMAND-001 accept a reviewed ship date and read its booked work and resour
   await command(page, 'bom.revise', { itemId: made.id, components: [{ itemId: raw.id, quantity: '2' }], routing: [{ name: 'Finish quoted batch', workCentre: machine, minutes: 60, requiredSkills: ['quote-milling'] }] })
   await command(page, 'opening.record', { locationId: location.id, countedOn: date(0), countedBy: 'Olive', valuationBasis: 'standard-cost', evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Counted four units').toString('base64') }, lines: [{ itemId: raw.id, quantity: '4', unitCost: '4' }] })
   const state = async () => (await page.request.get(origin + '/api/larder/state')).json()
-  const owner = (await state()).people.find((person: any) => person.role === 'owner')
+  const operator = await quoteOperator(page, browser, suffix)
   const calendar = { timeZone: 'UTC', effectiveFrom: date(0), effectiveTo: date(60), shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Ordinary hours' }
   await command(page, 'capacity.machine', { ...calendar, name: machine })
-  await command(page, 'capacity.labor', { ...calendar, name: `Ship date operator ${suffix}`, operatorIds: [owner.id], skills: ['quote-milling'] })
-  const quote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: date(10), lines: [{ itemId: made.id, quantity: '2', unitPrice: '100' }] })
+  await command(page, 'capacity.labor', { ...calendar, name: `Ship date shift ${suffix}`, operatorIds: [operator.id], skills: ['quote-milling'] })
+  const quote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: date(30), lines: [{ itemId: made.id, quantity: '2', unitPrice: '100' }] })
   await open(page, `orders/${quote.id}`)
-  await page.getByLabel('Planning start UTC', { exact: true }).fill(date(2) + 'T00:00')
+  await page.getByLabel('Planning start UTC', { exact: true }).fill(date(25) + 'T00:00')
   const prepared = await submit(page, 'Prepare costed options', 'so.review')
   const option = prepared.quoteReview.options.find((option: any) => option.kind === 'full-batch')
   expect(option.bookingBlock).toBeNull()
@@ -367,7 +381,7 @@ test('DEMAND-001 accept a reviewed ship date and read its booked work and resour
   const booked = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Booked quote ship date', exact: true }) })
   await expect(booked).toContainText('Earliest full batch')
   await expect(booked).toContainText(machine)
-  await expect(booked).toContainText(owner.name)
+  await expect(booked).toContainText(operator.name)
   await expect(booked).toContainText('Stock for booked quote reserved at')
   const workId = accepted.quotePromise.work[0].workOrderId
   await expect(booked.getByRole('link')).toHaveAttribute('href', `#make/wo/${workId}`)
