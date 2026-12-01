@@ -5493,7 +5493,7 @@
       "executable": false
     },
     "tests/browser/work-transfers.spec.ts": {
-      "sha256": "7f8c6fbc60a54ed41b586bd440b81e5ecb535c1384ef1e2713f8b79658d04b59",
+      "sha256": "21c2c2c478ed39868ed98ec973a736581271250b3ed7f16417fdb06c7822105e",
       "executable": false
     },
     "tests/initialize-agent-owner.mjs": {
