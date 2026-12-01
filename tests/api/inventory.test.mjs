@@ -84,11 +84,12 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
   const restricted = (await h.state(scoped.cookie)).inventoryBacktests.find(r => r.id === review.id)
   assert.equal(restricted.standardCost, 'restricted')
   assert.equal(restricted.alternatives[1].averageInventoryValue, 'restricted')
-  const plan = policyId => planner.run('inventory.preview', { policyId, orderIds: [], reason: 'Check effectivity' })
+  const plan = (policyId, opts) => planner.run('inventory.preview', { policyId, orderIds: [], reason: 'Check effectivity' }, opts)
   assert.equal((await plan(old.id)).preview.settings.batchSize, '2')
   await planner.run('inventory.preview', { policyId: approved.policyId, orderIds: [], reason: 'Before effectivity' }, { error: 'POLICY_EFFECTIVE' })
   await h.advanceClock('2026-07-01T00:00:00.000Z')
-  assert.equal((await plan(approved.policyId)).preview.settings.batchSize, '5')
+  const planningCommandId = crypto.randomUUID()
+  assert.equal((await plan(approved.policyId, { commandId: planningCommandId })).preview.settings.batchSize, '5')
   await planner.run('inventory.preview', { policyId: old.id, orderIds: [], reason: 'Superseded policy' }, { error: 'POLICY_EFFECTIVE' })
   for (const person of [planner, manager]) {
     await h.command('member.scope', { operatorId: person.id, locations: [settings.id, bin.id], reason: 'Remove the transfer source from scope' })
@@ -98,7 +99,10 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
   }
   await planner.run('inventory.backtest.preview', input, { commandId: previewCommandId, error: 'FORBIDDEN' })
   await manager.run('inventory.backtest.approve', choice, { commandId, error: 'FORBIDDEN' })
-  await planner.run('inventory.preview', { policyId: approved.policyId, orderIds: [], reason: 'Previously visible policy' }, { error: 'FORBIDDEN' })
+  await plan(approved.policyId, { error: 'FORBIDDEN' })
+  await plan(approved.policyId, { commandId: planningCommandId, error: 'FORBIDDEN' })
+  await planner.run('inventory.policy', { itemId: item.id, locationId: settings.id, previousId: approved.policyId,
+    mode: 'make-to-stock', effectiveOn: '2026-08-01', batchSize: '4', orderMultiple: '1', reason: 'Revise a now-restricted policy' }, { error: 'FORBIDDEN' })
   const after = await h.invariant()
   assert.deepEqual(after.forecasts, before.forecasts)
   assert.deepEqual(after.movements, before.movements)

@@ -183,9 +183,11 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       const guard = authority(actor)
       const live = await env.DB.prepare(`SELECT CASE WHEN (${guard.sql}) THEN 1 ELSE 0 END AS ok`).bind(...guard.params).first<{ ok: number }>()
       if (live?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
-      if (scope.locations !== null) refuseHidden(previous.result, visibleState(await load(env.DB), scope).hidden)
-    } else if (scope.locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scope))) {
-      forbidden('This outcome involves a location outside your location scope.')
+    }
+    if (scope.locations !== null) {
+      const state = await load(env.DB)
+      if (type.startsWith('inventory.')) refuseHidden(previous.result, visibleState(state, scope).hidden)
+      else if (names(previous.result, hiddenLocations(state, scope))) forbidden('This outcome involves a location outside your location scope.')
     }
     return respond(previous)
   }

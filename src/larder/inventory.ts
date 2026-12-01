@@ -17,10 +17,13 @@ export function currentInventoryPolicy(s: State, itemId: string, locationId: str
   return s.inventoryPolicies.filter(p => p.itemId === itemId && p.locationId === locationId && p.effectiveOn <= on)
     .sort((a, b) => b.effectiveOn.localeCompare(a.effectiveOn) || b.revision - a.revision)[0]
 }
+function checkPolicyScope(c: Context, policy: Row | undefined) {
+  const scope = scopeOf(c.actor)
+  if (policy && scope.locations !== null) refuseHidden(policy.id, visibleState(c.s, scope).hidden)
+}
 function active(c: Context, id: string) {
   const policy = get(c.s, 'inventoryPolicies', id, 'inventory policy'), on = c.now.slice(0, 10)
-  const scope = scopeOf(c.actor)
-  if (policy.backtestId && scope.locations !== null) refuseHidden(policy.id, visibleState(c.s, scope).hidden)
+  checkPolicyScope(c, policy)
   if (currentInventoryPolicy(c.s, policy.itemId, policy.locationId, on)?.id !== policy.id) fail('POLICY_EFFECTIVE', 'Choose the current effective policy for this item and location.')
   inventoryPolicyFields(c.s, policy)
   return policy
@@ -38,6 +41,7 @@ function latestPolicy(s: State, itemId: string, locationId: string) {
 function savePolicy(c: Context, p: any, provenance?: { backtestId: string }) {
   const fields = inventoryPolicyFields(c.s, p)
   const latest = latestPolicy(c.s, fields.itemId, fields.locationId)
+  checkPolicyScope(c, latest)
   if ((p.previousId ?? null) !== (latest?.id ?? null)) fail('STALE', 'This policy changed. Review its latest revision.')
   return row(c, 'inventoryPolicies', { ...fields, revision: (latest?.revision ?? 0) + 1, previousId: latest?.id ?? null, ...provenance })
 }
