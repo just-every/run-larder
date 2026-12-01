@@ -1,12 +1,10 @@
-// This edition's identity: what its installed Lobby and its run site say.
-// The name and colour are the ones setup saves in src/branding.json.
+// The published seed site. Installed instances use installation-brand.ts.
 import type { EditionIdentity } from './base/identity'
-import branding from './branding.json'
 import site from '../deploy-site.json'
 
 export const identity: EditionIdentity = {
-  product: branding.name,
-  deployment: branding.name,
+  product: 'Larder',
+  deployment: 'Larder',
   purpose: '{deployment} runs this workshop\'s orders, stock, purchasing, production and accountant handoff.',
   tagline: 'Promise dates you can keep. Free, open source manufacturing for US makers.',
   signInPath: '/signin',
@@ -18,5 +16,5 @@ export const identity: EditionIdentity = {
   mark: '/brand/mark.svg',
   band: '/site/hero-1536.webp',
   fonts: '/fonts/fonts.css',
-  accentColor: branding.primaryColor,
+  accentColor: '#E5261F',
 }

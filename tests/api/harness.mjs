@@ -17,11 +17,12 @@ const bundleOptions = {
   external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
 }
 let bundle
-async function script(now, beforeCommit = false) {
-  if (now !== undefined || beforeCommit) {
+async function script(now, beforeCommit, customizationPath) {
+  if (now !== undefined || beforeCommit || customizationPath) {
     if (now !== undefined) assert.equal(new Date(now).toISOString(), now, 'Use an explicit fixed command clock')
     const fixed = await build({ ...bundleOptions,
-      plugins: [{ name: 'fixed-command-clock', setup(builder) {
+      plugins: [{ name: 'installation-fixtures', setup(builder) {
+        if (customizationPath) builder.onResolve({ filter: /^\.\/customization\.json$/ }, () => ({ path: resolve(customizationPath) }))
         if (now !== undefined) builder.onLoad({ filter: /[/\\]larder[/\\]clock\.ts$/ }, () => ({ contents: `export const commandTime = () => ${JSON.stringify(now)}`, loader: 'ts' }))
         // Delegated booking guards must check grant/window expiry against the
         // same fixture clock as the command, including after advanceClock().
@@ -68,13 +69,12 @@ async function commandInstallation(root) {
   await symlink(resolve('node_modules'), join(checkout, 'node_modules'), 'dir')
   await mkdir(home)
   const env = { ...process.env, HOME: home, WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false', CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false' }
-  // A command in this disposable checkout owns a separate local operation.
+  // A fresh checkout and HOME own their RER operation and job queue.
   delete env.RER_LOCAL_OPERATION
   delete env.RER_ONBOARDING_PROCESS_OWNER
+  delete env.RER_JOB_MEMBERSHIP
+  delete env.RER_JOBS_DIR
   for (const key of Object.keys(env)) if (/^(?:GH_TOKEN|GITHUB_TOKEN|RER_CLOUD_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|SESSION_SECRET|INSTALLATION_KEY|SETUP_TOKEN|OWNER_EMAIL|AUTH_|MAIL_)/.test(key)) delete env[key]
-  // The disposable installation owns its CLI operation, even under rer verify.
-  delete env.RER_LOCAL_OPERATION
-  delete env.RER_ONBOARDING_PROCESS_OWNER
   const run = async (program, args) => {
     try { return { code: 0, ...await promisify(execFile)(program, args, { cwd: checkout, env, timeout: 120000, maxBuffer: 2 * 1024 * 1024 }) } }
     catch (error) {
@@ -88,14 +88,14 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, mailLocal = false, mailEdge } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, mailLocal = false, mailEdge, customizationPath } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
   catch (error) { await rm(root, { recursive: true, force: true }); throw error }
   let origin = 'http://localhost'
   const setup = randomBytes(32).toString('hex')
-  let code = await script(now, Boolean(beforeCommit))
+  let code = await script(now, Boolean(beforeCommit), customizationPath)
   // The mail provider is the network edge: invitations reach this fake Resend.
   const mails = []
   let outboundRequests = 0
@@ -199,7 +199,7 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
       owner = confirmed.headers.getSetCookie().map(v => v.split(';')[0]).join('; ')
     }, async advanceClock(next) {
       assert.ok(now !== undefined && next > now, 'Advance an explicitly fixed command clock')
-      code = await script(next, Boolean(beforeCommit)); now = next
+      code = await script(next, Boolean(beforeCommit), customizationPath); now = next
       await mf.setOptions(options(Number(new URL(origin).port)))
       db = await mf.getD1Database('DB')
     }, outboundCount: () => outboundRequests, get mf() { return mf }, origin, get db() { return db }, async restart() {

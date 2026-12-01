@@ -8,6 +8,7 @@ import { Icon } from './icons'
 import { day, money, qty, words } from './format'
 import { stories } from './supply'
 import { schedule } from './schedule/plan'
+import { installationBrand } from '../installation-brand'
 
 function Checklist({ s }: { s: LarderState }) {
   const steps = [
@@ -48,7 +49,7 @@ export function Today({ larder }: { larder: Larder }) {
   })
   const waiting = proposals.length + drafts.length + counts.length
   return <div className="page today">
-    <header className="page-head"><p className="eyebrow">Today</p><h1>What needs attention</h1></header>
+    <header className="page-head"><p className="eyebrow">Today</p><h1>{installationBrand.todayHeading ?? 'What needs attention'}</h1></header>
     <Checklist s={s} /><ScheduledAlerts larder={larder} /><DowntimeNotices larder={larder} />
     <div className="split">
       <Card title="Exceptions" aside={<Chip tone={others.length ? 'warn' : 'good'}>{others.length} open</Chip>}>

@@ -1,0 +1,11 @@
+{
+  "contactCategory": {
+    "label": "Delivery run",
+    "options": [
+      { "value": "central", "label": "Central Auckland" },
+      { "value": "north-shore", "label": "North Shore" },
+      { "value": "west", "label": "West Auckland" }
+    ]
+  },
+  "receiptInspectionDefault": "quarantine"
+}

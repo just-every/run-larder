@@ -76,6 +76,39 @@ this computer set differently (each distinct pin keeps its own copy), and about
 a checkout on another volume than your home folder, where pnpm cannot clone
 packages from its store.
 
+### Recover a pinned runtime download
+
+If the automatic downloader cannot reach the release host but npm works, install
+the exact Larder versions in your user cache and put them on this shell's PATH.
+Use the current pins in `.node-version` and `package.json` if they have changed.
+
+```sh
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+npm install --prefix "$HOME/.rer/node/manual-22.20.0" --no-save node@22.20.0
+export PATH="$HOME/.rer/node/manual-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$HOME/.local/bin:$PATH"
+node --version
+pnpm --version
+```
+
+Repeat the original command in this shell, for example `rer dev`. It resumes
+the checkout's existing setup.
+
+### Run inside a Linux container
+
+If setup reports `Your application is running locally failed (Error)` after
+claiming the owner and an exited `workerd` remains as a zombie under PID 1,
+the container needs an init process that reaps orphaned children. Start the
+container with an init process or use Tini as a subreaper in this shell:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Use the same wrapper for `rer verify` and the browser runner on that container.
+The foreground process keeps its init alive until you stop the server.
+
+### Finish first-run setup
+
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL`
 and `RER_OPEN URL`: open that URL on this computer and the app opens signed in
 as the owner, at `/setup` until first-run is finished. Legacy `rer dev --login`

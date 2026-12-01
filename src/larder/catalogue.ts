@@ -1,5 +1,6 @@
 // Items, variants, units, locations and parties.
 import { normalizeCatalogFields } from './catalog-fields'
+import { customization } from './customization'
 import { decimal, format, SCALE } from './decimal'
 import { fail, forbidden } from './problem'
 import { orderMailRecipient } from './order-mail-transport.mjs'
@@ -104,11 +105,17 @@ export function catalogue(c: Context, type: string, p: any): Row | undefined {
       const name = text(p.name, 'name', 200), kind = oneOf(p.kind, ['customer', 'supplier', 'both'] as const, 'kind')
       const twin = c.s.parties.find(x => x.id !== p.id && x.name.toLowerCase() === name.toLowerCase())
       if (twin) fail('DUPLICATE_PARTY', `${name} already exists. Use the existing record or give it a distinguishing name.`, { partyId: twin.id })
+      const party = p.id ? get(c.s, 'parties', p.id, 'party') : undefined
+      if (party) fresh(party, p.version)
+      const configured = customization.contactCategory
+      const contactCategory = p.contactCategory
+      if (contactCategory != null && contactCategory !== '' &&
+          (typeof contactCategory !== 'string' || (contactCategory !== party?.contactCategory && !configured?.options.some(option => option.value === contactCategory))))
+        fail('INPUT', `Choose a configured ${configured?.label ?? 'contact category'}.`, { field: 'contactCategory' })
       const minShelfLifeDays = p.minShelfLifeDays === undefined || p.minShelfLifeDays === null || p.minShelfLifeDays === '' ? undefined : Number.isSafeInteger(p.minShelfLifeDays) && p.minShelfLifeDays >= 0 && p.minShelfLifeDays <= 3650 ? p.minShelfLifeDays as number : fail('INPUT', 'Minimum remaining shelf life must be a whole number of days from 0 to 3650.', { field: 'minShelfLifeDays' })
       const data = { name, kind, email: optionalText(p.email, 'email', 200), ein: optionalText(p.ein, 'EIN', 20), abn: optionalText(p.abn, 'Australian ABN or legacy tax identity', 40), terms: optionalText(p.terms, 'terms', 200), minShelfLifeDays }
-      if (!p.id) return row(c, 'parties', { ...data, sourceId: null, importId: null })
-      const party = get(c.s, 'parties', p.id, 'party'); fresh(party, p.version)
-      return bump(party, data)
+      if (!party) return row(c, 'parties', { ...data, ...(contactCategory ? { contactCategory } : {}), sourceId: null, importId: null })
+      return bump(party, p.contactCategory === undefined ? data : { ...data, contactCategory: contactCategory || undefined })
     }
     case 'party.email': {
       allow(c, ['manager', 'buyer', 'sales'])

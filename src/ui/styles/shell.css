@@ -58,7 +58,7 @@ body:has(.larder) { padding: 0; }
 .larder .rail a { color: var(--rail-ink); }
 .rail a .icon { width: 22px; height: 22px; stroke-width: 1.5; }
 .rail a:hover { background: #383838; }
-.larder .rail a[aria-current='page'] { background: var(--red); color: #FFFFFF; font-weight: 600; }
+.larder .rail a[aria-current='page'] { background: var(--red); color: var(--rer-accent-text); font-weight: 600; }
 .rail .count { display: grid; place-items: center; margin-left: auto; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #FFFFFF; color: var(--red-ink); font-size: 12px; font-weight: 700; }
 .rail-art { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; max-height: 52%; object-fit: cover; object-position: left bottom; mix-blend-mode: lighten; opacity: .9; pointer-events: none; }
 
