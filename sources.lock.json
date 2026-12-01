@@ -481,7 +481,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "7990195a29266270cbedb965343c0d7a9b3b44338b6d3d13c095427331501be6",
+      "sha256": "6537c7e6b236204f7f6b5b3c4d0904ad8e182b14b463443c89b43be7f934d8d7",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1965,7 +1965,7 @@
       "executable": false
     },
     "src/larder/cutover.ts": {
-      "sha256": "50229e459eabbd9b438627e8f100489f979ed6fa60038f384caa12979e45be99",
+      "sha256": "fef8d55e12ac02bd645fc913649d552f4040e8baa35bd1944f529a1855ec757d",
       "executable": false
     },
     "src/larder/dated-drafts.ts": {
@@ -2109,7 +2109,7 @@
       "executable": false
     },
     "src/larder/mrpeasy/items.ts": {
-      "sha256": "2478dbdb9cb1fe944fc84bb4873b70c29bb50b75bb822765584e79f0b2cc9e60",
+      "sha256": "27fe480cd07182389cbb9fcbadac2cb7fcc6edebc2af1c65f8b0f00972529323",
       "executable": false
     },
     "src/larder/nonconformance.ts": {
@@ -2121,11 +2121,11 @@
       "executable": false
     },
     "src/larder/odoo/csv.ts": {
-      "sha256": "548efefc8f5e87bbd070d23b6e1fcb04a3dc4ed3922ac8b27f672e170a646f4a",
+      "sha256": "f68a0376249453f62a41552de7b223989168bacc606c54730b2411d74769744e",
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "5f9e7418871468971d17ed0578f79a52fd50e6d8c19746af29be3d8966fcac7b",
+      "sha256": "5bdcf10cbae6dcb2f113fb394dc98a5983587076d272c44cc52a344892f37555",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -4901,7 +4901,7 @@
       "executable": false
     },
     "src/ui/cutover.tsx": {
-      "sha256": "1a00d487679c5e23ef09caf4045c72800cc7f32e8d538a1d6ad24cd5bb43ffc8",
+      "sha256": "99e12c6cf171d6b38223e5257fa2c404658f0c37007fa98b2b1c652bc7d98f73",
       "executable": false
     },
     "src/ui/dispatch.tsx": {
@@ -5277,7 +5277,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "f18f13e23d470e2615b880dd7f1bc472ea30390ea16c9f81e305d9b230477487",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5301,7 +5301,7 @@
       "executable": false
     },
     "tests/api/mrpeasy-move-in.test.mjs": {
-      "sha256": "b1980f498dda6692bf8847dc7ef4ecd27b361756c7901e63c41e7d70a37e7058",
+      "sha256": "af2c32fe699a32782d644558daf470c118b1f1e60dc93d6a95ebe5d09b31cd89",
       "executable": false
     },
     "tests/api/multilevel.test.mjs": {

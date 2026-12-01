@@ -61,7 +61,7 @@ function itemsSeparator(file: File): ',' | ';' {
 export function mapMrpeasyItems(s: State, file: File, defaults: ReturnType<typeof mrpeasyDefaults>) {
   if (file.content.includes('\0')) fail('CSV', `${file.name}: save the MRPeasy CSV as UTF-8.`)
   const lines: number[] = []
-  const rows = parseCsv(file.content, file.name, { separator: itemsSeparator(file), onRow: line => lines.push(line) })
+  const rows = parseCsv(file.content, file.name, { separator: itemsSeparator(file), keepEmptyRecords: true, onRow: line => lines.push(line) })
   const header = (rows.shift() ?? []).map(h => h.trim())
   const keys = header.map(h => h.toLowerCase())
   if (new Set(keys).size !== keys.length) fail('KIT_SHAPE', `${file.name} repeats a column.`)

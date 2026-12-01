@@ -20,6 +20,16 @@ import { valuate } from './valuation'
 export const MAPPING = 'odoo-import-compatible-1'
 const LIMIT = 1536 * 1024
 
+function checkMrpeasyBatchSize(batch: Row) {
+  // D1 caps statement bindings at 2 MB. Publication binds this record as a
+  // JSON string inside a JSON array and adds the UUID and version of each
+  // created item. Leave room for approval, undo and statement metadata.
+  const packedSize = new TextEncoder().encode(JSON.stringify(JSON.stringify(batch))).length
+  if (packedSize + 90 * batch.plan.items.length + 8192 > 2_000_000) {
+    fail('KIT_SIZE', 'This MRPeasy export makes a move-in batch too large to save. Export smaller groups of items and preview each file separately.')
+  }
+}
+
 const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed' && (i.kit ?? 'odoo') === 'odoo').map(i => i.plan.units))
 const counts = (plan: any) => ({ contacts: plan.parties.length, products: plan.items.length, locations: plan.locations.length, boms: plan.boms.length, openingLines: plan.openings.reduce((n: number, o: any) => n + o.lines.length, 0), salesOrders: plan.salesOrders.length, purchaseOrders: plan.purchaseOrders.length })
 
@@ -40,7 +50,9 @@ function preview(c: Context, p: any) {
     const file = files[0]
     const plan = mapMrpeasyItems(c.s, file, defaults), valuation = null
     const described = { ...plan.files[0], sha256: sha256(new TextEncoder().encode(file.content)), size, content: file.content }
-    return row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: MRPEASY_ITEMS_MAPPING, files: [described], defaults, opening: null, currency: usdCurrency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: { products: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+    const batch = row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: MRPEASY_ITEMS_MAPPING, files: [described], defaults, opening: null, currency: usdCurrency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: { products: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+    checkMrpeasyBatchSize(batch)
+    return batch
   }
   const currency = sourceCurrency(p.currency)
   const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
@@ -100,6 +112,7 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       const before = structuredClone(c.s)
       if (staged.kit === 'mrpeasy') {
         if (!staged.plan.items.length) fail('INPUT', 'There are no new MRPeasy items to commit.')
+        checkMrpeasyBatchSize(batch)
         for (const item of staged.plan.items) saveItem(c, item, batch.id)
       } else applyPlan(c, batch, staged.plan)
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
