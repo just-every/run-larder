@@ -88,7 +88,7 @@ export function handoffCloseEvidence(s: State, after: string, through: string) {
   return { pending, unmatched: batches.reduce((n, batch) => n + batch.lines.filter((l: any) => !l.matched).length, 0), batches }
 }
 
-export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount']
+export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount', 'corrects_costing_month']
 export function handoffCsv(h: Row) {
   const cell = (v: unknown) => {
     // Spreadsheet formula prefixes are neutralised; negative numbers stay numbers.
@@ -96,15 +96,17 @@ export function handoffCsv(h: Row) {
     if (/^[=+@\t\r]/.test(t) || /^-(?!\d)/.test(t)) t = "'" + t
     return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
   }
-  return [handoffColumns.join(','), ...h.lines.map((l: any) => [l.id, l.date, l.type, l.document, l.party, l.partyReference, l.itemSku, l.itemName, l.quantity, l.unitAmount, l.amountCents, l.corrects?.reference ?? '', l.corrects?.lineId ?? '', 'USD', l.currency ?? '', l.customerAmount ?? '', l.usdRate ?? '', l.customerUnitAmount ?? ''].map(cell).join(','))].join('\r\n') + '\r\n'
+  return [handoffColumns.join(','), ...h.lines.map((l: any) => [l.id, l.date, l.type, l.document, l.party, l.partyReference, l.itemSku, l.itemName, l.quantity, l.unitAmount, l.amountCents, l.corrects?.reference ?? '', l.corrects?.lineId ?? '', 'USD', l.currency ?? '', l.customerAmount ?? '', l.usdRate ?? '', l.customerUnitAmount ?? '', l.correctsCostingMonth ?? ''].map(cell).join(','))].join('\r\n') + '\r\n'
 }
+
+const normalizeZero = (amount: string) => amount === '-0.00' ? '0.00' : amount
 
 function reconcile(h: Row) {
   const latest = new Map<string, any>()
   for (const a of h.acknowledgements) latest.set(a.lineId, a)
   const lines = h.lines.map((l: any) => {
-    const expected = l.amountCents === '-0.00' ? '0.00' : l.amountCents, ack = latest.get(l.id)
-    return { lineId: l.id, expected, ...ack, state: !ack ? 'waiting' : ack.amount === expected ? 'matched' : 'mismatch' }
+    const expected = normalizeZero(l.amountCents), ack = latest.get(l.id)
+    return { lineId: l.id, expected, ...ack, state: !ack ? 'waiting' : normalizeZero(ack.amount) === expected ? 'matched' : 'mismatch' }
   })
   const status = lines.some((l: any) => l.state === 'mismatch') ? 'mismatch' : lines.every((l: any) => l.state === 'matched') ? 'acknowledged' : lines.some((l: any) => l.state === 'matched') ? 'part acknowledged' : 'sent'
   return { lines, status }
@@ -137,7 +139,7 @@ export function handoff(c: Context, type: string, p: any): Row | undefined {
       for (const e of list(p.entries, 'entries', 5000)) {
         const line = h.lines.find((l: any) => l.id === e.lineId) ?? fail('NOT_FOUND', 'An acknowledged line is not in this batch.', { lineId: e.lineId })
         requireOpenCostDate(c.s, line.date)
-        const amount = cents(decimal(String(e.amount ?? ''), 'acknowledged amount', { signed: true }))
+        const amount = normalizeZero(cents(decimal(String(e.amount ?? ''), 'acknowledged amount', { signed: true })))
         h.acknowledgements.push({ lineId: e.lineId, ledgerId: text(e.ledgerId, 'ledger reference', 120), amount, note: optionalText(e.note, 'note', 400), by: c.actor.id, at: c.now })
       }
       const r = reconcile(h)

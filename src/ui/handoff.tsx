@@ -2,7 +2,7 @@ import { CostReportNav, CostReports, InventoryClose } from './cost-reports'
 import { byId, can, personName, rows, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Empty, Field, Form, Table, text } from './controls'
-import { day, localDay, money, qty, when, words } from './format'
+import { day, money, qty, when, words } from './format'
 
 const tone = (status: string) => status === 'acknowledged' ? 'good' : status === 'mismatch' ? 'bad' : 'warn'
 
@@ -32,11 +32,30 @@ export function Handoff({ larder, id }: { larder: Larder; id?: string }) {
 
 function Batch({ larder, h }: { larder: Larder; h: Rec }) {
   const s = larder.state!, state = new Map<string, any>((h.reconciliation ?? []).map((r: any) => [r.lineId, r]))
+  const lockedThrough = rows(s, 'costPeriods').at(-1)?.through
+  const allLocked = lockedThrough && h.lines.every((line: any) => line.date <= lockedThrough)
   return <>
     <Card title="Lines" aside={<><Chip tone={tone(h.status)}>{words(h.status)}</Chip> <a className="button" href={`/api/larder/handoffs/${h.id}.csv`} download>Download CSV</a></>}>
-      <Table head={['Date', 'Type', 'Document', 'Party', 'Item', 'Qty', 'Amount', 'Ledger']} numeric={[5, 6]}>{h.lines.map((l: any) => { const r = state.get(l.id); const moved = s.movements.find((m: any) => m.id === l.movementIds[0]); return <tr key={l.id}><td>{moved ? localDay(moved.createdAt) : day(l.date)}</td><td>{l.type}{l.corrects && <small>Corrects <a href={`#handoff/${l.corrects.handoffId}`}>{l.corrects.reference}</a></small>}{l.correctsCostingMonth && <small>Closed costing month {l.correctsCostingMonth}</small>}</td><td>{l.document}</td><td>{l.party}{l.partyReference && <small>{l.partyReference}</small>}</td><td>{l.itemName}</td><td className="num">{qty(l.quantity)}</td><td className="num">{money(l.amountCents)}</td><td>{r && r.state !== 'waiting' ? <><Chip tone={r.state === 'matched' ? 'good' : 'bad'}>{r.state === 'matched' ? r.ledgerId : `${r.ledgerId}: ${money(r.amount)}`}</Chip></> : <Chip>Waiting</Chip>}</td></tr> })}</Table>
+      <Table head={['Posting date (UTC)', 'Type', 'Document', 'Party', 'Item', 'Qty', 'Amount', 'Ledger']} numeric={[5, 6]}>
+        {h.lines.map((line: any) => {
+          const ack = state.get(line.id)
+          return <tr key={line.id}>
+            <td>{day(line.date)}{lockedThrough && line.date <= lockedThrough && <small>Closed</small>}</td>
+            <td>{line.type}
+              {line.corrects && <small>Corrects <a href={`#handoff/${line.corrects.handoffId}`}>{line.corrects.reference}</a></small>}
+              {line.correctsCostingMonth && <small>Closed costing month {line.correctsCostingMonth}</small>}
+            </td>
+            <td>{line.document}</td><td>{line.party}{line.partyReference && <small>{line.partyReference}</small>}</td>
+            <td>{line.itemName}</td><td className="num">{qty(line.quantity)}</td><td className="num">{money(line.amountCents)}</td>
+            <td>{ack && ack.state !== 'waiting'
+              ? <Chip tone={ack.state === 'matched' ? 'good' : 'bad'}>{ack.state === 'matched' ? ack.ledgerId : `${ack.ledgerId}: ${money(ack.amount)}`}</Chip>
+              : <Chip>Waiting</Chip>}</td>
+          </tr>
+        })}
+      </Table>
     </Card>
-    {can(s, ['manager', 'accounts']) && <Card title="Record the accountant's acknowledgement"><Form submit="Reconcile" busy={larder.busy} note="Paste one line per entry: line, ledger reference, amount. Amounts that differ are flagged as mismatches; a later entry for the same line records a correction." onSubmit={d => larder.run('handoff.acknowledge', { handoffId: h.id, version: h.version, entries: parseAck(text(d, 'entries')) })}>
+    {allLocked && <p>This batch is locked by the <a href="#handoff/periods">inventory period close</a>.</p>}
+    {!allLocked && can(s, ['manager', 'accounts']) && <Card title="Record the accountant's acknowledgement"><Form submit="Reconcile" busy={larder.busy} note="Paste each open line with its ledger reference and amount, separated by commas. A later entry can correct a mismatch on an open line." onSubmit={d => larder.run('handoff.acknowledge', { handoffId: h.id, version: h.version, entries: parseAck(text(d, 'entries')) })}>
       <label className="field wide"><span>Acknowledged lines</span><textarea name="entries" rows={6} required placeholder="line from the CSV,INV-1043,178.00" /></label></Form></Card>}
     <p><a href="#handoff">All batches</a></p>
   </>

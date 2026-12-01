@@ -2330,8 +2330,9 @@ test('Supplier invoices retain three-way variances, refuse self-resolution and d
   await h.invariant()
 })
 
-test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off later receipt corrections', async t => {
+test('COST-005 Accounts locks reconciled inventory, WIP and COGS and hands off later receipt corrections', async t => {
   const h = await installation({ now: '2026-10-31T12:00:00.000Z' }); t.after(() => h.close())
+  await zeroCostPolicy(h)
   const p = await purchasingFixture(h)
   const accounts = await h.person('cost-close-accounts@example.test', 'accounts')
   const warehouse = await h.person('cost-close-warehouse@example.test', 'warehouse')
@@ -2340,7 +2341,7 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   const opening = { locationId: p.location.id, countedOn: '2026-10-31', countedBy: 'Inventory team', valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: material.id, quantity: '4', unitCost: '5' }] }
   await warehouse.run('opening.record', opening)
   await h.command('bom.revise', { itemId: finished.id, components: [{ itemId: material.id, quantity: '1' }] })
-  await costJob(h, finished, p.location, '4', [{ itemId: material.id, locationId: p.location.id, quantity: '4' }], '4')
+  const finishedJob = await costJob(h, finished, p.location, '4', [{ itemId: material.id, locationId: p.location.id, quantity: '4' }], '4')
 
   const openProduct = await h.command('item.save', { sku: 'CLOSE-WIP', name: 'Open work', kind: 'make', baseUnit: 'each' })
   await h.command('bom.revise', { itemId: openProduct.id, components: [{ itemId: p.item.id, quantity: '1' }] })
@@ -2386,6 +2387,7 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   assert.deepEqual(await accounts.run('costing.period.approve', decision(review), { commandId }), closed)
 
   const alternateLocation = await h.command('location.save', { name: 'Other counted shelf' })
+  await warehouse.run('transit.dispatch', { itemId: p.item.id, lotId: p.receipt.lines[0].lotId, fromLocationId: p.location.id, toLocationId: alternateLocation.id, quantity: '1', reason: 'Owned receipt stock in transit' })
   const before = await h.state()
   await warehouse.run('opening.record', { ...opening, locationId: alternateLocation.id }, { error: 'PERIOD_LOCKED' })
   await accounts.run('handoff.acknowledge', { handoffId: batch.id, version: batch.version, entries }, { error: 'PERIOD_LOCKED' })
@@ -2401,6 +2403,9 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   const lateBatch = await accounts.run('handoff.prepare', {})
   assert.deepEqual(lateBatch.lines.map(l => l.amountCents), ['6.00', '4.00'])
   assert.ok(lateBatch.lines.every(l => l.corrects?.lineId === receiptLine.id && l.correctsCostingMonth === '2026-10' && l.date === '2026-11-02'))
+  const lateCsv = await (await h.request(`/api/larder/handoffs/${lateBatch.id}.csv`, { as: accounts.cookie })).text()
+  assert.match(lateCsv, /corrects_costing_month\r\n/)
+  assert.ok(lateCsv.includes(`,${batch.reference},${receiptLine.id},USD,,,,,2026-10\r\n`))
 
   const reverse = { chargeId: charge.id, reference: 'November freight credit', evidence: evidence() }
   await accounts.run('po.landed.reverse', {}, { error: 'FORBIDDEN' })
@@ -2417,20 +2422,51 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   await h.restart()
   assert.deepEqual(await report('2026-10'), closed)
   assert.deepEqual((await h.state()).movements, before.movements, 'Financial corrections do not change the stock ledger')
+  const service = await h.command('costing.charge.prepare', { workOrderId: finishedJob.id, amount: '4', reference: 'Late finishing service', evidence: evidence(), reason: 'Record the late finishing invoice' })
+  await h.command('costing.charge.approve', { chargeId: service.id, version: service.version, reason: 'Approve the invoice' })
+  const valuation = await h.command('costing.valuation.prepare', { workOrderId: finishedJob.id, reason: 'Allocate the extra cost to finished stock and sold units' })
+  await h.command('costing.valuation.approve', { valuationId: valuation.id, version: valuation.version, reason: 'Book the exact correction in November' })
+  assert.deepEqual((await report('2026-11')).accounts.map(a => a.amountCents), ['30.00', '8.00', '1.00'])
   await warehouse.run('movement.reverse', { documentKind: 'shipments', documentId: shipment.id, reason: 'Correct an October shipment in November' })
   const shipmentCorrection = await accounts.run('handoff.prepare', {})
   assert.equal(shipmentCorrection.lines[0].corrects?.lineId, batch.lines.find(l => l.type.startsWith('Customer shipment')).id)
   assert.equal(shipmentCorrection.lines[0].date, '2026-11-02')
-  assert.deepEqual((await report('2026-11')).accounts.map(a => a.amountCents), ['32.00', '8.00', '-5.00'])
+  assert.deepEqual((await report('2026-11')).accounts.map(a => a.amountCents), ['36.00', '8.00', '-5.00'])
   assert.deepEqual(await report('2026-10'), closed)
   const archive = await (await h.request('/api/larder/archive')).json()
   assert.deepEqual(archive.records.costPeriods, [closed])
+  const restored = await installation({ now: '2026-11-02T12:00:00.000Z' }); t.after(() => restored.close())
+  assert.deepEqual((await costReport(restored, 'periods', '?month=2026-10')).accounts.map(a => a.amountCents), ['0.00', '0.00', '0.00'])
+  const restoration = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restoration.status, 200, await restoration.text())
+  assert.deepEqual(await costReport(restored, 'periods', '?month=2026-10'), closed)
+  const restoredArchive = await (await restored.request('/api/larder/archive')).json()
+  for (const kind of ['costPeriods', 'purchaseOrders', 'handoffs']) assert.deepEqual(restoredArchive.records[kind], archive.records[kind])
+  assert.deepEqual(restoredArchive.attachments, archive.attachments)
+  await restored.command('opening.record', { ...opening, locationId: alternateLocation.id }, { error: 'PERIOD_LOCKED' })
   for (const scope of [{ costsRestricted: true }, { locations: [p.location.id] }]) {
     await h.command('member.scope', { operatorId: accounts.id, reason: 'Restrict company costing access', ...scope })
     assert.deepEqual(await report('2026-10'), { restricted: 'restricted' })
     assert.deepEqual((await h.state(accounts.cookie)).costPeriods, [])
     await accounts.run('costing.period.approve', decision(review), { commandId, error: 'FORBIDDEN' })
   }
+
+  po = await p.run('po.landed.prepare', { kind: 'freight', policy: 'quantity', amount: '5', reference: 'Second late freight invoice', evidence: evidence(), sources: [{ movementId: sourceId }] })
+  await p.run('po.landed.approve', { chargeId: po.landedCharges.at(-1).id })
+  assert.deepEqual((await costReport(h, 'periods', '?month=2026-11')).unresolvedLandedReceipts, [])
+  const openJob = (await h.state()).workOrders.find(w => w.id === job.id)
+  await h.command('wo.output', { workOrderId: job.id, version: openJob.version, locationId: p.location.id, quantity: '4', lot: 'Later finished lot' })
+  const remainingBatch = await h.command('handoff.prepare', {})
+  for (const handoff of [lateBatch, reversedBatch, shipmentCorrection, remainingBatch]) {
+    await h.command('handoff.acknowledge', { handoffId: handoff.id, version: handoff.version, entries: handoff.lines.map(l => ({ lineId: l.id, amount: l.amountCents, ledgerId: 'November journal ' + l.id })) })
+  }
+  await h.advanceClock('2026-12-01T12:00:00.000Z')
+  const november = await costReport(h, 'periods', '?month=2026-11')
+  assert.deepEqual(november.unresolvedLandedReceipts, [{ movementId: sourceId, poId: p.po.id, reference: p.po.reference }])
+  assert.equal(november.blockers.length, 1)
+  assert.match(november.blockers[0], /Landed costs need reallocation/)
+  await h.command('costing.period.approve', { ...decision(november), ledger: Object.fromEntries(november.accounts.map(a => [a.account, { amount: a.amountCents, ledgerId: 'November control ' + a.account }])) }, { error: 'COST_CLOSE' })
+  assert.deepEqual(await costReport(h, 'periods', '?month=2026-10'), closed)
 })
 
 test('Late landed charges allocate exact stock and open WIP corrections by explicit policy, reject stale approval and hand off each correction once', async t => {

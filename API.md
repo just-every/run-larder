@@ -722,10 +722,13 @@ A physical production close alone preserves the existing weighted-average withdr
 Owner, manager and accounts can read `GET /api/larder/costing/periods?month=YYYY-MM`.
 The review shows USD inventory, material WIP and shipment COGS net of returns
 and reversals. Inventory and WIP are closing balances. COGS is the month's
-activity. Landed-cost lines retain the stock, WIP or COGS destination recorded
-on approval. The review lists unbatched entries, unmatched handoff lines and
-unresolved material WIP evidence. Location- or cost-scoped readers see
-`restricted` for the company-wide review.
+activity, including the change in net shipment cost from production
+revaluations approved in the month. Landed-cost lines retain the stock, WIP
+or COGS destination recorded on approval. If the posted allocation no longer
+matches the receipt's use at month end, the review links the affected purchase
+order and blocks close pending reallocation. It also lists unbatched entries,
+unmatched handoff lines and unresolved material WIP evidence. Location- or
+cost-scoped readers see `restricted` for the company-wide review.
 
 Accounts or the owner uses `costing.period.approve {month,stateVersion,reason,ledger}`
 with the exact review's state version. `ledger` carries `inventory`, `wip` and
@@ -740,11 +743,14 @@ corrections and changes to locked handoff acknowledgements are refused.
 Use `po.landed.prepare` and the owner decision `po.landed.approve` for a late
 receipt charge. The approval date places the financial entry in the current
 period. Handoff lines link to the source receipt's batch and line and identify
-its closed costing month. The owner can use `po.landed.reverse
+its closed costing month in the UI and in the `corrects_costing_month` CSV
+column. The owner can use `po.landed.reverse
 {poId,version,chargeId,reference,reason,evidence}` to post the exact opposite of
 an uncorrected approved charge in the current period. The reversal handoff
 links to the charge's lines. Both decisions leave physical quantities and saved
-closes intact. Handoff ledger references are locally recorded evidence.
+closes intact. The installation archive restores the recorded close and lock,
+including the ledger and handoff references and the linked charge evidence.
+Handoff ledger references are locally recorded evidence.
 
 ## Grouped nesting (CAP-008, partial)
 

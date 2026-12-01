@@ -1,5 +1,6 @@
 import { supplierTerms, quotedLines, validateQuoteLines, purchaseDate, purchaseNextDate } from './supplier-terms'
 import { requireOpenCostDate } from './costing/period-lock'
+import { allocateReceiptCost, receiptCostDestinations } from './costing/landed-cost'
 import { commercialClassification, purchaseTerms } from './commercial-classification'
 import { plansFor, receiptInspections } from './quality-holds'
 // Purchase orders: draft, approve, supplier confirmation, revised delivery,
@@ -201,7 +202,6 @@ function deliveryTargets(po: Row, lineId: unknown): any[] {
 // Financial records stay on their original PO and travel in the existing archive.
 // Decisions below prepare accountant handoffs; they never contact a provider.
 function purchaseAccounting(c: Context, type: string, p: any): Row {
-  if (type === 'po.landed.reverse') allow(c, [])
   if (c.actor.scope?.costs) fail('FORBIDDEN', 'This door requires unrestricted cost access.')
   const po = get(c.s, 'purchaseOrders', p.poId, 'purchase order')
   fresh(po, p.version)
@@ -331,21 +331,17 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
       const m = c.s.movements.find(m => m.id === x.movementId && m.kind === 'receipt' && m.lotId && c.s.receipts.some(r => r.id === m.documentId && r.poId === po.id)) ?? fail('INPUT', 'Choose an exact lotted receipt on this purchase order.')
       const weight = policy === 'quantity' ? m.quantity : policy === 'value' ? times(m.quantity, m.unitCost) : decimal(x.weight, 'allocation weight', { positive: true })
       if (weight <= 0n) fail('INPUT', 'Allocation bases must be positive.')
-      const movements = c.s.movements.filter(x => x.lotId === m.lotId)
-      // Completed production needs exact downstream value attribution: never guess it from a job-level total.
-      const out = movements.filter(x => x.quantity < 0n && !['transfer', 'release'].includes(x.kind))
-      if (out.some(x => !['issue', 'shipment'].includes(x.kind) || (x.kind === 'issue' && c.s.workOrders.some(w => w.id === x.documentId && (decimal(w.output) > 0n || w.status === 'closed'))))) fail('LANDED_TRACE', 'This receipt needs downstream production or return cost attribution before allocation.')
-      const stock = movements.reduce((n, x) => n + x.quantity, 0n), wip = -out.filter(x => x.kind === 'issue').reduce((n, x) => n + x.quantity, 0n), cogs = -out.filter(x => x.kind === 'shipment').reduce((n, x) => n + x.quantity, 0n)
-      if (stock + wip + cogs !== m.quantity) fail('LANDED_TRACE', 'The receipt quantity does not reconcile to stock, open WIP and direct COGS.')
-      return { movementId: m.id, itemId: m.itemId, lotId: m.lotId, weight, stock, wip, cogs, quantity: m.quantity }
+      const destination = receiptCostDestinations(c.s, m, c.now.slice(0, 10)) ??
+        fail('LANDED_TRACE', 'The receipt needs downstream cost attribution before its quantity can reconcile to stock, open WIP and direct COGS.')
+      return { movementId: m.id, itemId: m.itemId, lotId: m.lotId, weight, destination, quantity: m.quantity }
     })
     const total = sources.reduce((n, x) => n + x.weight, 0n)
     let assigned = 0n, cumulative = 0n
     const lines = sources.map(x => {
       cumulative += x.weight
       const through = amount * cumulative / total, allocation = through - assigned; assigned = through
-      const stock = allocation * x.stock / x.quantity, wip = allocation * (x.stock + x.wip) / x.quantity - stock
-      return { movementId: x.movementId, itemId: x.itemId, lotId: x.lotId, weight: format(x.weight), quantity: format(x.quantity), amount: format(allocation), stock: format(stock), wip: format(wip), cogs: format(allocation - stock - wip) }
+      const { stock, wip, cogs } = allocateReceiptCost(allocation, x.quantity, x.destination)
+      return { movementId: x.movementId, itemId: x.itemId, lotId: x.lotId, weight: format(x.weight), quantity: format(x.quantity), amount: format(allocation), stock: format(stock), wip: format(wip), cogs: format(cogs) }
     })
     charges.push({ ...stamp(), kind: oneOf(p.kind, ['freight', 'duty', 'insurance', 'handling'] as const, 'charge kind'), policy, amount: format(amount), reference: text(p.reference, 'charge reference', 120), evidence: attach(c, p.evidence), correctsId: p.correctsId ?? '', lines, stateVersion: c.s.version + 1, status: 'draft' })
     return saved()

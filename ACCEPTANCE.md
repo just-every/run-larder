@@ -1177,8 +1177,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-
 **Acceptance.**
 1. Close a month with WIP and finished stock, post a late receipt charge and reversal, and reconcile valuation/subledger/journals; refuse a warehouse user's backdated change.
 
-**Evidence.** `tests/api/flows.test.mjs` — “COST-005 accounts locks reconciled inventory, WIP and COGS and hands off later receipt corrections”; `tests/browser/cost-close.spec.ts`
-**Gap.** Accounts can close a UTC month against matched handoff lines and recorded ledger control totals, with a retained lock and linked current-period landed charges and reversals. FIFO selection, full downstream reallocation, audited reopening and authoritative provider journal tie-out remain open.
+**Evidence.** `tests/api/flows.test.mjs` — “COST-005 Accounts locks reconciled inventory, WIP and COGS and hands off later receipt corrections”; `tests/browser/cost-close.spec.ts`
+**Gap.** Accounts can close a UTC month against matched handoff lines and recorded ledger control totals. The archive retains the lock and linked current-period landed charges and reversals. Divergent landed allocations block close. FIFO selection, downstream landed-cost reallocation, audited reopening and authoritative provider journal tie-out remain open.
 
 #### COST-006 — Production and supplier performance
 

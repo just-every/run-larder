@@ -516,6 +516,7 @@ type PeriodReport = {
   materialWipCost: string
   accounts: { account: PeriodAccount; amountCents: string; landedCost: string; ledgerAmount?: string; ledgerId?: string }[]
   corrections: { poId: string; chargeId: string; reference: string; postedOn: string; amount: string; correctsChargeId: string }[]
+  unresolvedLandedReceipts?: { movementId: string; poId: string; reference: string }[]
   handoff: {
     batches: { handoffId: string; reference: string; lines: { lineId: string; matched: boolean }[] }[]
   }
@@ -635,6 +636,11 @@ export function InventoryClose({ larder }: { larder: Larder }) {
           )}
           <Card title="Receipt cost corrections">
             <p>Prepare late costs on the original <a href="#make/po">purchase order</a>. Approved charges and reversals appear in the month they are posted.</p>
+            {!!current.unresolvedLandedReceipts?.length && <ul aria-label="Purchase orders with unresolved landed costs">
+              {current.unresolvedLandedReceipts.map(receipt => <li key={receipt.movementId}>
+                <a href={`#make/po/${receipt.poId}`}>{receipt.reference}</a>
+              </li>)}
+            </ul>}
             {current.corrections.length > 0 && (
               <Table head={['Charge', 'Posted', 'Amount']}>
                 {current.corrections.map(charge => <tr key={charge.chargeId}>
