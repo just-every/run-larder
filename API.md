@@ -1214,27 +1214,44 @@ stock. Landed lines label their destination as stock, WIP or COGS. The CSV and
 acknowledgement door retain exact amounts and ledger references.
 
 
-## Recorded material WIP
+## Work in progress
 
+In Handoff → Work in progress, accounts can select a UTC date range and
+optionally select a job. The same report is available at
 `GET /api/larder/costing/wip?from=2026-02-01&to=2026-02-28` and
-`GET /api/larder/costing/wip.csv?from=2026-02-01&to=2026-02-28` require a live
-owner, manager or accounts session. Both real calendar dates are required and
-inclusive in UTC. Optional `workOrderId` selects one document. Location and cost
-restrictions apply before results and CSV are returned. This read writes nothing.
+`GET /api/larder/costing/wip.csv?from=2026-02-01&to=2026-02-28`.
+Both dates are required and inclusive. Optional `workOrderId` selects one
+document. The screen and both endpoints use the live owner, manager or accounts
+role and apply current location and cost restrictions. These reads write nothing.
+For members with costs and wages restricted, both endpoints return restricted
+totals and withhold balances, aging and all source rows. Location-limited
+totals require access to every included source, even one with zero value.
 
-Rows retain opening, additions, output transfers, scrap and closing material
-values, transaction IDs and aging from the first recorded addition. Transactions
-name their original movement IDs. Exact output-batch allocations reduce material
-WIP; split and merge responsibility transfers conserve the total. Repair and
-received owned subcontract postings retain their recorded input, labor or service,
-output and scrap values; unconsumed vendor custody stays inventory and customer
-property is excluded from owned WIP. Legacy output without exact allocations is
-listed in `missing`, never proportionally guessed.
+The roll-forward adds period additions to opening WIP, then subtracts output
+transfers and scrap to reach closing. Open balances age from the first recorded
+positive addition through the period end. `transactions` contains the period
+entries. `openingTransactions` supplies the pre-period history behind opening
+balances. Source movement records retain their original rates, signed quantities
+and lot IDs. Exact output-batch allocations reduce material WIP. Material
+responsibility transfers conserve the total across splits and merges. Repair and
+owned subcontract receipts retain their recorded work values. Unconsumed
+vendor custody remains inventory, and owned WIP excludes customer property.
 
-This is a recorded-material bridge, not complete actual WIP: production labor,
-overhead, later valuations, operation allocation, screens and external control
-account reconciliation remain COST-002 gaps. The response labels that basis and
-its external state as not connected and not reconciled. No journals are posted.
+Production labor enters WIP when a supervisor approves its time through
+`time.decide` on a correction request. A stopped clock entry's approval button
+submits the recorded start and stop through `time.correct`. Labor uses the
+retained wage and burden rates and any
+overtime premium under the pinned job policy. An additional approval on the
+same entry posts only the change. The report retains the time entry, approval,
+operation, hours and rate version for drill-through. Production labor is
+allocated equally per recorded good and scrapped unit. Late approvals catch up
+completed units on the decision day. A closed job with output allocates its
+remaining labor across recorded units on the closure day.
+
+Missing rates, missing historical material allocations and unresolved labor on
+split, merged or co-product work are disclosed. Overhead, later valuations,
+operation-level cost balances, inventory tie-out and external WIP control-account
+reconciliation remain outside the report. The read posts no journals.
 
 ## Costed quote preparation and booking
 

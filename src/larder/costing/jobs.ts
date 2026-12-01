@@ -9,6 +9,17 @@ import type { Row, State } from '../model'
 export const activePolicy = (s: State) => s.costPolicies.filter((p) => p.status === 'approved').at(-1)
 const d = (v: string) => decimal(v, 'cost', { signed: true })
 const total = (values: bigint[]) => values.reduce((a, b) => a + b, 0n)
+export function laborWithOvertime<T extends { hours: string; hourlyRate: string | null; laborCost: string | null; burdenCost: string | null }>(entry: T, policy?: Row) {
+  const overtime = policy ? max(0n, d(entry.hours) - d(policy.overtimeAfterHours)) : 0n
+  const premium = entry.hourlyRate && policy ? times(times(overtime, d(entry.hourlyRate)), d(policy.overtimeMultiplier) - SCALE) : 0n
+  return {
+    ...entry,
+    overtimeHours: format(overtime),
+    overtimeCost: format(premium),
+    cost: entry.laborCost === null ? null : format(d(entry.laborCost) + d(entry.burdenCost ?? '0') + premium),
+  }
+}
+
 export function pinCosts(s: State, w: Row) {
   const p = activePolicy(s),
     hours = w.routing.reduce(
@@ -84,17 +95,7 @@ export function jobCosts(s: State, w: Row) {
   if (pending.length || entries.some((e) => e.laborCost === null))
     missing.push('Open time or missing historical labor rate')
   const hours = total(entries.map((e) => d(e.hours)))
-  const laborSources = entries.map((e) => {
-    const overtime = policy ? max(0n, d(e.hours) - d(policy.overtimeAfterHours)) : 0n
-    const premium =
-      e.hourlyRate && policy ? times(times(overtime, d(e.hourlyRate)), d(policy.overtimeMultiplier) - SCALE) : 0n
-    return {
-      ...e,
-      overtimeHours: format(overtime),
-      overtimeCost: format(premium),
-      cost: e.laborCost === null ? null : format(d(e.laborCost) + d(e.burdenCost ?? '0') + premium),
-    }
-  })
+  const laborSources = entries.map(e => laborWithOvertime(e, policy))
   const labor = total(laborSources.map((e) => d(e.cost ?? '0'))),
     machine = policy ? times(hours, d(policy.machineRate)) : 0n,
     overhead = policy ? times(hours, d(policy.overheadRate)) : 0n

@@ -2,16 +2,17 @@ import './styles/costing.css'
 import { VarianceExplanations } from './variance-explanations'
 // Uses Larder's existing cards, forms and responsive table; monetary reports
 // stay behind their own live API permission check, never computed in a browser.
-import { useEffect, useRef, useState } from 'react'
-import { can, rows, type Rec } from './api'
+import { useEffect, useState } from 'react'
+import { byId, can, itemName, locationName, personName, rows, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Choose, Details, Empty, Field, Form, fileBase64, options, text, Table } from './controls'
-import { money } from './format'
+import { day, money, qty, words } from './format'
 const shown = (v: any) => (v === null || v === undefined ? 'Unknown' : v === 'restricted' ? v : money(String(v)))
-const reportNames: Record<string, string> = {
+export const reportNames: Record<string, string> = {
   margins: 'Order margins',
   variances: 'Job cost variances',
   performance: 'Production performance',
+  wip: 'Work in progress',
 }
 const metricNames: Record<string, string> = {
   onTimeDelivery: 'On-time job delivery',
@@ -46,33 +47,111 @@ const attachment = async (d: FormData) => {
     : undefined
 }
 
+const wipColumns = [
+  ['openingCost', 'Opening WIP'],
+  ['additionsCost', 'Additions'],
+  ['transfersCost', 'Output transfers'],
+  ['writeOffCost', 'Scrap'],
+  ['closingCost', 'Closing WIP'],
+] as const
+const wipMoney = (value: string) => {
+  if (!/^-?\d+\.\d{3,6}$/.test(value)) return shown(value)
+  return value.startsWith('-') ? `−$${qty(value.slice(1))}` : `$${qty(value)}`
+}
+const wipPeriod = () => {
+  const to = new Date().toISOString().slice(0, 10)
+  return { from: to.slice(0, 8) + '01', to }
+}
+
+function WipTransactions({ transactions, s }: { transactions: Rec[]; s: LarderState }) {
+  if (!transactions.length) return <Empty>No transactions in this period.</Empty>
+  return <ul className="source-links">{transactions.map(e => <li key={e.id}>
+    {e.restricted ? e.restricted : <>
+      <strong>{day(e.at)} · {words(e.kind)} · {wipMoney(e.amount)}</strong>
+      <div>{e.operation}</div>
+      {e.labor && <div>
+        <strong>Approved labor</strong> · {personName(s, e.labor.operatorId)} · {qty(e.labor.hours)} hours
+        <div>{e.labor.hourlyRate === null ? 'Retained rate unavailable' : <>
+          {wipMoney(e.labor.hourlyRate)} hourly rate · {wipMoney(e.labor.burdenRate)} hourly burden · rate version {e.labor.rateVersion}
+        </>}</div>
+        <div>Worked {day(e.labor.startedAt)} · approved {day(e.labor.approvedAt)} by {personName(s, e.labor.approvedBy)}</div>
+        <div>Labor {wipMoney(e.labor.laborCost)} · burden {wipMoney(e.labor.burdenCost)} · overtime premium {wipMoney(e.labor.overtimeCost)}</div>
+        <small>Time entry {e.labor.entryId} · approval {e.labor.approvalId}</small>
+      </div>}
+      {!!e.movements?.length && <ul>{e.movements.map((m: Rec) => <li key={m.movementId}>
+        <div>{words(m.kind)} · {itemName(s, m.itemId)} · {locationName(s, m.locationId)}</div>
+        <div>{day(m.at)} · {qty(m.quantity)} at {wipMoney(m.unitCost)} per base unit</div>
+        {m.lotId && <div>Lot {byId(s, 'lots', m.lotId)?.code ?? m.lotId}</div>}
+        <small>Movement {m.movementId}</small>
+      </li>)}</ul>}
+    </>}
+  </li>)}</ul>
+}
+
+function WorkInProgress({ data, s }: { data: Rec; s: LarderState }) {
+  const head = wipColumns.map(([, label]) => label)
+  return <>
+    <Card title="WIP roll-forward" className="wip-roll-forward">
+      <p>{day(data.filters.from)} through {day(data.filters.to)} (UTC)</p>
+      <Table head={head} numeric={[0, 1, 2, 3, 4]}>
+        <tr>{wipColumns.map(([key]) => <td className="num" key={key}>{wipMoney(data.totals[key])}</td>)}</tr>
+      </Table>
+      {!!data.missing.length && <p>Totals reflect recorded amounts. Review the unresolved evidence below.</p>}
+      <p className="muted">External WIP control account {data.externalReconciliation}.</p>
+    </Card>
+    <Card title="Work in progress by job">
+      {data.rows.length ? <Table head={['Job', ...head, 'Aging', 'Source transactions']} numeric={[1, 2, 3, 4, 5]}>
+        {data.rows.map((r: Rec, i: number) => r.restricted ? <tr key={r.documentId ?? i}><td colSpan={8}>{r.restricted}</td></tr> : <tr key={r.documentId}>
+            <td>{r.documentKind === 'workOrders' ? <a href={`#make/wo/${r.documentId}`}>{r.reference}</a> : r.reference}</td>
+            {wipColumns.map(([key]) => <td className="num" key={key}>{wipMoney(r[key])}</td>)}
+            <td>{r.agingBucket === 'settled' ? 'Settled' : <>{r.ageDays} days<small>{r.agingBucket}</small></>}</td>
+            <td>
+              <details className="details">
+                <summary>Sources {r.reference}</summary>
+                <div className="details-body">
+                  <WipTransactions transactions={data.transactions.filter((e: Rec) => e.documentId === r.documentId)} s={s} />
+                  {data.openingTransactions.some((e: Rec) => e.documentId === r.documentId) && <details>
+                    <summary>Opening balance transactions</summary>
+                    <WipTransactions transactions={data.openingTransactions.filter((e: Rec) => e.documentId === r.documentId)} s={s} />
+                  </details>}
+                </div>
+              </details>
+            </td>
+        </tr>)}
+      </Table> : <Empty>No recorded WIP for this selection.</Empty>}
+      <p className="muted">Aging counts UTC calendar days from the first recorded addition through the period end for jobs with a closing balance.</p>
+    </Card>
+    {!!data.missing.length && <Card title="Unresolved evidence"><ul>
+      {data.missing.map((m: Rec, i: number) => <li key={i}>{m.restricted ?? `${m.reference} · ${m.reason}`}</li>)}
+    </ul></Card>}
+  </>
+}
+
 export function CostReports({ larder, report, orderId }: { larder: Larder; report: string; orderId?: string }) {
   const s = larder.state!,
-    [query, setQuery] = useState(() => orderId ? '?' + new URLSearchParams({ orderId }) : ''),
-    [data, setData] = useState<any>(null),
-    [error, setError] = useState(''),
-    selectionRef = useRef('')
-  const permitted = can(s, ['manager', 'accounts']),
-    restricted = (s.actor as any).scope?.costs === true
+    [period] = useState(wipPeriod),
+    [query, setQuery] = useState(() => report === 'wip' ? '?' + new URLSearchParams(period) : orderId ? '?' + new URLSearchParams({ orderId }) : ''),
+    [result, setResult] = useState<{ selection: string; data?: any; error?: string } | null>(null)
+  const permitted = can(s, ['manager', 'accounts'])
+  const scope = (s.actor as any).scope
+  const restricted = scope?.costs === true
+  const wipRestricted = report === 'wip' && restricted
+  const selection = JSON.stringify([report, query, s.actor.id, scope, permitted])
+  const { data, error } = result?.selection === selection ? result : {}
   useEffect(() => {
+    if (!permitted || wipRestricted) return
     let active = true
-    const selection = JSON.stringify([report, query, (s.actor as any).scope, permitted])
-    if (selectionRef.current !== selection) { setData(null); selectionRef.current = selection }
-    setError('')
-    if (permitted)
-      fetch(`/api/larder/costing/${report}${query}`, { cache: 'no-store' })
-        .then(async (r) => {
-          const b: any = await r.json()
-          if (!r.ok) throw Error(b.error?.message || 'Report unavailable')
-          if (active) setData(b)
-        })
-        .catch((e) => {
-          if (active) setError(e.message)
-        })
-    return () => {
-      active = false
-    }
-  }, [report, query, s.version, permitted])
+    fetch(`/api/larder/costing/${report}${query}`, { cache: 'no-store' })
+      .then(async (r) => {
+        const b: any = await r.json()
+        if (!r.ok) throw Error(b.error?.message || 'Report unavailable')
+        if (active) setResult({ selection, data: b })
+      })
+      .catch(e => {
+        if (active) setResult({ selection, error: e.message })
+      })
+    return () => { active = false }
+  }, [report, query, s.version, permitted, wipRestricted, selection])
   return (
     <div className="page cost-reports">
       <header className="page-head">
@@ -97,6 +176,8 @@ export function CostReports({ larder, report, orderId }: { larder: Larder; repor
       </nav>
       {!permitted ? (
         <Empty>Only accounts and authorized managers can open these reports.</Empty>
+      ) : wipRestricted ? (
+        <p role="status">Work in progress requires access to costs and wages.</p>
       ) : (
         <>
           {restricted && <p role="status">Costs and wages restricted</p>}
@@ -110,7 +191,14 @@ export function CostReports({ larder, report, orderId }: { larder: Larder; repor
                 return false
               }}
             >
-              {report === 'performance' ? (
+              {report === 'wip' ? (
+                <>
+                  <Field label="From date" name="from" type="date" defaultValue={period.from} />
+                  <Field label="To date" name="to" type="date" defaultValue={period.to} />
+                  <Choose label="Job" name="workOrderId" required={false}
+                    options={options([...rows(s, 'workOrders'), ...rows(s, 'reworkOrders'), ...rows(s, 'subcontractOrders')], x => x.reference)} />
+                </>
+              ) : report === 'performance' ? (
                 <>
                   <Field label="From date" name="from" type="date" required={false} />
                   <Field label="To date" name="to" type="date" required={false} />
@@ -149,12 +237,12 @@ export function CostReports({ larder, report, orderId }: { larder: Larder; repor
                   <Field label="Channel" name="channel" required={false} />
                 </>
               )}
-              <Choose
+              {report !== 'wip' && <Choose
                 label="Product"
                 name="itemId"
                 required={false}
                 options={options(rows(s, 'items'), (x) => x.sku)}
-              />
+              />}
             </Form>
           </Card>
           {error ? (
@@ -169,6 +257,7 @@ export function CostReports({ larder, report, orderId }: { larder: Larder; repor
                 </a>
               </p>
               {data.basis && <p className="meta">{data.basis}</p>}
+              {report === 'wip' && <WorkInProgress data={data} s={s} />}
               {report === 'margins' && (
                 <>
                   <Card title="Sales lines">

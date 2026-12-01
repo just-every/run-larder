@@ -27,3 +27,16 @@ line from the CSV,INV-1043,178.00
 ```
 
 Larder records each ledger reference against its line. A line whose amount differs from Larder's is flagged as a mismatch, and the batch shows **Mismatch** on **Today** until a later entry for the same line corrects it. When every line matches, the batch is **Acknowledged**.
+
+## Review work in progress
+
+Open **Handoff → Work in progress**, choose the dates in UTC, and optionally
+select a job. Opening WIP plus additions, less output transfers and scrap,
+equals closing WIP. The job table also shows how long each open balance has
+been carried. Open a job's sources to inspect stock movements and approved
+labor, including the original rates behind its opening balance.
+
+Larder recognizes labor on the day a supervisor approves it. On the work order,
+use **Submit recorded time for approval** on a stopped clock entry, or request
+a correction if its dates need to change. **Download this report
+CSV** exports the selected amounts and source transactions for reconciliation.

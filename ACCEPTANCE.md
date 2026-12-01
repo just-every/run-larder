@@ -1133,8 +1133,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-5
 **Acceptance.**
 1. Run a month spanning partial completion and rework, export WIP roll-forward, drill to transactions and reconcile opening plus additions less transfers/write-offs to closing.
 
-**Evidence.** `src/larder/costing/wip.ts`; `tests/api/wip.test.mjs`
-**Gap.** Recorded material WIP now has explicit-period opening, additions, output transfers, scrap, closing, source transactions, aging, exact partial-batch allocations, atomic repair and owned subcontract receipts through the report API and CSV. Remaining: production labor and overhead, later valuation corrections, operation-level allocation, WIP screens, and inventory and external WIP control-account reconciliation. Historical output without exact component allocations stays explicitly unresolved; no account balance is inferred.
+**Evidence.** `tests/api/wip.test.mjs` — “WIP material roll-forward carries January issues through February partial output and repair into March, with source drilldown and unchanged history”; `tests/api/wip.test.mjs` — “COST-002 accounts reconciles a partial job across month-end with approved retained-rate labor and matching CSV”; `tests/browser/wip.spec.ts` — “COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390”
+**Gap.** Handoff → Work in progress and the API/CSV expose inclusive UTC periods, an opening-to-closing bridge, job aging, original material movements and approved time at retained rates, with exact material batch allocations, atomic repair and owned subcontract receipts. The report discloses unresolved historical material and labor evidence. Overhead, later valuation corrections, labor allocation across split/merged or co-product jobs, operation-level cost balances and inventory and external WIP control-account reconciliation remain open.
 
 #### COST-003 — Estimate to actual variance
 

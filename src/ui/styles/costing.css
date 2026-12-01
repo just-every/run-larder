@@ -5,6 +5,8 @@
 .cost-reports .details-body dt { font-weight: 600; }
 .cost-reports .source-links { padding-left: 18px; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
+  .cost-reports .wip-roll-forward .stack-table td:first-child { display: grid; }
+  .cost-reports .wip-roll-forward .stack-table td:first-child::before { content: attr(data-label); }
   .cost-reports .stack-table td:has(.details) { display: block; }
   .cost-reports .stack-table td:has(.details)::before { display: block; margin-bottom: 6px; }
   .cost-reports .stack-table td .details { width: 100%; min-width: 0; }
