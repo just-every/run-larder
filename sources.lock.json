@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "9f84163cb28628361f5107c941dee94251a15aa84cb790bd538025c01310ceaa",
+      "sha256": "97d8a26f21cf5484070b2d4a1d4bf004a08aaf6c16f14ad9d69f2db53772111e",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "3c04919c6d37246c5fe43010873c86ff03bf27b099716198fda29cb7936fcce8",
+      "sha256": "ce47891febc7f53a658d491016919bfa6cc606acb87d9360201a1c4988021e62",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "cf146776b92a4e622a959ded7a96c191da6b198d3489d6ab2858ba255cc058f4",
+      "sha256": "e7b36021c3e4e1eec114e09b7142f8bbc2ff39673ae9b8802ecc88423f5660bd",
       "executable": false
     },
     "DEMO.md": {
@@ -1605,7 +1605,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "40c73607e99458bc14109a77e8fae65a3b42774f9625d336d614af08a2060191",
+      "sha256": "4102221671796e8c92301a6931c942f195eca5902a96095b728a5e8dec250f5f",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "9fc57a796c05e482babeb1b62bb0d49a75e56de13e21762be9f1bad6775a3bca",
+      "sha256": "b9cee44c24f164cd9202b30b4a9f58e62426196365d1cf6de6eb85da34ea1c80",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -1805,7 +1805,7 @@
       "executable": false
     },
     "src/larder/archive.ts": {
-      "sha256": "0014051df35db01d69ab4c8fa203351c45463d2d9350bfa659576819d3c04b7c",
+      "sha256": "7190a6cd6a3c357f073d1272155bcba29a78d31bd00a0bfc86734e034f82f5c0",
       "executable": false
     },
     "src/larder/attachments.ts": {
@@ -5365,7 +5365,7 @@
       "executable": false
     },
     "tests/api/webhooks.test.mjs": {
-      "sha256": "50d3724cefe42098500620147106f3018e588aed4aecd392a8882df2658a36d6",
+      "sha256": "c5c5b123ba268c2bbf2c7d414af894662c48b879d8b2aa4d5760a8fe04aad184",
       "executable": false
     },
     "tests/api/wip.test.mjs": {

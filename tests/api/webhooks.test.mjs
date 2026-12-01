@@ -113,11 +113,17 @@ test('CONN-014 signs production output, retries across restart and closes only o
   await h.restart()
   const bundleText = await (await h.request('/api/larder/archive')).text()
   assert.ok(!bundleText.includes(signingSecret) && !bundleText.includes(endpoint), 'Portable archive omits live receiver configuration')
+  const bundle = JSON.parse(bundleText)
   const restored = await installation({ now: '2026-11-01T12:02:00.000Z', webhookReceiver: origin })
   t.after(() => restored.close())
   assert.equal((await restored.request('/api/larder/archive/restore', { method: 'POST', raw: bundleText })).status, 200)
-  assert.equal((await restored.state()).webhookSubscriptions[0].status, 'restored')
-  assert.equal((await delivery(restored)).eventId, event.id)
+  const restoredArchive = await (await restored.request('/api/larder/archive')).json()
+  assert.deepEqual(restoredArchive.records.webhookSubscriptions, bundle.records.webhookSubscriptions.map(s => ({
+    ...s, status: 'restored', statusBeforeRestore: s.status,
+  })))
+  for (const kind of ['webhookDeliveries', 'followUps'])
+    assert.deepEqual(restoredArchive.records[kind], bundle.records[kind], `Re-export preserves archived ${kind}`)
+  assert.deepEqual(restoredArchive.changeEvents, bundle.changeEvents)
   assert.equal((await caseFor(restored)).status, 'following up')
   await tick(restored)
   assert.equal(received.length, 2, 'Archive restore does not resume deliveries')
@@ -125,13 +131,21 @@ test('CONN-014 signs production output, retries across restart and closes only o
   responseStatus = 204
   pauseAcknowledgment = new Promise(resolve => { releaseAcknowledgment = resolve })
   const inFlight = tick()
+  let inFlightArchive
   try {
     for (let i = 0; i < 200 && received.length < 3; i++) await new Promise(resolve => setTimeout(resolve, 20))
     assert.equal(received.length, 3)
     assert.equal((await delivery()).status, 'sending')
     assert.equal((await caseFor()).status, 'following up')
     assert.deepEqual(await h.command('webhook.retry', payload, { commandId: retryId }), queued)
+    inFlightArchive = await (await h.request('/api/larder/archive')).json()
   } finally { releaseAcknowledgment(); await inFlight }
+  const inFlightRestore = await installation({ now: '2026-11-01T12:02:00.000Z', webhookReceiver: origin })
+  t.after(() => inFlightRestore.close())
+  assert.equal((await inFlightRestore.request('/api/larder/archive/restore', { method: 'POST', body: inFlightArchive })).status, 200)
+  await tick(inFlightRestore)
+  assert.deepEqual(await delivery(inFlightRestore), inFlightArchive.records.webhookDeliveries[0])
+  assert.equal(received.length, 3, 'An expired restored claim is historical and cannot schedule another attempt')
   assert.equal((await delivery()).status, 'delivered')
   assert.deepEqual((await delivery()).attempts.map(a => a.httpStatus), [503, 302, 204])
   assert.equal((await caseFor()).status, 'closed')

@@ -1110,15 +1110,16 @@ key. Return HTTP 2xx after accepting the event, including accepted duplicates.
 Larder sends identical bytes when it retries. Delivery history records the
 response status code. Redirects end the attempt.
 
-The first attempt follows the output commit. The Worker checks each minute
+The first attempt follows the output commit. The hosted Worker checks each minute
 for due work and makes up to two automatic retries per cycle, after delays of
 at least one minute and five minutes respectively. After a failure, the owner
 can inspect the attempt in Settings and use **Retry delivery** from **Today**.
 The case stays open during backoff and while a replay is queued or in flight.
 An HTTP 2xx response closes it. Delivery outcomes and follow-up history export
 with the business archive. Receiver configuration and signing secrets stay in
-the live installation. Restored subscriptions and outstanding attempts are
-inert.
+the live installation. Restore retains each delivery, including its recorded
+retry time, and marks the subscription inactive while retaining its prior
+status. Restored deliveries stay as history.
 
 
 

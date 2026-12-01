@@ -135,8 +135,10 @@ async function command(env: Bindings, actor: Actor, request: Request, execution?
   let body: any
   try { body = JSON.parse(raw) } catch { throw new Problem('JSON', 'Malformed JSON.', null, 400) }
   const response = await executeCommand(env, actor, body)
-  if (execution && response.ok && ['wo.output', 'webhook.retry'].includes(body.type))
-    execution.waitUntil(runDueWebhooks(env, 3))
+  if (execution && response.ok) {
+    if (body.type === 'wo.output') execution.waitUntil(runDueWebhooks(env, { commandId: body.commandId }))
+    if (body.type === 'webhook.retry') execution.waitUntil(runDueWebhooks(env, { deliveryId: body.payload.deliveryId }))
+  }
   return response
 }
 
@@ -151,6 +153,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Problem('INPUT', 'The payload must be an object.', null, 400)
   if (type.startsWith('webhook.') || (type.startsWith('exception.') && typeof payload.key === 'string' && payload.key.startsWith(webhookCaseKind + ':')))
     webhookOwner(actor)
+  if (type === 'webhook.subscribe' && env.RER_DEMO === '1') forbidden('Production webhook subscriptions require an installed copy of Larder.')
   if (actor.role === 'viewer') forbidden('Viewers can read but not change records.')
   if (type.startsWith('audit.')) forbidden('The audit is append-only: no role, including the owner, edits or deletes an entry.')
   if (['role.set', 'role.assign', 'member.scope'].includes(type) && actor.role === 'owner') {
@@ -239,10 +242,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     voidBatchReviews(c)
     enforceRetention(before, s, undefined, type)
     cutoverGuard(before, s, c.now)
+    attributeAgentChanges(c,before)
     const events = changeEvents(c, before, type)
     queueProductionWebhooks(c, events)
     const receiver = type === 'webhook.subscribe' ? await sealReceiver(env, result!.id, payload.endpoint) : undefined
-    attributeAgentChanges(c,before)
     const audit = auditEntries(c, before, type, payload, type.startsWith('import.'))
     if (type === 'import.commit' || type === 'import.undo') {
       await publishImport(env, c, before, type, digest, result!, audit)
@@ -305,18 +308,23 @@ export async function runDueReports(original: Bindings): Promise<void> {
 const dueWebhooks = `SELECT d.id FROM larder_records d
   WHERE d.kind='webhookDeliveries' AND json_extract(d.data,'$.status') IN ('queued','sending','failed')
     AND json_extract(d.data,'$.dueAt')<=?
-    AND (json_extract(d.data,'$.status')='sending' OR EXISTS(
-      SELECT 1 FROM larder_webhook_receivers r JOIN larder_records s
-        ON s.kind='webhookSubscriptions' AND s.id=r.subscription_id
-      JOIN oa_operators o ON o.id=json_extract(s.data,'$.createdBy') AND o.role='owner' AND o.status='active'
-      WHERE r.subscription_id=json_extract(d.data,'$.subscriptionId') AND json_extract(s.data,'$.status')='active'))
+    AND EXISTS(SELECT 1 FROM larder_records s WHERE s.kind='webhookSubscriptions'
+      AND s.id=json_extract(d.data,'$.subscriptionId') AND json_extract(s.data,'$.status')<>'restored'
+      AND (json_extract(d.data,'$.status')='sending' OR (
+        json_extract(s.data,'$.status')='active'
+        AND EXISTS(SELECT 1 FROM larder_webhook_receivers r WHERE r.subscription_id=s.id)
+        AND EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=json_extract(s.data,'$.createdBy') AND o.role='owner' AND o.status='active'))))
     AND NOT EXISTS(SELECT 1 FROM larder_records h WHERE h.kind='retentionHolds' AND json_extract(h.data,'$.active')=1
-      AND json_extract(h.data,'$.kind')='webhookDeliveries' AND json_extract(h.data,'$.recordId')=d.id)
-  ORDER BY json_extract(d.data,'$.dueAt'),d.id LIMIT ?`
+      AND json_extract(h.data,'$.kind')='webhookDeliveries' AND json_extract(h.data,'$.recordId')=d.id)`
 
-export async function runDueWebhooks(original: Bindings, limit = 12): Promise<void> {
+export async function runDueWebhooks(original: Bindings, trigger?: { commandId: string } | { deliveryId: string }): Promise<void> {
   const env = runtimeBindings(original), db = env.DB
-  const ready = await db.prepare(dueWebhooks).bind(commandTime(), limit).all<{ id: string }>()
+  if (env.RER_DEMO === '1') return
+  const filter = !trigger ? '' : 'deliveryId' in trigger ? ' AND d.id=?' : ` AND EXISTS(
+    SELECT 1 FROM larder_change_events e WHERE e.id=json_extract(d.data,'$.eventId') AND e.command_id=?)`
+  const target = trigger ? ['deliveryId' in trigger ? trigger.deliveryId : trigger.commandId] : []
+  const ready = await db.prepare(dueWebhooks + filter + " ORDER BY json_extract(d.data,'$.dueAt'),d.id LIMIT ?")
+    .bind(commandTime(), ...target, trigger ? 3 : 12).all<{ id: string }>()
   for (const { id } of ready.results) {
     const s = await load(db), at = commandTime(), delivery = s.webhookDeliveries.find(d => d.id === id)
     if (!delivery || !delivery.dueAt || delivery.dueAt > at || delivery.status === 'delivered') continue
