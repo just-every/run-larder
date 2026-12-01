@@ -5,6 +5,7 @@ import { bump, fresh, get, list, newId, nextReference, row, text, type Context, 
 import { fail } from './problem'
 import { recallDestructions } from './recall-policy'
 import { allow } from './roles'
+import { shipmentSources } from './sales-terms'
 import { scopeOf } from './scope'
 import { refuseHidden, visibleState } from './scope-view'
 import { balance, move, positions, reservedAt } from './stock'
@@ -19,7 +20,11 @@ const netQuantity = (s: State, movement: Movement) =>
   movement.quantity + sum(s.movements.filter(m => m.reversesId === movement.id).map(m => m.quantity))
 
 function contain(c: Context, r: Row) {
+  const scope = scopeOf(c.actor)
+  const hidden = scope.locations === null ? undefined : visibleState(c.s, scope).hidden
+  if (hidden) refuseHidden(r.sourceLotId, hidden)
   const trace = lotTrace(c.s, r.sourceLotId, 'downstream')
+  if (hidden) refuseHidden(trace, hidden)
   const lots = trace.nodes.flatMap(n => n.lotId ? [n.lotId] : [])
   if (lots.some(id => get(c.s, 'lots', id).ownerId)) fail('OWNERSHIP', 'Customer-property containment needs its custody workflow; nothing was held.')
   r.lotIds = [...new Set([...r.lotIds, ...lots])]
@@ -57,13 +62,27 @@ const affectedShipments = (s: State, recall: Row) => s.shipments.flatMap(shipmen
 
 const shipmentReturns = (s: State, movementId: string) => s.returns.flatMap(r =>
   ((r.sources ?? []) as ReturnSource[]).filter(source => source.shipmentMovementId === movementId).map(source => ({
-    returnId: r.id, reference: r.reference, status: r.status, disposition: r.disposition, quantity: source.quantity, movementId: source.returnMovementId,
+    record: r, quantity: source.quantity, movementId: source.returnMovementId,
     movement: s.movements.find(m => m.id === source.returnMovementId && m.documentKind === 'returns' && m.documentId === r.id && m.kind === 'return'),
   })),
 )
 
-function canLinkReturn(s: State, shipment: Movement, { movement: m, quantity }: ReturnType<typeof shipmentReturns>[number]) {
+function receiptCandidates(s: State, record: Row, receipt: Movement) {
+  const order = get(s, 'salesOrders', record.orderId)
+  const line = order.lines.find((l: Row) => l.id === record.lineId)
+  if (!line) return []
+  const candidates = shipmentSources(s, order, line, receipt.sequence)
+  return record.serials ? candidates.filter(source => source.lotId === receipt.lotId) : candidates
+}
+
+function canLinkReturn(s: State, shipment: Movement, { record, movement: m, quantity }: ReturnType<typeof shipmentReturns>[number]) {
   if (!m || m.status !== 'quarantine' || m.lotId !== shipment.lotId || m.itemId !== shipment.itemId || netQuantity(s, m) !== decimal(quantity)) return false
+  if (record.shipmentMovementId) {
+    if (record.shipmentMovementId !== shipment.id) return false
+  } else {
+    const candidates = receiptCandidates(s, record, m)
+    if (candidates.length !== 1 || candidates[0].id !== shipment.id) return false
+  }
   // Older quarantine withdrawals without a source allocation can have consumed
   // this receipt. Current on-hand stock alone cannot prove these units remained.
   return !s.movements.some(x => x.sequence > m.sequence && x.status === 'quarantine' && x.quantity < 0n &&
@@ -75,6 +94,15 @@ function customerDestructionCapacity(s: State, movement: Movement, shipment: Row
   const issued = shipment.lines.find((line: any) => line.movementIds?.includes(movement.id))
   // A return predating exact movement links may already have recovered these units.
   if (s.returns.some(r => r.orderId === shipment.orderId && (!issued || r.lineId === issued.lineId) && !r.sources && r.status !== 'reversed')) return 0n
+  // An implicitly allocated earlier return can affect a different movement
+  // from the one it was posted against. Do not guess what remains at the customer.
+  if (s.returns.some(r => {
+    if (r.orderId !== shipment.orderId || (issued && r.lineId !== issued.lineId) || r.shipmentMovementId || r.serials || r.status === 'reversed') return false
+    return (r.sources ?? []).some((source: ReturnSource) => {
+      const receipt = s.movements.find(m => m.id === source.returnMovementId)
+      return receipt && netQuantity(s, receipt) > 0n && receiptCandidates(s, r, receipt).length > 1
+    })
+  })) return 0n
   const received = sum(returns.map(r => r.movement ? netQuantity(s, r.movement) : decimal(r.quantity)))
   return -netQuantity(s, movement) - received - destroyedAtCustomer
 }
@@ -83,6 +111,9 @@ const signature = (c: Context, note: unknown): RecallSignature => ({
   id: newId(), at: c.now, by: c.actor.id, byName: c.actor.name, note: text(note, 'recall note', 400),
 })
 
+const linkedReturns = (s: State) => s.recalls.flatMap(r =>
+  ((r.returnLinks ?? []) as ReturnLink[]).map(link => ({ ...link, recallId: r.id })))
+
 export function recall(c: Context, type: string, p: any): Row | undefined {
   if (!type.startsWith('recall.')) return
   allow(c, ['manager', 'quality'])
@@ -90,15 +121,17 @@ export function recall(c: Context, type: string, p: any): Row | undefined {
     const source = get(c.s, 'lots', p.lotId, 'source lot')
     const r = row(c, 'recalls', { reference: nextReference(c.s.recalls, 'RC'), sourceLotId: source.id, ownerId: c.actor.id, ownerName: c.actor.name, reason: text(p.reason, 'recall reason'), evidence: list(p.evidence, 'evidence', 5).map(f => attach(c, f)), status: 'open', lotIds: [], workOrderIds: [], held: [], unreserved: [], expansions: [] })
     contain(c, r)
+    checkRecallScope(c.s, c.actor, r.id)
     return r
   }
 
   const r = get(c.s, 'recalls', p.recallId, 'recall')
-  if (scopeOf(c.actor).locations !== null) checkRecallScope(c.s, c.actor, recallPack(c.s, r.id))
+  checkRecallScope(c.s, c.actor, r.id)
   fresh(r, p.version)
   if (r.status !== 'open') fail('STATE', 'Choose an open recall.')
   if (type === 'recall.expand') {
     contain(c, r)
+    checkRecallScope(c.s, c.actor, r.id)
     return bump(r, {})
   }
   const shipments = affectedShipments(c.s, r)
@@ -116,10 +149,10 @@ export function recall(c: Context, type: string, p: any): Row | undefined {
     if (!affected || !movement || netQuantity(c.s, movement) >= 0n) return fail('RECALL_SHIPMENT', 'Choose an affected shipment movement with units shipped.')
     const returns = shipmentReturns(c.s, movement.id)
     const links: ReturnLink[] = r.returnLinks ?? []
-    const linked = links.some(link => link.returnMovementId === p.returnMovementId)
+    const linked = linkedReturns(c.s).some(link => link.returnMovementId === p.returnMovementId)
     const returned = returns.find(ret => ret.movementId === p.returnMovementId)
     if (type === 'recall.linkReturn') {
-      if (linked) fail('RECALL_RETURN', 'That return is already linked to this recall.')
+      if (linked) fail('RECALL_RETURN', 'That return is already linked to an affected recall.')
       if (!returned || !canLinkReturn(c.s, movement, returned)) return fail('RECALL_RETURN', 'Choose a receipt with a traceable quarantined return from this shipment.')
       const link: ReturnLink = { ...signature(c, p.note), returnMovementId: returned.movementId, locationId: returned.movement!.locationId }
       return bump(r, { returnLinks: [...links, link] })
@@ -149,7 +182,7 @@ export function recall(c: Context, type: string, p: any): Row | undefined {
 export function recallPack(s: State, id: string) {
   const recall = get(s, 'recalls', id, 'recall')
   const destructions = recallDestructions(s)
-  const links: ReturnLink[] = recall.returnLinks ?? []
+  const links = linkedReturns(s)
   const acknowledgments: Acknowledgment[] = recall.acknowledgments ?? []
   const shipments = affectedShipments(s, recall).map(({ shipment, movements, order, customer }) => ({
     shipmentId: shipment.id, reference: shipment.reference, orderId: order.id, orderReference: order.reference,
@@ -161,12 +194,13 @@ export function recallPack(s: State, id: string) {
       const destroyedAtCustomer = sum(customerDestructions.map(d => decimal(d.quantity)))
       const receipts = shipmentReturns(s, m.id)
       const returns = receipts.map(receipt => {
-        const { movement, ...record } = receipt
-        const link = links.find(l => l.returnMovementId === record.movementId)
-        const dispositions = link ? destructions.filter(d => d.returnMovementId === record.movementId) : []
+        const { movement, record, movementId, quantity } = receipt
+        const link = links.find(l => l.returnMovementId === movementId)
+        const dispositions = destructions.filter(d => d.returnMovementId === movementId)
         const destroyed = sum(dispositions.map(d => decimal(d.quantity)))
-        const recovered = link && movement ? netQuantity(s, movement) : 0n
-        return { ...record, link, linkable: shipped > 0n && !link && canLinkReturn(s, m, receipt),
+        const recovered = (link || dispositions.length) && movement ? netQuantity(s, movement) : 0n
+        return { returnId: record.id, reference: record.reference, status: record.status, disposition: record.disposition, quantity, movementId,
+          link, linkable: shipped > 0n && !link && canLinkReturn(s, m, receipt),
           locationId: movement?.locationId, inQuarantine: format(recovered - destroyed), destroyed: format(destroyed), destructions: dispositions }
       })
       const returnedInQuarantine = sum(returns.map(r => decimal(r.inQuarantine)))
@@ -183,7 +217,29 @@ export function recallPack(s: State, id: string) {
     gaps: ['Approved notices and real delivery are not implemented.', 'Clearance reconciliation and the final compliance export are not implemented.', 'Unlotted legacy genealogy and customer-property/vendor custody need separate reconciliation; no proportional quantities are invented.'] }
 }
 
-export function checkRecallScope(s: State, actor: Context['actor'], pack: ReturnType<typeof recallPack>) {
+export function checkRecallScope(s: State, actor: Context['actor'], id: string, pack?: ReturnType<typeof recallPack>) {
   const scope = scopeOf(actor)
-  if (scope.locations !== null) refuseHidden(pack, visibleState(s, scope).hidden)
+  if (scope.locations === null) return
+  const { hidden } = visibleState(s, scope)
+  const report = pack ?? recallPack(s, id)
+  refuseHidden(report, hidden)
+  // Older returns and allocation history can change whether quantities are
+  // attributable even when they do not appear as receipts in the export.
+  for (const shipment of report.shipments) {
+    const order = get(s, 'salesOrders', shipment.orderId)
+    const issues = get(s, 'shipments', shipment.shipmentId).lines
+    for (const line of shipment.lines) {
+      const issued = issues.find((issue: Row) => issue.movementIds?.includes(line.movementId))
+      for (const ordered of order.lines.filter((l: Row) => !issued || l.id === issued.lineId)) {
+        const returns = s.returns.filter(r => r.orderId === order.id && r.lineId === ordered.id)
+        for (const receipt of returns.filter(r => !r.shipmentMovementId && r.status !== 'reversed')) {
+          refuseHidden(receipt, hidden)
+          for (const source of (receipt.sources ?? []) as ReturnSource[]) {
+            const movement = s.movements.find(m => m.id === source.returnMovementId)
+            if (movement) refuseHidden(receiptCandidates(s, receipt, movement).map(m => m.id), hidden)
+          }
+        }
+      }
+    }
+  }
 }

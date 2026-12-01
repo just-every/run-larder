@@ -8,7 +8,7 @@ import { shipmentPrice } from './sales-terms'
 import { allow } from './roles'
 import { bump, fresh, get, list, newId, nextReference, optionalText, row, text, type Context, type Movement, type Row, type State } from './model'
 
-const internal = new Set(['transfer', 'release', 'transfer-reversal', 'release-reversal', 'batch-release'])
+const internal = new Set(['transfer', 'release', 'transfer-reversal', 'release-reversal', 'batch-release', 'recall-hold'])
 const handedOff = (s: State) => new Map(s.handoffs.flatMap(h => h.lines.flatMap((l: any) => l.movementIds.map((id: string) => [id, { handoffId: h.id, reference: h.reference, lineId: l.id }] as const))))
 
 // A shipment line for invoice preparation retains its issued price; `m` is the shipment
@@ -31,6 +31,7 @@ function describe(s: State, m: Movement) {
   if (m.documentKind === 'reworkOrders') return { ...base, type: m.kind, document: s.reworkOrders.find(x => x.id === m.documentId)?.reference ?? '' }
   if (m.documentKind === 'workOrders') return { ...base, type: m.kind === 'issue' ? 'Production material issue' : 'Production output', document: s.workOrders.find(x => x.id === m.documentId)?.reference ?? '' }
   if (m.documentKind === 'counts') return { ...base, type: 'Count adjustment', document: s.counts.find(x => x.id === m.documentId)?.reference ?? '' }
+  if (m.kind === 'recall-destruction') return { ...base, type: 'Recall destruction', document: s.recalls.find(r => r.id === m.documentId)?.reference ?? '' }
   if (m.documentKind === 'openings') return { ...base, type: 'Opening stock', document: s.openings.find(x => x.id === m.documentId)?.reference ?? '' }
   if (m.documentKind === 'returns') {
     const record = s.returns.find(record => record.id === m.documentId), source = record?.sources?.find((source: any) => source.returnMovementId === m.id)

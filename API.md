@@ -169,7 +169,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `count.recount` | `{sessionId, lineId, version, note}` | manager |
 | `count.record` | `{itemId, locationId, counted, lotId?, note?}` | manager, warehouse |
 | `count.approve` / `count.reject` | `{countId, version, note?}` | manager (not the counter), owner |
-| `return.receive` | `{orderId, lineId, quantity, unit?, locationId, disposition: restock\|quarantine, reason, serials?}` | manager, warehouse |
+| `return.receive` | `{orderId, lineId, quantity, unit?, locationId, disposition: restock\|quarantine, reason, serials?, shipmentMovementId?}` | manager, warehouse |
 | `serial.service` | `{itemId, serial, kind: service\|warranty repair\|inspection, on, note}` | manager, quality |
 | `movement.reverse` | `{documentKind: receipts\|shipments\|transfers\|counts\|openings\|returns\|workOrders, documentId, movementIds?, reason}` | manager, warehouse, production |
 | `handoff.prepare` | `{note?}` | manager, accounts |
@@ -433,12 +433,12 @@ An owner, manager or quality-role holder uses `recall.open` with `{lotId, reason
 On **Make & buy → Quality → Recall workspace**, the same roles can reconcile a recall, using its current `recallId` and `version` with each command:
 
 - `recall.acknowledge` takes `{customerId, note, evidence?: [file]}` and records a response from a customer with an affected shipment.
-- `recall.linkReturn` takes `{shipmentMovementId, returnMovementId, note}` and links a traceable quarantined receipt from that shipment. Receive the goods first through `return.receive`.
+- `recall.linkReturn` takes `{shipmentMovementId, returnMovementId, note}` and links a traceable quarantined receipt from that shipment. Receive the goods first through `return.receive`. For a non-serialized order line with multiple shipment sources and open recall exposure, select the shipment and lot on the order's return form or supply its `shipmentMovementId`. Receive each source separately. Earlier receipts allocated across ambiguous sources stay visible for review and cannot be used as recovery or on-site destruction evidence.
 - `recall.destroy` takes `{shipmentMovementId, returnMovementId?, quantity, note, evidence: [file]}`. With a linked return movement it appends a quarantine withdrawal at the receipt's cost, limited to the remaining quantity on that receipt. Without it, the record documents destruction at the customer, limited to shipped quantity still attributable to the customer. A later receipt cannot reclaim those quantities. Each action retains the person and time.
 
 The workspace downloads the authenticated `GET /api/larder/recalls/<id>.json` pack. The `larder-recall-containment-v1` format includes original evidence, expansion snapshots, current lot/location balances, and the affected shipments and customer acknowledgments. Each shipment movement reports its item, lot and unit, original quantity and `netShipped`, plus four balancing fields: `returnedInQuarantine`, `destroyedAfterReturn`, `destroyedAtCustomer` and `unrecovered`. The four quantities sum to `netShipped`. Destruction after return moves quantity between the first two fields, preserving `unrecovered`. The pack includes the linked receipts and destruction evidence. Unlinked receipts stay visible for review. The `customerDestructionAvailable` field is the quantity eligible for a customer destruction record after accounting for all attributable receipts. Scoped users need access to the underlying locations.
 
-The pack remains `complete: false` while notice approval and delivery, clearance, legacy attribution, customer-property/vendor custody and the final compliance export remain open.
+Overlapping recalls of the same shipment use the same verified return links and destruction records, each with the originating `recallId`. Customer acknowledgments stay with the recall they address. The pack remains `complete: false` while notice approval and delivery, clearance, legacy attribution, customer-property/vendor custody and the final compliance export remain open.
 
 ## Operation dependency and actual handoff rules (CAP-003)
 

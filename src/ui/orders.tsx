@@ -3,7 +3,7 @@ import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
 import { ScanPanel } from './scan'
 import { serialHint, serialTracked } from './serials'
-import { useState } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, options, readLines, text } from './controls'
@@ -75,6 +75,17 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
   const units = order.lines.reduce((n: string, l: any) => plus(n, minus(l.quantity, l.cancelled ?? '0')), '0')
   const open = ['confirmed', 'part shipped'].includes(order.status), warehouse = can(s, ['manager', 'warehouse'])
   const reservations = rows(s, 'reservations').filter(r => r.demandId === order.id)
+  const [returnLineId, setReturnLineId] = useState('')
+  const movements = rows(s, 'movements')
+  const reversed = new Set(movements.map(m => m.reversesId))
+  const returnShipmentOptions = shipments.flatMap(shipment => shipment.lines
+    .filter((line: Rec) => line.lineId === returnLineId && !serialTracked(s, line.itemId))
+    .flatMap((line: Rec) => (line.movementIds ?? []).flatMap((id: string) => {
+      const movement = movements.find(m => m.id === id)
+      if (!movement || reversed.has(id)) return []
+      const lot = byId(s, 'lots', movement.lotId)?.code ?? 'Unlotted'
+      return [{ value: id, label: `${shipment.reference} · ${lot} · ${qty(minus('0', movement.quantity))} shipped` }]
+    })))
   return <div className="page workspace">
     <header className="page-head"><p className="eyebrow"><a href="#orders">Orders</a></p><h1>{order.reference}</h1>
       <p className="subtitle"><span className="customer">{partyName(s, order.customerId)}</span><Chip tone={statusTone(order.status)}>{words(order.status)}</Chip></p>
@@ -123,8 +134,13 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
         {open && reservations.length === 0 && <Empty>Reserve stock before picking.</Empty>}
       </Card>
       <Card title="Changes and returns">
-        {warehouse && order.lines.some((l: any) => positive(minus(l.shipped, l.returned))) && <Form title="Receive a return" submit="Receive return" busy={busy} onSubmit={d => run('return.receive', { orderId: order.id, lineId: text(d, 'lineId'), quantity: text(d, 'quantity'), locationId: text(d, 'locationId'), disposition: text(d, 'disposition'), reason: text(d, 'reason'), ...(text(d, 'serials') ? { serials: text(d, 'serials') } : {}) })}>
-          <Choose label="Line" name="lineId" options={order.lines.filter((l: any) => positive(minus(l.shipped, l.returned))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} (shipped ${qty(l.shipped)})` }))} />
+        {warehouse && order.lines.some((l: any) => positive(minus(l.shipped, l.returned))) && <Form title="Receive a return" submit="Receive return" busy={busy} onSubmit={async d => {
+          const result = await run('return.receive', { orderId: order.id, lineId: text(d, 'lineId'), shipmentMovementId: text(d, 'shipmentMovementId') || undefined, quantity: text(d, 'quantity'), locationId: text(d, 'locationId'), disposition: text(d, 'disposition'), reason: text(d, 'reason'), ...(text(d, 'serials') ? { serials: text(d, 'serials') } : {}) })
+          if (result) setReturnLineId('')
+          return result
+        }}>
+          <Choose label="Line" name="lineId" value={returnLineId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setReturnLineId(e.target.value)} options={order.lines.filter((l: any) => positive(minus(l.shipped, l.returned))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} (shipped ${qty(l.shipped)})` }))} />
+          {returnShipmentOptions.length > 0 && <Choose key={returnLineId} label="Shipment and lot (required for ambiguous recalled returns)" name="shipmentMovementId" options={returnShipmentOptions} required={false} />}
           <Field label="Quantity" name="quantity" inputMode="decimal" />{order.lines.some((l: any) => serialTracked(s, l.itemId)) && <Field label="Returned serials" name="serials" hint={serialHint} required={false} />}<Choose label="Into" name="locationId" options={options(rows(s, 'locations'), r => r.name)} />
           <Choose label="Condition" name="disposition" options={[{ value: 'quarantine', label: 'Hold in quarantine for inspection' }, { value: 'restock', label: 'Good: back to stock' }]} /><Field label="Reason" name="reason" /></Form>}
         {warehouse && shipments.filter(x => x.status === 'shipped').map(x => <Form key={x.id} title={`Correct ${x.reference}`} submit="Reverse shipment" quiet busy={busy} note="Use only when the parcel never left. Stock and the reservation come back; the original record stays." onSubmit={d => run('movement.reverse', { documentKind: 'shipments', documentId: x.id, reason: text(d, 'reason') })}><Field label="Reason" name="reason" /></Form>)}

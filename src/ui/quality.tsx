@@ -60,11 +60,12 @@ function RecallWorkspace({ larder }: { larder: Larder }) {
   const [selected, setSelected] = useState('')
   const active = recalls.find(r => r.id === selected) ?? recalls[0]
   const path = active ? `/api/larder/recalls/${active.id}.json` : ''
-  const [result, setResult] = useState<{ path: string; version: number; pack?: RecallPack; error?: string }>()
+  const authority = JSON.stringify([s.actor.id, s.actor.role, s.actor.scope])
+  const [result, setResult] = useState<{ path: string; authority: string; version: number; pack?: RecallPack; error?: string }>()
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    const request = { path, version: s.version }
+    const request = { path, authority, version: s.version }
     void (async () => {
       try {
         const response = await fetch(path, { cache: 'no-store', signal: controller.signal })
@@ -79,9 +80,9 @@ function RecallWorkspace({ larder }: { larder: Larder }) {
       }
     })()
     return () => controller.abort()
-  }, [path, s.version])
+  }, [path, authority, s.version])
 
-  const current = result?.path === path ? result : undefined
+  const current = result?.path === path && result.authority === authority ? result : undefined
   const pack = current?.pack
   const editable = qualified(s) && pack?.recall.status === 'open'
   const busy = larder.busy || current?.version !== s.version
@@ -110,6 +111,7 @@ function RecallWorkspace({ larder }: { larder: Larder }) {
       <p>{pack.recall.reason}</p>
       <p className="meta">Opened by {pack.recall.ownerName} · {when(pack.recall.createdAt)}</p>
       <a className="button" href={path} download={`${pack.recall.reference}-reconciliation.json`}>Download recall reconciliation</a>
+      <p className="meta">Reconciliation export. Notice delivery, clearance and the final compliance pack are pending.</p>
       {editable && <button type="button" className="button" disabled={busy} onClick={() => larder.run('recall.expand', recallInput)}>Refresh affected lots</button>}
       {customers.map(sh => <section key={sh.customerId} aria-label={`Acknowledgments from ${sh.customerName}`}>
         <h3>{sh.customerName}</h3>
@@ -126,7 +128,7 @@ function RecallWorkspace({ larder }: { larder: Larder }) {
       {!pack.shipments.length && <Empty>No affected shipments recorded.</Empty>}
       {pack.shipments.map(sh => <section key={sh.shipmentId} aria-label={`Shipment ${sh.reference}`}>
         <h3>{sh.reference} · {sh.customerName}</h3>
-        <p className="meta">{sh.orderReference} · Shipped {when(sh.shippedAt)}</p>
+        <p className="meta"><a href={`#orders/${sh.orderId}`}>{sh.orderReference}</a> · Shipped {when(sh.shippedAt)}</p>
         <Table head={['Item and lot', 'Net shipped', 'Returned in quarantine', 'Destroyed after return', 'Destroyed at customer', 'Unrecovered']} numeric={[1, 2, 3, 4, 5]}>
           {sh.lines.map(line => <tr key={line.movementId}>
             <td>{itemName(s, line.itemId)} · {byId(s, 'lots', line.lotId)?.code}</td>

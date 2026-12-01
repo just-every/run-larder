@@ -175,16 +175,16 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
-  const previous = await saved(env.DB, commandId, digest, actor)
-  if (previous) {
-    // A recorded outcome that names a location the member has since lost stays closed to them.
+  const respondSaved = async (outcome: any) => {
     if (scopeOf(actor).locations !== null) {
       const all = await load(env.DB)
-      if (type.startsWith('recall.')) checkRecallScope(all, actor, recallPack(all, previous.result.id))
-      if (names(previous.result, hiddenLocations(all, scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
+      if (type.startsWith('recall.')) checkRecallScope(all, actor, outcome.result.id)
+      if (names(outcome.result, hiddenLocations(all, scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     }
-    return respond(previous)
+    return respond(outcome)
   }
+  const previous = await saved(env.DB, commandId, digest, actor)
+  if (previous) return respondSaved(previous)
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
     const custody=await env.DB.prepare(`SELECT CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END AS empty`).first<{empty:number}>()
     if(custody?.empty!==1)fail('AGENT_CUSTODY','Retained agent decisions, approvals or outcomes require a client-scoped custody/redaction mapping before erasure can complete.')
@@ -251,7 +251,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     }
     catch (error) {
       const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return respond(replay)
+      if (replay) return respondSaved(replay)
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
       // Native membership changes do not bump the domain version. Recompute
       // the event as a review proposal if its delegated authorizer was revoked.
@@ -367,9 +367,11 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     const recallDownload = /^\/recalls\/([-0-9a-f]{36})\.json$/.exec(path)
     if (recallDownload) {
       // Recall or containment touching an out-of-scope lot or customer is refused to a scoped member.
-      const all = await load(env.DB), pack = recallPack(all, recallDownload[1])
-      checkRecallScope(all, actor, pack)
-      return json(scope.costs ? redactCosts(pack) : pack)
+      const all = await load(env.DB), id = recallDownload[1]
+      if (!all.recalls.some(recall => recall.id === id)) throw new Problem('NOT_FOUND', 'No such recall.', null, 404)
+      const pack = recallPack(all, id)
+      checkRecallScope(all, actor, pack.recall.id, pack)
+      return Response.json(scope.costs ? redactCosts(pack) : pack, { headers: { ...headers, 'content-disposition': `attachment; filename="${String(pack.recall.reference).replace(/[^\w-]/g, '_')}-reconciliation.json"` } })
     }
     if (path === '/audit') return json(await auditQuery(env.DB, actor, url.searchParams))
     if (path === '/audit.json') return new Response(JSON.stringify(await auditExport(env.DB, actor, url.searchParams)), { headers: { ...headers, 'content-type': 'application/json', 'content-disposition': 'attachment; filename="larder-audit.json"' } })

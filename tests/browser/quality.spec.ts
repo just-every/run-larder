@@ -221,13 +221,14 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout })
     await expect(page.getByRole('alert')).toHaveCount(0)
   }
-  const saveRecall = async (button: ReturnType<Page['getByRole']>, type: string) => {
+  const save = async (button: ReturnType<Page['getByRole']>, type: string) => {
     const saved = page.waitForResponse(response => response.url() === origin + '/api/larder/commands' &&
       response.request().method() === 'POST' && response.request().postDataJSON().type === type, { timeout })
     await button.click()
     const reply = await (await saved).json()
     expect(reply.ok, JSON.stringify(reply.error)).toBe(true)
     await recallSettled()
+    return reply.result
   }
   if (!process.env.LARDER_OPEN) throw new Error('A private local entry is required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
@@ -243,26 +244,33 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   await command(page, 'opening.record', {
     locationId: location.id, countedOn: today, countedBy: 'Owner', valuationBasis: 'supplier-invoice',
     evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Ingredient count').toString('base64') },
-    lines: [{ itemId: ingredient.id, quantity: '10', unitCost: '2', lot: `ING-${tag}` }],
+    lines: [{ itemId: ingredient.id, quantity: '10', unitCost: '2', lot: `ING-${tag}` }, { itemId: ingredient.id, quantity: '4', unitCost: '2', lot: `CLEAN-${tag}` }],
   })
-  const source = (await state()).lots.find((l: any) => l.code === `ING-${tag}`)
+  const ingredients = (await state()).lots
+  const source = ingredients.find((l: any) => l.code === `ING-${tag}`)
+  const clean = ingredients.find((l: any) => l.code === `CLEAN-${tag}`)
   await command(page, 'bom.revise', { itemId: product.id, components: [{ itemId: ingredient.id, quantity: '1' }] })
-  const dispatch = async (name: string, quantity: string) => {
+  const make = async (name: string, sourceLotId: string) => {
     const lot = `${name}-${tag}`
     let w = await command(page, 'wo.draft', { itemId: product.id, quantity: '4', requiredBy: today, reason: lot })
     w = await command(page, 'wo.release', { workOrderId: w.id, version: w.version })
-    w = await command(page, 'wo.issue', { workOrderId: w.id, lines: [{ itemId: ingredient.id, locationId: location.id, lotId: source.id, quantity: '4' }] })
+    w = await command(page, 'wo.issue', { workOrderId: w.id, lines: [{ itemId: ingredient.id, locationId: location.id, lotId: sourceLotId, quantity: '4' }] })
     await command(page, 'wo.output', { workOrderId: w.id, version: w.version, locationId: location.id, quantity: '4', lot })
-    const lotId = (await state()).lots.find((l: any) => l.code === lot).id
+    return (await state()).lots.find((l: any) => l.code === lot).id
+  }
+  const safeLotId = await make('Unaffected', clean.id)
+  const dispatch = async (name: string, quantity: string, mixed = false) => {
+    const lotId = await make(name, source.id)
     const customer = await command(page, 'party.save', { name: `Buyer ${name} ${tag}`, kind: 'customer' })
-    let order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity, unitPrice: '10' }] })
+    let order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity: String(Number(quantity) + Number(mixed)), unitPrice: '10' }] })
     order = await command(page, 'so.confirm', { orderId: order.id, version: order.version })
-    let shipment = await command(page, 'shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: location.id, lotId, quantity }] })
+    const line = { lineId: order.lines[0].id, locationId: location.id, lotId, quantity }
+    let shipment = await command(page, 'shipment.pick', { orderId: order.id, lines: mixed ? [{ ...line, lotId: safeLotId, quantity: '1' }, line] : [line] })
     shipment = await command(page, 'shipment.pack', { shipmentId: shipment.id, version: shipment.version, packages: 1 })
     shipment = await command(page, 'shipment.ship', { shipmentId: shipment.id, version: shipment.version, carrier: 'Collection' })
-    return { shipment, customer, order }
+    return { shipment, customer, order, lotId }
   }
-  const first = await dispatch('A', '3'), second = await dispatch('B', '2')
+  const first = await dispatch('A', '3', true), second = await dispatch('B', '2')
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.reload(); await recallSettled()
   await page.getByRole('link', { name: 'Make & buy', exact: true }).click()
@@ -272,31 +280,46 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   await workspace.getByLabel('Source lot', { exact: true }).selectOption(source.id)
   await workspace.getByLabel('Recall reason', { exact: true }).fill(`Supplier contamination report ${tag}`)
   await upload(workspace, 'supplier-warning.txt', 'Supplier identified the affected ingredient lot')
-  await saveRecall(workspace.getByRole('button', { name: 'Open recall and hold stock', exact: true }), 'recall.open')
+  await save(workspace.getByRole('button', { name: 'Open recall and hold stock', exact: true }), 'recall.open')
   await expect(workspace).toContainText(first.customer.name, { timeout })
   await expect(workspace).toContainText(second.customer.name, { timeout })
   const recall = (await state()).recalls.find((r: any) => r.sourceLotId === source.id)
   const region = page.getByRole('region', { name: `Recall ${recall.reference}`, exact: true })
   const acknowledgment = form(page, `Acknowledge ${first.customer.name}`)
   await acknowledgment.getByLabel('Customer response').fill('Buyer confirmed quarantine and arranged a return')
-  await saveRecall(acknowledgment.getByRole('button', { name: 'Record acknowledgment', exact: true }), 'recall.acknowledge')
+  await save(acknowledgment.getByRole('button', { name: 'Record acknowledgment', exact: true }), 'recall.acknowledge')
   await expect(region).toContainText('Buyer confirmed quarantine and arranged a return', { timeout })
-  const ret = await command(page, 'return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '2', locationId: location.id, disposition: 'quarantine', reason: 'Physical receipt from Buyer A' })
+  const lineId = first.order.lines[0].id
+  const ambiguous = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: {
+    commandId: crypto.randomUUID(), type: 'return.receive', payload: { orderId: first.order.id, lineId, quantity: '2', locationId: location.id, disposition: 'quarantine', reason: 'No shipment source selected' },
+  } })
+  expect((await ambiguous.json()).error.code).toBe('RETURN_SOURCE')
+  const shipmentMovementId = first.shipment.lines.find((line: any) => line.lotId === first.lotId).movementIds[0]
+  await region.getByRole('link', { name: first.order.reference, exact: true }).click()
+  const receive = form(page, 'Receive a return')
+  await receive.getByLabel('Line', { exact: true }).selectOption(lineId)
+  await receive.getByLabel('Shipment and lot', { exact: false }).selectOption(shipmentMovementId)
+  await receive.getByLabel('Quantity', { exact: true }).fill('2')
+  await receive.getByLabel('Into', { exact: true }).selectOption(location.id)
+  await receive.getByLabel('Condition', { exact: true }).selectOption('quarantine')
+  await receive.getByLabel('Reason', { exact: true }).fill('Physical receipt from Buyer A')
+  const ret = await save(receive.getByRole('button', { name: 'Receive return', exact: true }), 'return.receive')
+  expect(ret.sources.map((source: any) => source.shipmentMovementId)).toEqual([shipmentMovementId])
 
   await page.setViewportSize({ width: 390, height: 1000 })
-  await page.reload(); await recallSettled()
+  await open(page, 'make/quality')
   await workspace.getByLabel('Recall', { exact: true }).selectOption(recall.id)
   const shipment = region.getByRole('region', { name: `Shipment ${first.shipment.reference}`, exact: true })
   await shipment.getByText('Returns and destruction', { exact: false }).click()
   const link = form(page, `Link ${ret.reference}`)
   await link.getByLabel('Return link note').fill('Two returned units verified in quarantine')
-  await saveRecall(link.getByRole('button', { name: 'Link quarantined return', exact: true }), 'recall.linkReturn')
+  await save(link.getByRole('button', { name: 'Link quarantined return', exact: true }), 'recall.linkReturn')
   await expect(shipment).toContainText('Two returned units verified in quarantine', { timeout })
   const destroy = form(page, `Destroy from ${ret.reference}`)
   await destroy.getByLabel('Destroyed quantity (each)', { exact: true }).fill('1')
   await destroy.getByLabel('Destruction record', { exact: true }).fill('Witnessed destruction of one returned unit')
   await upload(destroy, 'destruction.txt', 'Signed destruction record')
-  await saveRecall(destroy.getByRole('button', { name: 'Record returned stock destruction', exact: true }), 'recall.destroy')
+  await save(destroy.getByRole('button', { name: 'Record returned stock destruction', exact: true }), 'recall.destroy')
   await expect(shipment).toContainText('Witnessed destruction of one returned unit', { timeout })
   await expect(shipment.getByRole('link', { name: 'destruction.txt', exact: true })).toBeVisible()
   const quantities = (line: any) => [line.netShipped, line.returnedInQuarantine, line.destroyedAfterReturn, line.destroyedAtCustomer, line.unrecovered]

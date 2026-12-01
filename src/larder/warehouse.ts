@@ -8,6 +8,8 @@ import { isSerial, returnedSerials } from './serials'
 import { decimal, format } from './decimal'
 import { fail } from './problem'
 import { allow, approver } from './roles'
+import { scopeOf } from './scope'
+import { refuseHidden, visibleState } from './scope-view'
 import { availableAt, balance, move, withdraw } from './stock'
 import { lotDates } from './lot-dates'
 import { bump, date, fresh, get, list, nextReference, oneOf, optionalText, row, text, type Context, type Row } from './model'
@@ -57,8 +59,11 @@ export function warehouse(c: Context, type: string, p: any): Row | undefined {
       if (requiredTypes(c.s, item.id).length) disposition = 'quarantine'
       // TRACE-002: a serial item comes back as the named serials that left on this line.
       const serialLots = isSerial(item) ? returnedSerials(c.s, item, p.serials, quantity, shipmentSources(c.s, order, line).map(m => m.lotId)) : undefined
-      const sources = returnSources(c.s, order, line, quantity, serialLots)
-      const r = row(c, 'returns', { reference: nextReference(c.s.returns, 'RT'), orderId: order.id, lineId: line.id, itemId: item.id, quantity: format(quantity), locationId: location.id, disposition, reason: text(p.reason, 'reason', 400), sources, ...(serialLots ? { serials: serialLots.map(id => get(c.s, 'lots', id).code) } : {}) })
+      const shipmentMovementId = p.shipmentMovementId === undefined ? undefined : text(p.shipmentMovementId, 'shipment movement')
+      const sources = returnSources(c.s, order, line, quantity, serialLots, shipmentMovementId)
+      const scope = scopeOf(c.actor)
+      if (scope.locations !== null) refuseHidden(sources, visibleState(c.s, scope).hidden)
+      const r = row(c, 'returns', { reference: nextReference(c.s.returns, 'RT'), orderId: order.id, lineId: line.id, itemId: item.id, quantity: format(quantity), locationId: location.id, disposition, reason: text(p.reason, 'reason', 400), sources, ...(shipmentMovementId ? { shipmentMovementId } : {}), ...(serialLots ? { serials: serialLots.map(id => get(c.s, 'lots', id).code) } : {}) })
       for (const source of sources) {
         const original = c.s.movements.find(m => m.id === source.shipmentMovementId)!
         const movement = move(c, { itemId: item.id, locationId: location.id, status: disposition === 'restock' ? 'available' : 'quarantine', lotId: original.lotId, quantity: decimal(source.quantity), unitCost: decimal(source.unitCost), kind: 'return', documentKind: 'returns', documentId: r.id, reason: r.reason })

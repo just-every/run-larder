@@ -385,6 +385,7 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   const initial = await loadPack()
   const firstLine = initial.shipments.find(sh => sh.shipmentId === first.shipment.id).lines[0]
   const secondLine = initial.shipments.find(sh => sh.shipmentId === second.shipment.id).lines[0]
+  await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, shipmentMovementId: secondLine.movementId, quantity: '0.25', locationId: returnLocation.id, disposition: 'quarantine', reason: 'Wrong order shipment source' }, { error: 'RETURN_SOURCE' })
   assert.equal(secondLine.returns[0].linkable, false)
   assert.equal(secondLine.customerDestructionAvailable, '0.75')
   await quality.run('recall.linkReturn', { recallId: r.id, version: r.version, shipmentMovementId: secondLine.movementId, returnMovementId: priorReturn.sources[0].returnMovementId, note: 'Try linking an earlier receipt already removed from quarantine' }, { error: 'RECALL_RETURN' })
@@ -445,10 +446,17 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   assert.match(pack.gaps.join(' '), /delivery.*not implemented/)
   assert.match(pack.gaps.join(' '), /Clearance reconciliation.*not implemented/)
   assert.equal((await h.request(path, { as: '' })).status, 401)
+  assert.equal((await h.request(path)).headers.get('content-disposition'), `attachment; filename="${r.reference}-reconciliation.json"`)
+  const handoff = await h.command('handoff.prepare', {})
+  assert.ok(!handoff.lines.some(line => line.type === 'recall-hold'))
+  const disposalLine = handoff.lines.find(line => line.movementIds.includes(physical[0].id))
+  assert.deepEqual([disposalLine.type, disposalLine.document, disposalLine.quantity], ['Recall destruction', r.reference, '-0.5'])
   await h.restart()
   assert.deepEqual((await h.state()).recalls, [r])
   const archive = await (await h.request('/api/larder/archive')).json()
   const target = await installation(); t.after(() => target.close())
+  assert.equal((await target.request(path, { as: quality.cookie })).status, 401)
+  assert.equal((await target.request(path)).status, 404)
   const restored = await target.request('/api/larder/archive/restore', { method: 'POST', body: archive })
   assert.equal(restored.status, 200, await restored.text())
   assert.deepEqual((await target.invariant()).recalls, [r])
@@ -459,12 +467,23 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   const destructionFile = await target.request(`/api/larder/attachments/${r.destructions[0].evidence[0].id}`)
   assert.equal(await destructionFile.text(), 'Original destruction record')
 
+  // Two recalls of the same physical stock see one verified receipt and disposal.
+  const affectedBatchRecall = await manager.run('recall.open', { ...input, lotId: lot('RECALL-A').id })
+  const otherPack = await (await h.request(`/api/larder/recalls/${affectedBatchRecall.id}.json`)).json()
+  assert.deepEqual(quantities(otherPack.shipments[0].lines[0]), quantities(aPack.lines[0]))
+  assert.equal(otherPack.shipments[0].lines[0].returns[0].destructions[0].recallId, r.id)
+  const otherAction = { ...action(link), recallId: affectedBatchRecall.id, version: affectedBatchRecall.version }
+  await quality.run('recall.linkReturn', otherAction, { error: 'RECALL_RETURN' })
+  await quality.run('recall.destroy', { ...otherAction, quantity: '0.51', evidence: destroyReturn.evidence }, { error: 'RECALL_QUANTITY' })
+
   // The original shipment location alone cannot authorize disclosure of the
   // later cross-location return, including replay of a saved acknowledgment.
   await h.command('member.scope', { operatorId: quality.id, locations: [location.id], reason: 'Returns are outside this quality member’s site' })
   const denied = await h.request(path, { as: quality.cookie })
   assert.equal(denied.status, 403)
   assert.equal((await denied.text()).includes('Returns bay'), false)
+  assert.equal((await h.request(`/api/larder/attachments/${r.destructions[0].evidence[0].id}`, { as: quality.cookie })).status, 403)
+  await quality.run('recall.open', input, { error: 'FORBIDDEN' })
   await quality.run('recall.acknowledge', action(acknowledgment), { error: 'FORBIDDEN' })
   await quality.run('recall.acknowledge', acknowledgmentPayload, { commandId: acknowledgmentId, error: 'FORBIDDEN' })
   await h.command('role.set', { operatorId: manager.id, role: 'viewer' })
