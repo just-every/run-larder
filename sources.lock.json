@@ -5677,7 +5677,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "2ebe4b050126e0849c4804f65788b22a9d28aa5372c65522c989f08d4fc8df32",
+      "sha256": "3893b40d249e1ec7a979b9b8f2f7a5c205bef8c91b8960d38eff6b0043d69575",
       "executable": false
     },
     "tests/browser/katana-move-in.spec.ts": {

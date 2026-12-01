@@ -16,12 +16,15 @@ async function shot(page: Page, name: string) {
   await page.evaluate(() => window.scrollTo(0, 0))
   await page.screenshot({ path: join(shots, `${page.viewportSize()!.width}-${name}.png`), fullPage: true })
 }
+async function waitForRecords(page: Page) {
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+}
 async function act(page: Page, click: () => Promise<unknown>) {
   const reply = page.waitForResponse(r => r.url() === `${origin}/api/larder/commands` && r.request().method() === 'POST')
   await click()
   const body = await (await reply).json()
   expect(body.ok, JSON.stringify(body.error)).toBe(true)
-  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+  await waitForRecords(page)
   return body.result
 }
 const card = (page: Page, title: string) => page.locator('section.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
@@ -36,7 +39,7 @@ async function enter(page: Page) {
     await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
     await page.waitForURL(u => u.pathname === '/app')
   }
-  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await waitForRecords(page)
 }
 
 test('HTTP-001 MRP-001 public Lobby, health and docs stay separate from private app and exports', async ({ page, context }) => {
@@ -223,7 +226,7 @@ test('owner quotes, confirms and ships an order at 390px', async ({ page }) => {
     lines: [{ itemId: item.id, quantity: '2', unitCost: '5' }],
   })
   await page.reload()
-  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await waitForRecords(page)
   await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: 'Orders', exact: true }).click()
   const quote = card(page, 'New quote')
   await quote.getByLabel('Customer', { exact: true }).selectOption(customer.id)
@@ -256,7 +259,7 @@ test('BUY-001 buyers maintain two suppliers, select feasible scheduled terms and
     const body = await res.json(); expect(body.ok, JSON.stringify(body.error)).toBe(true); return body.result
   }
   async function purchases() {
-    await page.goto(origin + '/app'); await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+    await page.goto(origin + '/app'); await waitForRecords(page)
     await page.goto(origin + '/app#make/po'); await expect(page.getByRole('heading', { name: 'Compare supplier quotes', exact: true })).toBeVisible()
   }
   for (const width of [1440, 390]) {
@@ -307,7 +310,7 @@ test('BUY-001 buyers maintain two suppliers, select feasible scheduled terms and
     await revise.getByLabel('Why', { exact: true }).fill('Supplier revises the second delivery')
     await shot(page, 'BUY-001-revision')
     await act(page, () => revise.getByRole('button', { name: 'Revise date', exact: true }).click())
-    await page.reload(); await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+    await page.reload(); await waitForRecords(page)
     await page.getByRole('button', { name: 'Original approved terms and delivery schedule', exact: true }).click()
     await expect(page.locator('main')).toContainText('Net 30')
     await expect(page.locator('.details-body').getByText('CAD 1.6', { exact: true }).first()).toBeVisible()
@@ -521,11 +524,11 @@ test('COST reports retain shipment margins, job source drills and missing perfor
   expect((await page.request.post(origin+'/auth/invite',{headers:{Origin:origin},data:{email,displayName:'Restricted report manager',role:'member'}})).status()).toBe(202)
   const context=await browser.newContext({storageState:await page.context().storageState()}),member=await context.newPage()
   try{
-    await member.goto(origin+'/auth/dev/enter?as='+encodeURIComponent(email));await member.waitForURL(u=>u.pathname==='/app');await expect(member.locator('main')).toHaveAttribute('aria-busy','false')
+    await member.goto(origin+'/auth/dev/enter?as='+encodeURIComponent(email));await member.waitForURL(u=>u.pathname==='/app');await waitForRecords(member)
     const memberId=(await(await member.request.get(origin+'/auth/session')).json()).operator.id
     await command('role.set',{operatorId:memberId,role:'manager'});await command('member.scope',{operatorId:memberId,costsRestricted:true,locations:null})
     for(const width of [1440,390]){
-      await member.setViewportSize({width,height:1000});await member.goto(origin+'/app');await member.reload();await expect(member.locator('main')).toHaveAttribute('aria-busy','false');await member.getByRole('link',{name:'Handoff',exact:true}).click();await member.getByRole('link',{name:'Production performance',exact:true}).click()
+      await member.setViewportSize({width,height:1000});await member.goto(origin+'/app');await member.reload();await waitForRecords(member);await member.getByRole('link',{name:'Handoff',exact:true}).click();await member.getByRole('link',{name:'Production performance',exact:true}).click()
       await expect(member.getByRole('status',{name:''}).filter({hasText:'Costs and wages restricted'})).toBeVisible()
       await expect(card(member,'Performance metrics')).toContainText('Yield')
       const scoped=await state(member);expect(scoped.items.find((r:any)=>r.id===product.id).standardCost).toBe('restricted')
