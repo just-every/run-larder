@@ -6,7 +6,7 @@ import { serialHint, serialTracked } from './serials'
 import { useState, type ChangeEvent } from 'react'
 import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
-import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, options, readLines, text } from './controls'
+import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, fileBase64, options, readLines, text } from './controls'
 import { day, isZero, minus, money, negative, perUnit, plus, positive, qty, timesMoney, unitLabel, words } from './format'
 import { NeedsList } from './needs'
 import { ConfigurationNote, ConfigureQuote } from './configure'
@@ -163,6 +163,44 @@ function Availability({ s, itemId, larder, order }: { s: LarderState; itemId: st
   </Card>
 }
 
+const resaleEvidenceMessages: Record<string, string> = {
+  'missing-certificate': 'No resale certificate attached.',
+  'expired-certificate': 'The resale certificate has expired.',
+  'missing-jurisdiction': 'Record the ship-to jurisdiction to check the certificate.',
+  'jurisdiction-mismatch': 'The certificate jurisdiction differs from the ship-to jurisdiction.',
+  'matching-certificate': 'Matching resale certificate on file.',
+}
+
+function OrderTaxEvidence({ larder, order }: { larder: Larder; order: Rec }) {
+  const state = larder.state!
+  const certificate = order.resaleCertificate
+  const canEdit = order.status === 'quote' && can(state, ['manager', 'sales'])
+  const save = (fields: object) => larder.run('so.taxEvidence', { orderId: order.id, version: order.version, ...fields })
+  return <Card title="Sales tax and resale evidence" aside={<Chip tone="warn">Tax unresolved</Chip>}>
+    <p>Ship-to jurisdiction <strong>{order.shipToJurisdiction || 'Unspecified'}</strong></p>
+    <p>{resaleEvidenceMessages[state.salesTax?.[order.id]?.evidenceStatus ?? 'missing-certificate']}</p>
+    {certificate && <p><a href={`/api/larder/attachments/${certificate.evidence.id}`} download>{certificate.evidence.name}</a>
+      {' · '}{certificate.jurisdiction}{' · Expires '}{day(certificate.expiresOn)} (UTC)</p>}
+    {canEdit && <>
+      <Form key={order.shipToJurisdiction} submit="Save ship-to jurisdiction" quiet busy={larder.busy} onSubmit={d => save({ shipToJurisdiction: text(d, 'shipToJurisdiction') })}>
+        <Field label="Ship-to jurisdiction" name="shipToJurisdiction" maxLength={2} defaultValue={order.shipToJurisdiction ?? ''} hint="Two-letter US state or DC code" />
+      </Form>
+      <Form submit={certificate ? 'Replace resale certificate' : 'Attach resale certificate'} busy={larder.busy} onSubmit={async d => {
+        const file = d.get('evidence') as File
+        return save({ resaleCertificate: {
+          jurisdiction: text(d, 'jurisdiction'),
+          expiresOn: text(d, 'expiresOn'),
+          evidence: { name: file.name, contentType: file.type, base64: await fileBase64(file) },
+        } })
+      }}>
+        <Field label="Certificate jurisdiction" name="jurisdiction" maxLength={2} hint="Two-letter US state or DC code" />
+        <Field label="Certificate expiry (UTC date)" name="expiresOn" type="date" />
+        <Field label="Resale certificate file" name="evidence" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.csv,.txt,.xlsx" hint="Up to 1 MiB" />
+      </Form>
+    </>}
+  </Card>
+}
+
 function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
   const s = larder.state!, run = larder.run, busy = larder.busy
   const [selected, setSelected] = useState<string>(order.lines[0]?.itemId)
@@ -198,6 +236,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
     </div>
     <OrderAnswers key={order.id} s={s} orderId={order.id} />
     <OrderInvoices larder={larder} order={order} />
+    <OrderTaxEvidence key={order.id} larder={larder} order={order} />
     <QuoteReview larder={larder} order={order} />
     <OrderChanges larder={larder} order={order} />
     <div className="split">

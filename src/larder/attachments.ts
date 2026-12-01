@@ -6,6 +6,7 @@ import { canReadSupplierReplies } from './scope-gate'
 import { visibleState } from './scope-view'
 
 const types = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/csv', 'text/plain', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
+const maxBytes = 1048576
 
 // Evidence a person attaches (a count sheet, a supplier confirmation). Stored
 // with its digest in the same atomic write as the record that cites it.
@@ -14,8 +15,11 @@ export function attach(c: Context, input: any): { id: string; name: string; sha2
   const name = text(input.name, 'file name', 200), contentType = text(input.contentType, 'file type', 120)
   if (!types.includes(contentType)) fail('EVIDENCE', 'Attach a PDF, image, CSV, text or spreadsheet file.')
   if (typeof input.base64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(input.base64)) fail('EVIDENCE', 'The file content is not valid base64.')
-  const bytes = Uint8Array.from(atob(input.base64), ch => ch.charCodeAt(0))
-  if (bytes.length === 0 || bytes.length > 1048576) fail('EVIDENCE', 'Evidence files must be between 1 byte and 1 MiB.')
+  if (input.base64.length > Math.ceil(maxBytes / 3) * 4) fail('EVIDENCE', 'Evidence files must be between 1 byte and 1 MiB.')
+  let decoded: string
+  try { decoded = atob(input.base64) } catch { return fail('EVIDENCE', 'The file content is not valid base64.') }
+  const bytes = Uint8Array.from(decoded, ch => ch.charCodeAt(0))
+  if (bytes.length === 0 || bytes.length > maxBytes) fail('EVIDENCE', 'Evidence files must be between 1 byte and 1 MiB.')
   return keepAttachment(c, name, contentType, bytes)
 }
 

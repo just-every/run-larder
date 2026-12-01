@@ -267,6 +267,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 **Acceptance.**
 1. Quote an interstate taxable order and a resale-exempt order through the UI with a tax sandbox; ship/return part and reconcile invoice and tax reversal in QuickBooks Online.
+2. Attach a customer resale certificate with its jurisdiction, expiry and original file on a quote. Read the same evidence on the confirmed order. Missing, expired or mismatched evidence leaves tax unresolved.
 
 #### US-003 — Guided real-order setup
 
@@ -1972,8 +1973,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 45 | 32 | 145 |
-| All | 86 | 46 | 32 | 164 |
+| Target and push further | 68 | 46 | 31 | 145 |
+| All | 86 | 47 | 31 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1997,7 +1998,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `LARDER-015` | Exact-version operational proposals | published | partial | `tests/api/authority.test.mjs` — “LARDER-015 agents prepare intake, replenishment, merges, reschedules and reconciliations; people approve”; `tests/api/backup.test.mjs` — “LARDER-020 an installation backup restores into a reset installation”; `tests/api/schedule-approval.test.mjs` — “GOV-009 a reschedule proposal delaying a job past the schedule threshold needs two signatures, a deputy and an unchanged finite preview” | Native preparation and independent person decisions retain server-computed action classes, exact consequence facts, reviewed inputs and genuine decision actors for all five kinds; stale or forged decisions refuse without business effects, replay is once-only, current scopes redact snapshots and restore is inert. Missing: configurable company-policy decisions through the agent door, all-autonomous consequential agent execution and shared MCP conformance. |
 | `LARDER-016` | Odoo kit | published | done | `tests/api/move-in.test.mjs` — “LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals originals, undo is dependency-safe” |  |
 | `US-001` | US business and USD defaults | target | done | `tests/api/backup.test.mjs` — “US business settings retain Ohio identity, local dates and per-record currencies through restart and restore”; `tests/api/backup.test.mjs` — “AUD archive migration records exact rates, original money and stock reconciliation through restart and restore”; `tests/api/backup.test.mjs` — “AUD migration refuses missing consent, guessed rates, incompatible records and non-owner or revoked authority”; `tests/browser/journey.spec.ts` — “US business settings save Ohio identity and retain distinct EIN fields at both widths” |  |
-| `US-002` | Sales tax and exemption handoff | target | missing |  | Sales tax and exemption handoff workflow and its acceptance journey are not implemented. |
+| `US-002` | Sales tax and exemption handoff | target | partial | `tests/api/resale-certificates.test.mjs` — “US-002 resale evidence follows confirmation and missing, expired or mismatched evidence leaves tax unresolved”; `tests/browser/resale-certificates.spec.ts` — “US-002 attach a resale certificate on the quote and read the evidence on the confirmed order” | Quotes and confirmed orders expose the original customer evidence and current jurisdiction and expiry checks. Provider calculation, taxable items and freight, ledger invoice tax and reversal reconciliation remain open. |
 | `US-003` | Guided real-order setup | target | missing |  | Guided real-order setup workflow and its acceptance journey are not implemented. |
 | `ENG-001` | Multilevel BOM explosion | target | done | `tests/api/multilevel.test.mjs` — “ENG-001 three-level shared netting, stocked subassembly, phantom/yield/make-buy choices, effective cycles and immutable released recipes”; `tests/browser/multilevel.spec.ts` — “ENG-001 edit phantom/yield recipes, inspect three-level pegged shortages and pinned work at 1440/390” |  |
 | `ENG-002` | Executable routings and instructions | target | done | `tests/api/routing.test.mjs` — “ENG-002 routing definitions fail atomically; pinned execution, drawings, acknowledgment, skills and predecessors survive revisions and restore”; `tests/browser/routing.spec.ts` — “ENG-002 author routing, open tablet tasks/drawing, execute dependencies and retain instructions after revision at 1440/390” |  |

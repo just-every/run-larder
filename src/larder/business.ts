@@ -3,10 +3,10 @@ import { bump, fresh, optionalText, row, text, type Context, type Row } from './
 import { fail, forbidden } from './problem'
 
 export const usTimeZones = ['America/New_York', 'America/Detroit', 'America/Indiana/Indianapolis', 'America/Indiana/Marengo', 'America/Indiana/Petersburg', 'America/Indiana/Vevay', 'America/Indiana/Vincennes', 'America/Indiana/Winamac', 'America/Kentucky/Louisville', 'America/Kentucky/Monticello', 'America/Chicago', 'America/Indiana/Knox', 'America/Indiana/Tell_City', 'America/Menominee', 'America/North_Dakota/Beulah', 'America/North_Dakota/Center', 'America/North_Dakota/New_Salem', 'America/Denver', 'America/Boise', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage', 'America/Juneau', 'America/Metlakatla', 'America/Nome', 'America/Sitka', 'America/Yakutat', 'America/Adak', 'Pacific/Honolulu'] as const
-const states = new Set('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(' '))
+export const usStateCodes = new Set('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(' '))
 function address(value: any, label: string) {
   const street = text(value?.street, `${label} street`, 200), city = text(value?.city, `${label} city`, 100)
-  if (!states.has(value?.state) || !/^\d{5}(-\d{4})?$/.test(value?.postalCode ?? '') || value?.country !== 'US') fail('INPUT', `${label} needs a US state, ZIP code and US country.`)
+  if (!usStateCodes.has(value?.state) || !/^\d{5}(-\d{4})?$/.test(value?.postalCode ?? '') || value?.country !== 'US') fail('INPUT', `${label} needs a US state, ZIP code and US country.`)
   return { street, city, state: value.state as string, postalCode: value.postalCode as string, country: 'US' }
 }
 export function business(c: Context, type: string, p: any): Row | undefined {

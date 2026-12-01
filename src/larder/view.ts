@@ -1,5 +1,6 @@
 import { saleAllocations, saleTotals } from './sales-money'
 import { invoiceStatuses } from './sales-invoicing'
+import { salesTaxEvidence } from './sales'
 import { custodyBalances, ownershipBalances } from './warehouse-balances'
 import { rateReaders } from './scheduling/calendars'
 import { supplierPerformance } from './supplier-terms'
@@ -86,6 +87,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const saleSources = saleAllocations(s)
   return {
     version: s.version, actor, ...records, salesMoney: saleTotals(s, saleSources), salesInvoices: invoiceStatuses(s, saleSources), supplierPerformance: supplierPerformance(s),
+    salesTax: Object.fromEntries(s.salesOrders.map(order => [order.id, salesTaxEvidence(order, today)])),
     workMaterialPools: Object.fromEntries(s.workOrders.filter(w => w.status === 'released' || (w.outputs ?? []).some((b: any) => !b.allocations)).map(w => [w.id, job(w, materialPoolView(s, w))])),
     workTransferCosts: Object.fromEntries(s.workOrders.map(w => [w.id, wages.jobs.has(w.id) ? restricted : format(materialCost(s, w))])),
     operationLedgers: Object.fromEntries(s.workOrders.filter(w => w.status === 'released' && w.routing?.length).map(w => [w.id, job(w, operationLedger(w, materialCost(s, w), lineId => reservedQuantity(s, w.id, lineId)))])),

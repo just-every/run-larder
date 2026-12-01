@@ -56,6 +56,8 @@ export function amendmentTerms(c: Context, order: Row, after: any, customerAppro
 
 export function reviewedAmendment(c: Context, order: Row, preview: Row) {
   const terms = amendmentTerms(c, order, preview.after, preview.customerApproval)
+  // Older previews did not include the jurisdiction in their reviewed terms.
+  if (preview.before.shipToJurisdiction === undefined) delete terms.before.shipToJurisdiction
   if (!preview.classification || canonicalJson(terms) !== canonicalJson(preview.classification.facts.terms))
     fail('STALE', 'The reviewed commercial facts changed. Prepare a fresh amendment preview.')
   return terms
