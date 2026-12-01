@@ -1,7 +1,7 @@
 {
   "version": "0.1.6",
   "previousVersion": "0.1.5",
-  "publicReleaseNotes": "The signed-in header, navigation label, planner strip, agent door and browser titles use the company name from src/branding.json, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160.",
+  "publicReleaseNotes": "The signed-in header, navigation label, planner strip, agent door and browser titles use the company name from src/branding.json, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160. The FLOOR-006 browser journey checks each output lot's allocation, destination and disposition after a reload.",
   "migrations": [],
   "breaking": false,
   "agentUpdateInstructions": "Preserve src/branding.json, update to v0.1.6 with the exact rer 0.2.160 pin, and rebuild. No database migrations are required."

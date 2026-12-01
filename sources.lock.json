@@ -205,7 +205,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "01ee893429e923fb7d03283303e4ceb5859aa9b476551473058b5905b8ad5294",
+      "sha256": "4e912516fa5f631f712a006d340115222bca5da6bd2697e1143705af15cb442a",
       "executable": false
     },
     "CONTRACT.md": {
@@ -749,7 +749,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "0b5e02a6784485552dfc0762601c5716891894010e9e71229341b84b4e54ef58",
+      "sha256": "132499ea2a677b113a99a26c3a2c8d7825edf31cb36be97a0562cbac510806b5",
       "executable": false
     },
     "rer-project.json": {
@@ -5497,7 +5497,7 @@
       "executable": false
     },
     "tests/browser/work-transfers.spec.ts": {
-      "sha256": "7f8c6fbc60a54ed41b586bd440b81e5ecb535c1384ef1e2713f8b79658d04b59",
+      "sha256": "c640dddec5ad6cc17fd42ddf4430d9e08cc2461d69685ad23895fc3936d06346",
       "executable": false
     },
     "tests/initialize-agent-owner.mjs": {
