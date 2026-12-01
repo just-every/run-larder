@@ -87,6 +87,7 @@ import { receiving } from './receiving'
 import { reversal } from './reversal'
 import { resolutions } from './exceptions'
 import { caseHumanRoleSql, followUps } from './follow-up'
+import { alertCommand, canManageAlerts, recordDueAlerts } from './scheduled-alerts'
 import { observeFollowUps } from './follow-up-state'
 import { sales } from './sales'
 import { quoteReview } from './quote-review'
@@ -98,7 +99,7 @@ import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
 import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
-import { commit, load, roleSql, saved, authority } from './storage'
+import { commit, commitAlertTick, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
 import { get, type Actor, type Context, type Row } from './model'
@@ -117,10 +118,14 @@ async function current(request: Request, env: Bindings): Promise<Actor> {
   return { id: session.operator.id, name: session.operator.displayName, role: r?.role ?? 'viewer', sessionId: session.id, operatorVersion: session.operator.version, scope: effectiveScope(member, custom, (await env.DB.prepare("SELECT data FROM larder_records WHERE kind='locations'").all<{ data: string }>()).results.map(r => JSON.parse(r.data))) }
 }
 
-const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions, imports]
+const handlers = [alertCommand, warehouseLogistics, business, quoteReview, serviceKeys, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions, imports]
+
+async function activePeople(db: D1Database) {
+  return (await db.prepare(`SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`).all<{ id: string; name: string; role: string }>()).results
+}
 
 async function people(env: Bindings, actor: Actor) {
-  const named = (await env.DB.prepare(`SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`).all()).results
+  const named = await activePeople(env.DB)
   const operators = actor.role === 'owner' ? (await env.DB.prepare(`SELECT o.id,o.email,o.display_name AS name,o.status,${roleSql} AS role FROM oa_operators o ORDER BY o.created_at`).all()).results : []
   const commands = (await env.DB.prepare("SELECT c.id,c.actor_id AS actorId,c.type,c.created_at AS createdAt,CASE WHEN a.command_id IS NOT NULL THEN a.agent_name || ' for ' || a.sponsor_name ELSE NULL END AS attribution FROM larder_commands c LEFT JOIN larder_command_agents a ON a.command_id=c.id ORDER BY c.created_at DESC LIMIT 200").all()).results
   return { people: named, operators, commands }
@@ -146,6 +151,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (typeof commandId !== 'string' || !(automaticReport ? /^cron:report:[-a-f0-9]{36}:\d{4}-\d{2}-\d{2}$/ : /^[-a-zA-Z0-9_]{8,100}$/).test(commandId) || typeof type !== 'string') throw new Problem('COMMAND', 'Send a unique commandId and a command type.', null, 400)
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Problem('INPUT', 'The payload must be an object.', null, 400)
   if (actor.role === 'viewer') forbidden('Viewers can read but not change records.')
+  if (type.startsWith('alert.') && !canManageAlerts(actor)) forbidden('Only an owner or manager with access to all locations can manage alerts.')
   if (type.startsWith('audit.')) forbidden('The audit is append-only: no role, including the owner, edits or deletes an entry.')
   if (['role.set', 'role.assign', 'member.scope'].includes(type) && actor.role === 'owner') {
     const target = await env.DB.prepare('SELECT role FROM oa_operators WHERE id=?').bind(payload.operatorId).first<{ role: string }>()
@@ -212,6 +218,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
     if (blindSessions(s, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
     const c: Context = { s, actor, commandId, type, now: commandTime(), attachments: [], reportAuthority, automaticReport, ...((type === 'proposal.prepare' || type === 'proposal.approve' || type === 'proposal.reject' || type.startsWith('approval.') || ['po.approve', 'count.approve', 'count.reject', 'so.confirm', 'so.changeApprove', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.reject', 'lot.dispose', 'nonconformance.deviation.approve', 'supply.change.approve', 'po.tolerance'].includes(type) || type.startsWith('schedule.') || type === 'nest.import' || type === 'so.review' || type.startsWith('replenishment.') || ['maintenance.create','maintenance.update','maintenance.release','wo.operation.pause','wo.operation.resume','wo.operation.progress','wo.operation.complete','po.revise','po.confirm','order.rank','work.expected'].includes(type)) ? { people: (await people(env, actor)).people as any } : {}) }
+    if (type === 'alert.save' || type === 'alert.check') c.people = await activePeople(env.DB)
     if (type === 'member.scope') {
       const target = await env.DB.prepare('SELECT id,version,role,status FROM oa_operators WHERE id=?').bind(payload.operatorId).first<import('./scope-classification').ScopeTarget>()
       if (!target) fail('NOT_FOUND', 'Choose an invited person.')
@@ -290,6 +297,29 @@ export async function runDueReports(original: Bindings): Promise<void> {
     }
   }
   if (failures.length) throw new AggregateError(failures, 'Scheduled report generation failed.')
+}
+
+async function runDueAlerts(original: Bindings) {
+  const { DB: db } = runtimeBindings(original)
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const before = await load(db)
+    if (!before.alertPolicies.some(p => p.enabled) && !before.alertOccurrences.some(r => !r.closedAt)) return
+    const s = structuredClone(before)
+    const { initial, escalated, closed } = recordDueAlerts(s, commandTime(), await activePeople(db), 'scheduler')
+    if (!initial && !escalated && !closed) return
+    try {
+      await commitAlertTick(db, before, s)
+      return
+    } catch (error) {
+      if (attempt === 7 || (await load(db)).version === before.version) throw error
+    }
+  }
+}
+
+export async function runScheduledLarder(env: Bindings) {
+  const outcomes = await Promise.allSettled([runDueReports(env), runDueAlerts(env)])
+  const failures = outcomes.flatMap(r => r.status === 'rejected' ? [r.reason] : [])
+  if (failures.length) throw new AggregateError(failures, 'Scheduled Larder work failed.')
 }
 
 export async function larderResponse(request: Request, original: Bindings): Promise<Response | null> {

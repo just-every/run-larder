@@ -72,7 +72,7 @@ export async function saved(db: D1Database, commandId: string, digest: string, a
 const n = (v: bigint) => Number(v)
 
 // Statements that write the difference between `before` and the context state.
-export function changes(db: D1Database, c: Context, before: State): D1PreparedStatement[] {
+export function changes(db: D1Database, c: Pick<Context, 's' | 'attachments'>, before: State): D1PreparedStatement[] {
   const out: D1PreparedStatement[] = []
   for (const kind of collections) {
     const old = new Map(before[kind].map(r => [r.id, JSON.stringify(r)])), next = new Set(c.s[kind].map(r => r.id))
@@ -94,6 +94,20 @@ export function changes(db: D1Database, c: Context, before: State): D1PreparedSt
   }
   for (const a of c.attachments) out.push(db.prepare('INSERT INTO larder_attachments VALUES(?,?,?,?,?,?,?,?)').bind(a.id, a.name, a.contentType, a.size, a.sha256, a.bytes, a.createdBy, a.createdAt))
   return out
+}
+
+// The Worker cron can only reconcile its own persisted state. The version
+// fence includes the policy, source conditions and role records it read.
+export async function commitAlertTick(db: D1Database, before: State, s: State) {
+  const updates = changes(db, { s, attachments: [] }, before)
+  const guardId = crypto.randomUUID()
+  const statements = [
+    db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT version FROM larder_meta WHERE id=1)=? THEN 1 ELSE 0 END)').bind(guardId, before.version),
+    ...updates,
+    db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
+    db.prepare('DELETE FROM larder_guard WHERE id=?').bind(guardId),
+  ]
+  await db.batch(statements)
 }
 
 export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan) {

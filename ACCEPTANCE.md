@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1442,7 +1442,7 @@ Core · target · **done** · Cites BASE-OPS-004, BASE-ROLE-001 · Rules D-6, D-
 
 #### AUTO-002 — Scheduled alerts and action policies
 
-Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-6, D-8
+Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-6, D-8
 
 **Requirement.** Managers configure low-stock, expiry, overdue PO/job, quality and integration notifications with recipient/role, US working hours, escalation, snooze and stop condition. Durable jobs prepare replenishment and rescheduling under explicit policy; sends report accepted/failed/uncertain and never imply human receipt.
 
@@ -1450,8 +1450,8 @@ Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-6
 1. Run a clock across low-stock and overdue thresholds, snooze one case, restart before escalation and resolve another; inspect one due notification per policy and stopped follow-up after resolution.
 2. AUTO-002 inherits notification delivery and its stop conditions from COST-008; in-app snapshots supply no external delivery authority.
 
-**Evidence.** None.
-**Gap.** Scheduled alerts and action policies workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/alerts.test.mjs` — “AUTO-002 in-app alerts honor working hours and recipients, survive restart, and stop after resolution”; `tests/browser/follow-up.spec.ts` — “AUTO-002 Today configures, displays and snoozes in-app alerts”
+**Gap.** Today supports persistent in-app low-stock and overdue-PO policies, named or role-based recipients, US working windows, snooze, once-only escalation and source-driven closure. Expiry, overdue-job, quality and integration alerts, external delivery and receipt outcomes, and policy-driven replenishment or rescheduling remain open.
 
 #### AUTO-003 — Integration repair queue
 

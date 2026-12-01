@@ -18,6 +18,7 @@ import { availability } from './availability'
 import { kitAvailability } from './kits'
 import { format } from './decimal'
 import { exceptionRows } from './exceptions'
+import { alertView } from './scheduled-alerts'
 import { followUpView } from './follow-up-state'
 import { commandTime } from './clock'
 import { shortages } from './planning'
@@ -87,6 +88,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
     shortages: shortages(s),
     exceptions: exceptionRows(followUpCases),
     followUpCases,
+    ...alertView(s, actor),
     lotStatuses: lotStatuses(s, today),
     fefoPlans: fefoPlans(s, today),
     pendingHandoff: pendingHandoffCount(s),

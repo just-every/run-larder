@@ -68,3 +68,48 @@ test('AUTO-001 LARDER-013 assign, evidence, in-app escalation and source-cleared
     await expect(closed.getByRole('button', { name: 'Assign case', exact: true })).toHaveCount(0); await shot(page, closed, 'closed-history')
   }
 })
+
+test('AUTO-002 Today configures, displays and snoozes in-app alerts', async ({ page }) => {
+  if (!process.env.LARDER_OPEN) throw new Error('Private local owner entry required.')
+  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+  if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await settled(page)
+  const owner = (await (await page.request.get(origin + '/api/larder/state')).json()).actor
+  const loc = await command(page, 'location.save', { name: 'Alert receiving' })
+  const item = await command(page, 'item.save', { sku: 'ALERT-STOCK', name: 'Stock for alerts', kind: 'buy', baseUnit: 'each' })
+  const supplier = await command(page, 'party.save', { name: 'Alert supplier', kind: 'supplier' })
+  let po = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: day(-2), reason: 'Overdue inbound stock',
+    lines: [{ itemId: item.id, quantity: '1', unitPrice: '3' }] })
+  po = await command(page, 'po.approve', { poId: po.id, version: po.version })
+  await page.goto(origin + '/app#today'); await settled(page)
+  const card = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'In-app alerts', exact: true }) })
+  await card.getByText('Manage alert policies', { exact: true }).click()
+  await card.getByText(/^Overdue purchase orders ·/).click()
+  const policy = form(card, 'Save overdue purchase orders policy')
+  await policy.getByLabel('Recipient', { exact: true }).selectOption(`person:${owner.id}`)
+  await policy.getByLabel('Escalation recipient', { exact: true }).selectOption('role:owner')
+  const hour = new Intl.DateTimeFormat('en-US', { hour: '2-digit', hourCycle: 'h23', timeZone: 'America/New_York' }).format(new Date())
+  await policy.getByLabel('US time zone', { exact: true }).selectOption(hour === '23' ? 'America/Los_Angeles' : 'America/New_York')
+  await policy.getByLabel('Working hours start', { exact: true }).fill('00:00')
+  await policy.getByLabel('Working hours end', { exact: true }).fill('23:59')
+  for (const name of ['Sunday', 'Saturday']) await policy.getByRole('checkbox', { name, exact: true }).check()
+  await save(page, policy, 'Save overdue purchase orders policy')
+  await expect(card.getByText('Overdue purchase orders · Enabled', { exact: true })).toBeVisible()
+  await card.getByRole('button', { name: 'Check for due alerts', exact: true }).click()
+  await expect(card.getByRole('link', { name: `${po.reference} is overdue`, exact: true }).first()).toBeVisible()
+
+  await page.setViewportSize({ width: 390, height: 1000 })
+  const occurrence = card.locator('li').filter({ hasText: `${po.reference} is overdue` }).filter({ has: page.getByRole('button', { name: 'Snooze escalation', exact: true }) })
+  const snooze = form(occurrence, 'Snooze escalation')
+  await snooze.getByLabel('Snooze for (minutes)', { exact: true }).fill('45')
+  await save(page, snooze, 'Snooze escalation')
+  await expect(occurrence.getByText(/^Snoozed until /)).toBeVisible()
+  await command(page, 'receipt.create', { poId: po.id, supplierReference: 'Alert receipt', lines: [
+    { lineId: po.lines[0].id, locationId: loc.id, quantity: '1', inspection: 'accept' },
+  ] })
+  await page.reload(); await settled(page)
+  await expect(card.getByText('No open alerts assigned to you.', { exact: true })).toBeVisible()
+  await card.getByText(/^Alert history \(/).click()
+  await expect(card.getByRole('link', { name: `${po.reference} is overdue`, exact: true })).toBeVisible()
+})
