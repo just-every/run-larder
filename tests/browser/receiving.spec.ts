@@ -431,7 +431,7 @@ test('BUY-005 review a late freight bill from receipt to finished stock and ship
   const allocation = page.getByLabel(`Allocation ${reference}`, { exact: true })
   await expect(allocation.getByRole('heading', { name: `${reference} · draft` })).toBeVisible(); await settled(page)
   const trace = allocation.getByRole('region', { name: `Finished goods from receipt lot ${rawLot}` })
-  await expect(trace.getByText(finishedLot, { exact: true })).toBeVisible()
+  await expect(trace.getByRole('cell', { name: `${finishedLot} Finished crate`, exact: true })).toBeVisible()
   await expect(trace.getByRole('link', { name: work.reference, exact: true })).toHaveAttribute('href', `#make/wo/${work.id}`)
   await expect(trace.getByRole('link', { name: shipment.reference, exact: true })).toHaveAttribute('href', `#orders/${so.id}`)
   expect(await trace.locator('tbody td.num').allTextContents()).toEqual(['10', '3', '6.006', '2', '4.004'])
