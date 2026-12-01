@@ -183,6 +183,7 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     await expect(page.getByRole('alert')).toContainText('longer than sixteen hours')
     const form = clock.locator('form').filter({ has: page.getByRole('heading', { name: 'Step 1 recover worked time', exact: true }) })
     await expect(form).toBeVisible()
+    await expect(clock).toContainText('Correction Pending')
     await expect(clock).toContainText('Pause (Breakdown)')
     await expect(clock).toContainText('no resume recorded')
     for (const width of [1440, 390]) {
@@ -192,8 +193,8 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     const add = form.getByRole('button', { name: 'Add worked segment', exact: true })
     await add.click(); await add.click()
     const fill = async (i: number, interval: { startedAt: string; stoppedAt: string }) => {
-      await form.getByLabel(`Segment ${i + 1} start`, { exact: true }).fill(interval.startedAt.slice(0, 16))
-      await form.getByLabel(`Segment ${i + 1} stop`, { exact: true }).fill(interval.stoppedAt.slice(0, 16))
+      await form.getByLabel(`Segment ${i + 1} start (UTC)`, { exact: true }).fill(interval.startedAt.slice(0, 16))
+      await form.getByLabel(`Segment ${i + 1} stop (UTC)`, { exact: true }).fill(interval.stoppedAt.slice(0, 16))
     }
     for (const [i, segment] of segments.entries()) await fill(i, segment)
     await form.getByLabel('Recovery reason', { exact: true }).fill('Checked the drill station logs')
@@ -208,6 +209,7 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     await accounts.run('time.reopen', { lockId: lock.id, version: lock.version, reason: 'Review station logs' })
     await submit.click()
     await settled(page)
+    await expect(clock).toContainText('Correction Superseded')
     await expect(clock).toContainText('Recovery Pending')
     await expect(clock.getByRole('button', { name: 'Clock run on step 1', exact: true })).toHaveCount(0)
     await expect(clock.getByRole('button', { name: /^Decide recovery/ })).toHaveCount(0)
@@ -218,6 +220,7 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.reload(); await settled(page)
     await expect(clock).toContainText('Checked the drill station logs')
+    await expect(clock).toContainText('2026-10-10 13:00:00 UTC')
     for (const segment of segments) {
       await expect(clock.locator(`time[datetime="${segment.startedAt}"]`).last()).toBeVisible()
       await expect(clock.locator(`time[datetime="${segment.stoppedAt}"]`).last()).toBeVisible()

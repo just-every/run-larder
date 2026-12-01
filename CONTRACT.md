@@ -712,7 +712,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 **Acceptance.**
 1. Clock a setup and run, pause for breakdown, correct a missed stop and approve it; verify cost and audit while a duplicate tap and overlapping shift cannot double labor.
-2. At 1440 and 390, recover a refused overlong stop by submitting the actual worked segments. Refuse overlapping and locked segments, preserve the original clock and pauses, and keep the operator clocked on until a supervisor approves. Clock in again and confirm each approved segment is costed once. Label a first-clock rate used in place of missing historical rate authority as a costing assumption.
+2. At 1440 and 390, recover a refused overlong stop by submitting the actual worked segments. Refuse overlapping and locked segments at submission and approval, preserve the original clock and pauses, and keep the operator clocked on until a supervisor approves. If a single-span request is pending, a valid recovery supersedes it and retains it in the history. Clock in again and confirm each approved segment is costed once. Label a first-clock rate used in place of missing historical rate authority as a costing assumption.
 
 #### FLOOR-003 — WIP and manufacturing backorders
 

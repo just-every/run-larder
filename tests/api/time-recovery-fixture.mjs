@@ -33,9 +33,10 @@ export async function overlongClock(cleanup) {
   await h.advanceClock(at(11, 13))
   await operator.run('time.resume', { entryId: entry.id })
   await h.advanceClock(at(11, 23))
-  const original = await operator.run('time.pause', { entryId: entry.id, reason: 'break', note: 'Shift ended before stop' })
+  await operator.run('time.pause', { entryId: entry.id, reason: 'break', note: 'Shift ended before stop' })
+  const original = await operator.run('time.correct', { entryId: entry.id, stoppedAt: at(11, 23), reason: 'First attempt to record the missed stop' })
   const now = at(12, 9)
   await h.advanceClock(now)
   const segments = [span(10, 13, 17), span(11, 8, 12), span(11, 13, 23)]
-  return { h, operator, manager, accounts, work, start, original, now, segments, span }
+  return { h, operator, manager, accounts, work, start, prior, original, now, segments, span }
 }

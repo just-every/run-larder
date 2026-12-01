@@ -161,12 +161,13 @@ test('FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop 
 })
 
 test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and cost each segment once', async t => {
-  const { h, operator, manager, accounts, work, start, original, segments, span } = await overlongClock(fn => t.after(fn))
+  const { h, operator, manager, accounts, work, start, prior, original, segments, span } = await overlongClock(fn => t.after(fn))
   const entryId = original.id
+  const earlier = original.corrections[0]
   const refused = await operator.run('time.stop', { entryId }, { error: 'IMPOSSIBLE' })
   assert.equal(refused.error.details.recoverEntryId, entryId)
   assert.deepEqual((await h.state()).timeEntries.find(e => e.id === entryId), original)
-  await operator.run('time.correct', { entryId, ...segments[1], reason: 'Only one part of the shift' }, { error: 'IMPOSSIBLE' })
+  await manager.run('time.decide', { entryId, correctionId: earlier.id, decision: 'approve', reason: 'Single-span request' }, { error: 'IMPOSSIBLE' })
   const request = { entryId, reason: 'Three intervals confirmed against station logs', segments }
   const submit = (times, error) => operator.run('time.correct', { ...request, segments: times }, { error })
   await submit([], 'INPUT')
@@ -182,12 +183,15 @@ test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and
   const firstLock = await lockPeriod()
   const blocked = await submit(segments, 'PERIOD_LOCKED')
   assert.equal(blocked.error.details.lockId, firstLock.id)
+  assert.deepEqual((await h.state()).timeEntries.find(e => e.id === entryId), original, 'invalid segments leave the earlier request intact')
   await reopen(firstLock)
 
   const asked = await operator.run('time.correct', { ...request, segments: [...segments].reverse() })
-  const correction = asked.corrections[0]
+  const [superseded, correction] = asked.corrections
+  assert.deepEqual(superseded, { ...earlier, status: 'superseded', supersededBy: correction.id, supersededAt: asked.corrections[1].requestedAt })
   assert.deepEqual([correction.status, correction.requestedBy, correction.segments], ['pending', operator.id, segments])
   await operator.run('time.correct', request, { error: 'STATE' })
+  await operator.run('time.resume', { entryId }, { error: 'STATE' })
   await operator.run('time.start', start, { error: 'DUPLICATE' })
   const costs = async () => (await h.request('/api/larder/scheduling/labor-costs', { as: manager.cookie })).json()
   assert.equal((await costs()).entries.filter(e => e.phase === 'run').length, 0)
@@ -198,11 +202,21 @@ test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and
   assert.equal((await costs()).entries.filter(e => e.phase === 'run').length, 0)
   await reopen(lock)
 
+  const changePrior = async stoppedAt => {
+    const changed = await operator.run('time.correct', { entryId: prior.id, stoppedAt, reason: 'Review the earlier setup clock' })
+    await manager.run('time.decide', { entryId: prior.id, correctionId: changed.corrections.at(-1).id, decision: 'approve', reason: 'Verified the earlier setup clock' })
+  }
+  await changePrior(span(10, 7, 14).stoppedAt)
+  await manager.run('time.decide', decide, { error: 'OVERLAP' })
+  assert.deepEqual((await h.state()).timeEntries.find(e => e.id === entryId), asked)
+  assert.equal((await costs()).entries.filter(e => e.phase === 'run').length, 0)
+  await changePrior(segments[0].startedAt)
+
   const options = { commandId: crypto.randomUUID() }
   const approved = await manager.run('time.decide', decide, options)
   assert.deepEqual([approved.status, approved.startedAt, approved.stoppedAt, approved.pauses], ['withdrawn', original.startedAt, original.stoppedAt, original.pauses])
   assert.equal(approved.recoveryId, correction.id)
-  assert.deepEqual([approved.corrections[0].status, approved.corrections[0].decidedBy], ['approved', manager.id])
+  assert.deepEqual([approved.corrections[1].status, approved.corrections[1].decidedBy], ['approved', manager.id])
   assert.deepEqual(await manager.run('time.decide', decide, options), approved)
   await manager.run('time.decide', decide, { error: 'STATE' })
   const next = await operator.run('time.start', start)
@@ -218,10 +232,11 @@ test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and
     [segments[2].startedAt, segments[2].stoppedAt, '10', '600', '150', 2],
   ])
   assert.ok(recorded.every(e => e.recoveredFromEntryId === entryId && e.entryId !== entryId))
+  await operator.run('time.correct', { entryId: recorded[1].entryId, ...span(11, 8, 13), reason: 'Crosses the original breakdown' }, { error: 'OVERLAP' })
   assert.match(recorded[0].basis, /Costing assumption/)
   assert.match(recorded[1].basis, /retained rate in force/)
   const audit = await (await h.request('/api/larder/audit?domain=time&kind=timeEntries&limit=100')).json()
-  assert.equal(audit.entries.filter(e => e.commandType === 'time.decide' && e.actorId === manager.id).length, 4)
+  assert.equal(audit.entries.filter(e => e.commandId === options.commandId && e.commandType === 'time.decide' && e.actorId === manager.id).length, 4)
   await h.restart()
   assert.deepEqual((await costs()).entries.filter(e => e.phase === 'run').sort((a, b) => a.startedAt.localeCompare(b.startedAt)), recorded)
   const archive = await (await h.request('/api/larder/archive')).json()
@@ -230,6 +245,36 @@ test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and
   const restored = await installation(); t.after(() => restored.close())
   const result = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
   assert.equal(result.status, 200, await result.text())
+  const roundTrip = await (await restored.request('/api/larder/archive')).json()
+  assert.deepEqual(roundTrip.records.timeEntries, archive.records.timeEntries)
+  assert.deepEqual(roundTrip.records.timeLocks, archive.records.timeLocks)
   const restoredCosts = await (await restored.request('/api/larder/scheduling/labor-costs')).json()
   assert.deepEqual(restoredCosts.entries.filter(e => e.phase === 'run').sort((a, b) => a.startedAt.localeCompare(b.startedAt)), recorded)
+})
+
+test('FLOOR-002 clock recovery and its replays follow current location scope and installation identity', async t => {
+  const { h, operator, manager, work, original, segments } = await overlongClock(fn => t.after(fn))
+  const entryId = original.id
+  const visible = await h.command('location.save', { name: 'Visible bench' })
+  const hidden = await h.command('location.save', { name: 'Restricted bench' })
+  await h.command('wo.output', { workOrderId: work.id, version: work.version, locationId: hidden.id, quantity: '1', lot: 'RECOVERY-OUTPUT' })
+  const request = { entryId, segments, reason: 'Verified station logs' }
+  const options = { commandId: crypto.randomUUID() }
+  const asked = await operator.run('time.correct', request, options)
+  const decide = { entryId, correctionId: asked.corrections.at(-1).id, decision: 'approve', reason: 'Verified timestamps' }
+  const narrow = operatorId => h.command('member.scope', { operatorId, locations: [visible.id], reason: 'Assigned to the visible bench' })
+  await narrow(manager.id)
+  await manager.run('time.decide', decide, { error: 'FORBIDDEN' })
+  await narrow(operator.id)
+  assert.ok((await h.state(operator.cookie)).timeEntries.every(e => e.id !== entryId))
+  await operator.run('time.correct', request, { ...options, error: 'FORBIDDEN' })
+  await operator.run('time.resume', { entryId }, { error: 'FORBIDDEN' })
+  await operator.run('time.stop', { entryId }, { error: 'FORBIDDEN' })
+  await h.command('time.decide', decide, { error: 'FORBIDDEN' })
+
+  const foreign = await installation(); t.after(() => foreign.close())
+  const body = { type: 'time.decide', payload: decide, commandId: crypto.randomUUID() }
+  const foreignRequest = await h.request('/api/larder/commands', { method: 'POST', body, as: foreign.owner() })
+  assert.equal(foreignRequest.status, 401)
+  assert.deepEqual((await h.state()).timeEntries.find(e => e.id === entryId), asked)
 })

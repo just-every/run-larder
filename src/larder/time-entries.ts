@@ -44,14 +44,30 @@ function checkSpan(c: Context, entry: Row, { startedAt, stoppedAt }: Segment) {
   if (overlapping(c.s, entry.operatorId, startedAt, stoppedAt, c.now, entry.id)) fail('OVERLAP', 'This person has other recorded time in that span; one person cannot work two things at once.')
 }
 
-function checkRecovery(c: Context, entry: Row, segments: Segment[]) {
+function checkPauses(entry: Row, { startedAt, stoppedAt }: Segment, now: string) {
+  if ((entry.pauses ?? []).some((pause: Row) => ms(pause.startedAt) < ms(stoppedAt) && ms(pause.stoppedAt ?? now) > ms(startedAt)))
+    fail('OVERLAP', 'A worked segment overlaps a recorded pause. Enter only the time worked.')
+}
+
+function recoverySegments(c: Context, entry: Row, input: unknown): Segment[] {
   if (!overlong(entry, c.now)) fail('STATE', 'Only an open clock entry over sixteen hours can be recovered in segments.')
+  if (!Array.isArray(input) || input.length < 1 || input.length > maxRecoverySegments)
+    fail('INPUT', `Enter one to ${maxRecoverySegments} worked segments with a start and stop for each.`)
+  const segments = input.map(value => ({
+    startedAt: timestamp(value?.startedAt, 'segment start'),
+    stoppedAt: timestamp(value?.stoppedAt, 'segment stop'),
+  })).sort((a, b) => a.startedAt.localeCompare(b.startedAt))
   for (const [i, segment] of segments.entries()) {
     checkSpan(c, entry, segment)
     if (i > 0 && segments[i - 1].stoppedAt > segment.startedAt) fail('OVERLAP', 'Worked segments cannot overlap one another.')
-    if (entry.pauses.some((pause: Row) => pause.startedAt < segment.stoppedAt && (pause.stoppedAt ?? c.now) > segment.startedAt))
-      fail('OVERLAP', 'A worked segment overlaps a recorded pause. Enter only the time worked.')
+    checkPauses(entry, segment, c.now)
   }
+  return segments
+}
+
+function checkCorrection(c: Context, entry: Row, span: Segment) {
+  checkSpan(c, entry, span)
+  if (entry.recoveredFromEntryId) checkPauses(get(c.s, 'timeEntries', entry.recoveredFromEntryId, 'original clock'), span, c.now)
 }
 
 function requireRecovery(entry: Row, now: string) {
@@ -84,20 +100,20 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
     if (request.status !== 'pending') fail('STATE', 'This correction was already decided.')
     const decision = oneOf(p.decision, ['approve', 'decline'] as const, 'decision'), reason = text(p.reason, 'decision reason', 400)
     if (decision === 'approve') {
-      if (request.segments) {
+      if (request.segments !== undefined) {
         const preparer = c.s.roles.find(r => r.id === request.requestedBy)
         if (preparer && request.requestedBy !== c.actor.id)
           checkScope(c.s, entry, effectiveScope(preparer, c.s.customRoles.find(r => r.id === preparer.customRoleId), c.s.locations))
-        checkRecovery(c, entry, request.segments)
+        const segments = recoverySegments(c, entry, request.segments)
         const { workOrderId, reference, sequence, operatorId, phase, station } = entry
-        for (const segment of request.segments) row(c, 'timeEntries', {
+        for (const segment of segments) row(c, 'timeEntries', {
           workOrderId, reference, sequence, operatorId, phase, station, ...segment, status: 'closed',
           pauses: [], corrections: [], corrected: true, recoveredFromEntryId: entry.id,
         })
         Object.assign(entry, { status: 'withdrawn', recoveryId: request.id })
       } else {
         requireRecovery(entry, c.now)
-        checkSpan(c, entry, request as Segment)
+        checkCorrection(c, entry, request as Segment)
         Object.assign(entry, { startedAt: request.startedAt, stoppedAt: request.stoppedAt, status: 'closed', corrected: true })
       }
     }
@@ -107,6 +123,7 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   allow(c, ['manager', 'production', 'operator'])
   if (type === 'time.start') {
     const w = get(c.s, 'workOrders', p.workOrderId, 'work order')
+    checkScope(c.s, w, scopeOf(c.actor))
     if (w.status !== 'released') fail('STATE', 'Clock time only against released work.')
     const step = w.routing.find((r: any) => r.sequence === p.sequence) ?? fail('NOT_FOUND', 'Choose an operation on this released work order.')
     const task = w.operationStates?.find((t: any) => t.sequence === step.sequence)
@@ -115,13 +132,21 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
     if (c.actor.role === 'operator' && task?.assignment?.operatorId !== c.actor.id) fail('ASSIGNMENT', 'Operators clock only operations assigned to them.')
     const phase = oneOf(p.phase, phases, 'phase')
     const mine = c.s.timeEntries.find(e => e.operatorId === c.actor.id && live(e))
-    if (mine) fail(mine.workOrderId === w.id && mine.sequence === step.sequence && mine.phase === phase ? 'DUPLICATE' : 'OVERLAP', mine.workOrderId === w.id && mine.sequence === step.sequence && mine.phase === phase ? 'You are already clocked on this phase; a second tap adds nothing.' : 'Stop your current clock entry before starting another; one person works one thing at a time.', { entryId: mine.id })
+    if (mine) {
+      checkScope(c.s, mine, scopeOf(c.actor))
+      const samePhase = mine.workOrderId === w.id && mine.sequence === step.sequence && mine.phase === phase
+      fail(samePhase ? 'DUPLICATE' : 'OVERLAP', samePhase ? 'You are already clocked on this phase; a second tap adds nothing.' : 'Stop your current clock entry before starting another; one person works one thing at a time.', { entryId: mine.id })
+    }
     const l = locked(c.s, c.now)
     if (l) fail('PERIOD_LOCKED', `The period through ${l.through} is locked.`)
     return row(c, 'timeEntries', { workOrderId: w.id, reference: w.reference, sequence: step.sequence, operatorId: c.actor.id, phase, startedAt: c.now, stoppedAt: null, status: 'open', pauses: [], corrections: [], station: typeof p.station === 'string' ? p.station.slice(0, 120) : '' })
   }
   const entry = get(c.s, 'timeEntries', p.entryId, 'time entry')
+  checkScope(c.s, entry, scopeOf(c.actor))
   if (type !== 'time.correct' && entry.operatorId !== c.actor.id) fail('ASSIGNMENT', 'Only the person clocked on can pause, resume or stop their time; ask a supervisor for a correction.')
+  const pending = entry.corrections?.find((x: Row) => x.status === 'pending')
+  if (pending?.segments && (type === 'time.pause' || type === 'time.resume'))
+    fail('STATE', 'A recovery is awaiting supervisor approval or decline.')
   if (type === 'time.pause') {
     if (entry.status !== 'open') fail('DUPLICATE', 'This entry is not running; it is already paused or stopped.')
     return bump(entry, { status: 'paused', pauses: [...entry.pauses, { id: newId(), reason: oneOf(p.reason, pauseReasons, 'pause reason'), note: typeof p.note === 'string' ? p.note.slice(0, 400) : '', startedAt: c.now, stoppedAt: null }] })
@@ -137,27 +162,23 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   }
   // time.correct: a missed or wrong stop (or start) is asked for with a reason and decided by a supervisor.
   if (entry.operatorId !== c.actor.id && !['owner', 'manager'].includes(c.actor.role)) fail('FORBIDDEN', 'Ask for corrections only to your own time; a supervisor may correct anyone\'s.')
-  checkScope(c.s, entry, scopeOf(c.actor))
   if (entry.status === 'withdrawn') fail('STATE', 'This original clock has already been recovered.')
-  if (entry.corrections.some((x: Row) => x.status === 'pending')) fail('STATE', 'Decide the pending correction first.')
+  const replacePending = pending && pending.segments === undefined && p.segments !== undefined && overlong(entry, c.now)
+  if (pending && !replacePending) fail('STATE', 'Decide the pending correction first.')
   let corrected: Segment | { segments: Segment[] }
   if (p.segments !== undefined) {
-    if (!Array.isArray(p.segments) || p.segments.length < 1 || p.segments.length > maxRecoverySegments || p.startedAt !== undefined || p.stoppedAt !== undefined)
-      fail('INPUT', `Enter one to ${maxRecoverySegments} worked segments with a start and stop for each.`)
-    const segments: Segment[] = p.segments.map((value: any) => ({
-      startedAt: timestamp(value?.startedAt, 'segment start'),
-      stoppedAt: timestamp(value?.stoppedAt, 'segment stop'),
-    }))
-    segments.sort((a, b) => a.startedAt.localeCompare(b.startedAt))
-    checkRecovery(c, entry, segments)
-    corrected = { segments }
+    if (p.startedAt !== undefined || p.stoppedAt !== undefined)
+      fail('INPUT', 'Send start and stop times inside the segments for a recovery request.')
+    corrected = { segments: recoverySegments(c, entry, p.segments) }
   } else {
     requireRecovery(entry, c.now)
     const span = { startedAt: p.startedAt === undefined ? entry.startedAt : timestamp(p.startedAt, 'start time'), stoppedAt: timestamp(p.stoppedAt, 'stop time') }
-    checkSpan(c, entry, span)
+    checkCorrection(c, entry, span)
     corrected = span
   }
-  return bump(entry, { corrections: [...entry.corrections, { id: newId(), ...corrected, reason: text(p.reason, 'correction reason', 400), requestedBy: c.actor.id, requestedAt: c.now, status: 'pending' }] })
+  const request = { id: newId(), ...corrected, reason: text(p.reason, 'correction reason', 400), requestedBy: c.actor.id, requestedAt: c.now, status: 'pending' }
+  if (replacePending) Object.assign(pending, { status: 'superseded', supersededBy: request.id, supersededAt: c.now })
+  return bump(entry, { corrections: [...(entry.corrections ?? []), request] })
 }
 
 // Closed entries priced at the rate in force when each began; an unknown rate stays unknown.

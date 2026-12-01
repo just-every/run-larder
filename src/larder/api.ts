@@ -175,17 +175,18 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
-  const previous = await saved(env.DB, commandId, digest, actor)
-  if (previous) {
+  const respondSaved = async (previous: any) => {
     // A recorded outcome that names a location the member has since lost stays closed to them.
     const scope = scopeOf(actor)
     if (scope.locations !== null) {
       const state = await load(env.DB)
-      const hidden = type === 'time.correct' || type === 'time.decide' ? visibleState(state, scope).hidden : hiddenLocations(state, scope)
+      const hidden = /^time\.(start|pause|resume|stop|correct|decide)$/.test(type) ? visibleState(state, scope).hidden : hiddenLocations(state, scope)
       if (names(previous.result, hidden)) forbidden('This outcome involves a location outside your location scope.')
     }
     return respond(previous)
   }
+  const previous = await saved(env.DB, commandId, digest, actor)
+  if (previous) return respondSaved(previous)
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
     const custody=await env.DB.prepare(`SELECT CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END AS empty`).first<{empty:number}>()
     if(custody?.empty!==1)fail('AGENT_CUSTODY','Retained agent decisions, approvals or outcomes require a client-scoped custody/redaction mapping before erasure can complete.')
@@ -252,7 +253,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     }
     catch (error) {
       const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return respond(replay)
+      if (replay) return respondSaved(replay)
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
       // Native membership changes do not bump the domain version. Recompute
       // the event as a review proposal if its delegated authorizer was revoked.
