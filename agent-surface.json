@@ -229,6 +229,20 @@
       ]
     },
     {
+      "name": "larder.schedule.adopt",
+      "scope": "manufacturing:write",
+      "readOnly": false,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "SURFACE-001",
+        "SURFACE-006",
+        "SURFACE-013",
+        "AGENT-001"
+      ]
+    },
+    {
       "name": "larder.schedule.prepare_grant",
       "scope": "manufacturing:write",
       "readOnly": false,
@@ -381,6 +395,22 @@
           }
         }
       ]
+    },
+    {
+      "id": "adopt-recovery",
+      "tool": "larder.schedule.adopt",
+      "args": {
+        "planId": { "$fixture": "recovery", "pointer": "/planId" },
+        "version": { "$fixture": "recovery", "pointer": "/version" },
+        "expected_revision": { "$fixture": "recovery", "pointer": "/version" },
+        "optionId": { "$fixture": "recovery", "pointer": "/optionId" },
+        "reason": "Preserve the recorded ship date after the breakdown"
+      },
+      "target": {
+        "kind": "schedulePlans",
+        "id": { "$fixture": "recovery", "pointer": "/planId" }
+      },
+      "expect": [{ "class": "standard" }]
     },
     {
       "id": "payroll",
@@ -910,6 +940,7 @@
     "owner": {
       "initializer": "tests/initialize-agent-owner.mjs"
     },
+    "fixtures": { "module": "tests/agent-recovery-fixtures.mjs" },
     "replayAdmission": {
       "prepare": [
         "snapshot",

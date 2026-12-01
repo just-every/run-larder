@@ -98,7 +98,7 @@ import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
 import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
-import { commit, load, roleSql, saved, authority } from './storage'
+import { activePeopleSql, commit, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
 import { get, type Actor, type Context, type Row } from './model'
@@ -120,7 +120,7 @@ async function current(request: Request, env: Bindings): Promise<Actor> {
 const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions, imports]
 
 async function people(env: Bindings, actor: Actor) {
-  const named = (await env.DB.prepare(`SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`).all()).results
+  const named = (await env.DB.prepare(activePeopleSql).all()).results
   const operators = actor.role === 'owner' ? (await env.DB.prepare(`SELECT o.id,o.email,o.display_name AS name,o.status,${roleSql} AS role FROM oa_operators o ORDER BY o.created_at`).all()).results : []
   const commands = (await env.DB.prepare("SELECT c.id,c.actor_id AS actorId,c.type,c.created_at AS createdAt,CASE WHEN a.command_id IS NOT NULL THEN a.agent_name || ' for ' || a.sponsor_name ELSE NULL END AS attribution FROM larder_commands c LEFT JOIN larder_command_agents a ON a.command_id=c.id ORDER BY c.created_at DESC LIMIT 200").all()).results
   return { people: named, operators, commands }
@@ -256,6 +256,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       if (reportAuthority) await liveReportOwner(env.DB, payload.scheduleId, automaticReport)
       if (/oversold|reserved_stock|negative_stock/.test(message)) fail('DEPENDENCY', 'Stock changed underneath this action. Reload and try again.')
       if (/CHECK constraint failed/.test(message) && (await env.DB.prepare(`SELECT CASE WHEN (${authority(actor).sql}) THEN 1 ELSE 0 END AS ok`).bind(...authority(actor).params).first<{ ok: number }>())?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
+      if (/CHECK constraint failed/.test(message) && newBookings(c,before).some(b=>b.agentDecision) && attempt < 7) continue
       if (/CHECK constraint failed/.test(message) && c.scopeTarget && attempt < 7) continue
       throw error
     }

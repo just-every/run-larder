@@ -1,7 +1,7 @@
 import { scheduleGrant, grantLapsed, grantRefusal, suspendGrant } from './grants'
 import { adoptionProblem, bookIntervals } from './booking'
 import { planningDigest } from './fingerprint'
-import { recoveryClassification, recoveryOptionDigest, refuseRecoveryFacts } from './recovery-classification'
+import { recoveryClassification, refuseRecoveryFacts } from './recovery-classification'
 export { planningDigest } from './fingerprint'
 import { draftWork } from '../production'
 import { supplierQuote } from '../supplier-terms'
@@ -14,7 +14,10 @@ import { move, balance } from '../stock'
 import { canonicalJson } from '../../modules/import-kit/src/d1/index'
 import { bump, fresh, get, list, row, text, type Context, type State, type Row } from '../model'
 import { allow, approver } from '../roles'
-import { authorize, gate } from '../approval-policy'
+import { authorize, gate, requiresPersonSignature } from '../approval-policy'
+import { blindSessions } from '../count-visibility'
+import { scopeOf } from '../scope'
+import { visibleState } from '../scope-view'
 import { largestJobDelay } from './delay'
 import { fail } from '../problem'
 import { finitePlan } from './finite'
@@ -23,6 +26,7 @@ import { capacityPreview } from './reschedule'
 import { recoveryProjection, recoveryOptions, recoveryEffects, protectedConflicts, recoveryInputsChanged } from './recovery-options'
 
 const personDecision = (c:Context) => ({kind:'person',actorId:c.actor.id,role:c.actor.role,commandId:c.commandId,at:c.now})
+const scheduleApprovers = ['manager','production','planner'] as const
 const policy = (s:State) => s.schedulePolicies[0]
 const currentWindow = (c:Context,p:any) => {
   const asOf=instant(p.asOf ?? c.now,'planning start'),days=integer(p.days ?? 14,'planning horizon',1,60)
@@ -88,6 +92,45 @@ function scenario(c:Context,p:any,kind='scenario',event?:any) {
     inputDigest,day:c.now.slice(0,10),semantics:'Proposal only. Customer dates, purchases, stock and execution remain unchanged. No automatic sequencing or outbound effects.'})
 }
 
+function selection(c: Context, plan: Row, option: any) {
+  const reviewed = option ? {...plan,after:option.after,changes:option.changes,effects:option.effects,protectionConflicts:option.protectionConflicts} : plan
+  const problem = adoptionProblem(c, reviewed)
+  if (problem) fail(problem.code, problem.message)
+  if (!option) return { reviewed, classification: undefined }
+  const comparison = recoveryClassification(c, option, planningDigest(c.s, c.people), 'compare')
+  if (canonicalJson(comparison) !== canonicalJson(option.classification ?? null)) fail('STALE', 'Recovery facts changed. Prepare a fresh comparison.')
+  return { reviewed, classification: recoveryClassification(c, option, comparison.inputDigest, 'adopt') }
+}
+
+function scheduleSignatures(plan: Row, reviewed: Row, classification: ReturnType<typeof recoveryClassification> | undefined, p: any) {
+  return { category:'schedule', subjectKind:'schedulePlans', subject:plan, measure:()=>largestJobDelay(reviewed.effects), permitted:[...scheduleApprovers], preparedBy:plan.preparedBy,
+    ...(classification ? { terms:{optionId:classification.optionId, optionDigest:classification.optionDigest, classification} } : {}), p }
+}
+
+function applySelection(plan: Row, option: any, classification: ReturnType<typeof recoveryClassification> | undefined) {
+  Object.assign(plan, {after:option.after,changes:option.changes,effects:option.effects,protectionConflicts:option.protectionConflicts,selectedOptionId:option.id,promiseEffects:option.promiseEffects,decisionClassification:classification})
+}
+
+export function agentRecoveryPlan(c: Context, planId: unknown) {
+  const plan = get(c.s, 'schedulePlans', planId)
+  if (blindSessions(c.s, c.actor).length || visibleState(c.s, scopeOf(c.actor)).hidden.has(plan.id)) fail('NOT_FOUND', 'That recovery plan is unavailable.')
+  approver(c, [...scheduleApprovers], plan.preparedBy)
+  return plan
+}
+
+// The MCP classifier and the native write use the same exact-input decision.
+export function agentRecoverySelection(c: Context, plan: Row, p: any) {
+  fresh(plan, p.version)
+  if (plan.status !== 'review') fail('STATE', 'This plan was already decided.')
+  const option = plan.recoveryOptions?.find((o: any) => o.id === p.optionId)
+  if (plan.kind !== 'reflow' || !plan.event || !option?.feasible || !option.movedOperations?.length ||
+      plan.extraWork?.length || plan.overtime?.length || plan.outages?.length ||
+      option.promiseEffects.some((effect: any) => !effect.feasible)) fail('AUTHORITY', 'Choose a retained feasible event recovery option for internal sequencing.')
+  const { reviewed, classification } = selection(c, plan, option)
+  if (requiresPersonSignature(c, scheduleSignatures(plan, reviewed, classification, p))) fail('PERSON_SIGNATURE_REQUIRED', 'This recovery option needs a separate native schedule signature.')
+  return { option, classification: classification! }
+}
+
 export function recovery(c:Context,type:string,p:any):Row|undefined {
   if(['schedule.scenario','schedule.adopt','schedule.reject'].includes(type))refuseRecoveryFacts(p)
   if(type.startsWith('schedule.grant.'))return scheduleGrant(c,type,p)
@@ -113,6 +156,18 @@ export function recovery(c:Context,type:string,p:any):Row|undefined {
     return scenario(c,p)
   }
   if(type!=='schedule.adopt'&&type!=='schedule.reject')return
+  if(type==='schedule.adopt'&&c.actor.agentDoor) {
+    const plan = agentRecoveryPlan(c, p.planId)
+    const { option, classification } = agentRecoverySelection(c, plan, p)
+    const note = text(p.reason, 'decision reason')
+    const {id, name, operationId, approvers: policyApprovers} = c.actor.agentDoor
+    const agentDecision = {kind:'agent', agent:{id,name}, for:{id:c.actor.id,name:c.actor.name}, policyApprovers, operationId, commandId:c.commandId, at:c.now}
+    applySelection(plan, option, classification)
+    plan.agentDecision = agentDecision
+    plan.semantics = 'Internal recovery intervals booked under company agent policy.'
+    for (const change of plan.changes) bump(get(c.s,'workOrders',change.workOrderId),change)
+    return bookIntervals(c, plan, note, null)
+  }
   const plan=get(c.s,'schedulePlans',p.planId);fresh(plan,p.version)
   // A deputy may stand in for a manager, production or planner principal when adopting (GOV-002).
   if(type==='schedule.adopt')authorize(c,['manager','production','planner'],'schedule',plan.preparedBy)
@@ -133,20 +188,12 @@ export function recovery(c:Context,type:string,p:any):Row|undefined {
     const classification=option?classifications[0]:classifications.length?{action:'reject',classes:['standard'],effect:'informational',inputDigest:current,options:classifications}:undefined
     return bump(plan,{status:'rejected',decidedBy:c.actor.id,decidedAt:c.now,note,...(classification?{decisionClassification:classification,personDecision:personDecision(c)}:{})})
   }
-  const reviewed=option?{...plan,after:option.after,changes:option.changes,effects:option.effects,protectionConflicts:option.protectionConflicts}:plan
-  const problem=adoptionProblem(c,reviewed)
-  if(problem)fail(problem.code,problem.message)
-  let classification
-  if(option) {
-    const comparison=recoveryClassification(c,option,planningDigest(c.s,c.people),'compare')
-    if(canonicalJson(comparison)!==canonicalJson(option.classification??null))fail('STALE','Recovery facts changed. Prepare a fresh comparison.')
-    classification=recoveryClassification(c,option,comparison.inputDigest,'adopt')
-  }
+  const {reviewed,classification}=selection(c,plan,option)
   // GOV-009: a plan whose largest per-job delay is at or above the schedule threshold needs the policy signatures on its exact changes.
-  const signed=gate(c,{category:'schedule',subjectKind:'schedulePlans',subject:plan,measure:()=>largestJobDelay(reviewed.effects),permitted:['manager','production','planner'],preparedBy:plan.preparedBy,...(option?{terms:{optionId:option.id,optionDigest:recoveryOptionDigest(option),classification}}:{}),p})
+  const signed=gate(c,scheduleSignatures(plan,reviewed,classification,p))
   if(signed&&'pending' in signed)return signed.pending
   signed?.consume(plan.id)
-  if(option)Object.assign(plan,{after:option.after,changes:option.changes,effects:option.effects,protectionConflicts:option.protectionConflicts,selectedOptionId:option.id,promiseEffects:option.promiseEffects,decisionClassification:classification,personDecision:personDecision(c)})
+  if(option){applySelection(plan,option,classification);plan.personDecision=personDecision(c)}
   // A schedule approval carries no authority to bypass each adopted piece's door.
   if(plan.extraWork?.length)allow(c,['manager','production','planner'])
   for(const change of plan.overtime??[])allow(c,change.kind==='labor'?['manager']:['manager','planner'])

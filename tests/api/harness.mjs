@@ -18,11 +18,11 @@ async function script(now, beforeCommit = false) {
     const fixed = await build({ entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022', external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
       plugins: [{ name: 'fixed-command-clock', setup(builder) {
         if (now !== undefined) builder.onLoad({ filter: /[/\\]larder[/\\]clock\.ts$/ }, () => ({ contents: `export const commandTime = () => ${JSON.stringify(now)}`, loader: 'ts' }))
-        // Delegated booking guards must check grant/window expiry against the
+        // Booking guards must check grant/window expiry against the
         // same fixture clock as the command, including after advanceClock().
         if (now !== undefined) builder.onLoad({ filter: /[/\\]scheduling[/\\]booking-guards\.ts$/ }, async ({ path }) => {
           const source = await readFile(path, 'utf8'), needle = "julianday('now')"
-          assert.equal(source.split(needle).length, 3, 'Instrument both atomic booking clocks')
+          assert.equal(source.split(needle).length, 4, 'Instrument all atomic booking clocks')
           return { contents: source.replaceAll(needle, `julianday('${now}')`), loader: 'ts' }
         })
         // Fixed-clock assertions include the dispatch read projection as well as
@@ -77,7 +77,7 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, agentBindings } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
@@ -100,7 +100,7 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
   const mail = mailOff ? { MAIL_PROVIDER: 'none' } : {
     MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'test-only-resend-key', MAIL_FROM: 'auth@example.test',
   }
-  const bindings = () => ({ ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey })
+  const bindings = () => ({ ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey, ...agentBindings?.(origin) })
   const options = port => ({
     ...convertV4MiniflareOptions({
       host: '127.0.0.1', port, modules: true, script: code, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: native?.databases ?? ['DB'],
@@ -157,7 +157,12 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     const person = async (email, role) => {
       const res = await request('/auth/invite', { method: 'POST', body: { email, displayName: email.split('@')[0], role: 'member' } })
       assert.equal(res.status, 202, await res.text())
-      const link = String(mails.at(-1).text).match(/http[^\s]+\/auth\/confirm\?token=([^\s]+)/)
+      return confirmInvite(email, role)
+    }
+    const confirmInvite = async (email, role) => {
+      const message = mails.findLast(mail => [mail.to].flat().includes(email))
+      const link = String(message?.text).match(/http[^\s]+\/auth\/confirm\?token=([^\s]+)/)
+      assert.ok(link, 'An invitation arrives at the selected mailbox')
       const confirmed = await request('/auth/confirm', { method: 'POST', as: '', body: { token: decodeURIComponent(link[1]) } })
       assert.equal(confirmed.status, 303, await confirmed.text())
       const cookie = confirmed.headers.getSetCookie().map(v => v.split(';')[0]).join('; ')
@@ -192,7 +197,7 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
       mf = new Miniflare(options(Number(new URL(origin).port)))
       await mf.ready
       db = await mf.getD1Database('DB')
-    }, request, send, command, state, invariant, person, owner: () => owner, async close() { await mf.dispose(); await rm(root, { recursive: true, force: true }) } }
+    }, request, send, command, state, invariant, person, confirmInvite, owner: () => owner, async close() { await mf.dispose(); await rm(root, { recursive: true, force: true }) } }
   } catch (error) {
     await mf.dispose().catch(() => {}); await rm(root, { recursive: true, force: true }).catch(() => {})
     throw error

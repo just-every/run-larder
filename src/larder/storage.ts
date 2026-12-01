@@ -11,6 +11,7 @@ import { erasureStatements, type ErasurePlan } from './audit-erasure'
 import { collections, type Actor, type Context, type State } from './model'
 
 export const roleSql = `CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='roles' AND id=o.id) THEN (SELECT json_extract(data,'$.role') FROM larder_records WHERE kind='roles' AND id=o.id) WHEN o.role='owner' THEN 'owner' ELSE 'viewer' END`
+export const activePeopleSql = `SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`
 
 // True only while this exact session is live, its operator active and unchanged,
 // and the operator still holds the role, scope and custom role the command was checked against (GOV-001).

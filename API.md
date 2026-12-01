@@ -887,8 +887,8 @@ bounded and never claims that an unsearched recovery is impossible.
 and `reason`. It adopts only the exact retained option under existing independent
 CAP-005 authority and GOV-009 signatures. Signatures for different options cannot
 combine. All current inputs and live people are rechecked before atomic booking.
-A new demand, stock or calendar trigger remains a human review even when an
-automatic grant exists; alternate machine choices always require human approval.
+A new demand, stock or calendar trigger still leaves a comparison for review.
+Alternate-machine choices remain outside the separate automatic grant door.
 Customer promise amendments and spending retain their separate sales and buyer
 authorities. JSON and CSV archives retain every option, selection and booking;
 restore executes nothing.
@@ -913,8 +913,12 @@ fresh preparation before option adoption. Classification,
 digests, facts and person-decision fields supplied by a caller are refused,
 including nested fields. Current scope and cost redaction also apply to saved
 outcomes and replay. Archived classifications and attribution are history, never
-new authority. Company-policy execution, autonomous consequential execution and
-recovery execution through the shared MCP door remain unqualified.
+new authority. Through `/mcp`, `larder.schedule.adopt` runs this command for an
+authorized sponsor against an exact, feasible event option. Company policy can
+hold it for named approval or allow the agent to book directly. Native schedule
+signature requirements still apply. The plan and booking retain `agentDecision`
+with the agent, sponsor, command, operation, and actual policy approvers.
+See [Company agents](docs/company-agents.md) for MCP inputs and readback.
 
 
 ### Exact batch variance and pick waves

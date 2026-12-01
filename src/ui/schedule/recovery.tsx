@@ -73,6 +73,7 @@ export function ScheduleRecovery({larder,plan}:{larder:Larder;plan:any}) {
         {p.status==='review'&&approvers&&s.actor.role!=='owner'&&s.actor.id===p.preparedBy&&<p>A different person must approve or decline what you prepared.</p>}
         {p.status==='review'&&approvers&&(s.actor.role==='owner'||s.actor.id!==p.preparedBy)&&<Form submit={`Decline ${p.name}`} busy={larder.busy} onSubmit={d=>larder.run('schedule.reject',{planId:p.id,version:p.version,reason:text(d,'reason')})}><Area label={`Decline reason for ${p.name}`} name="reason" /></Form>}
         {p.status==='adopted'&&<p>{p.after.operations.length} named resource bookings retained. Customer dates, spend and stock unchanged.</p>}
+        {p.agentDecision&&<p>Booked by {p.agentDecision.agent.name} for {p.agentDecision.for.name}.{p.agentDecision.policyApprovers.length>0&&` Company policy approval: ${p.agentDecision.policyApprovers.map((person:{name:string})=>person.name).join(', ')}.`}</p>}
       </details>)}
     </Card>
   </>

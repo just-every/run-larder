@@ -1,7 +1,6 @@
-// Delegated bookings execute under a live grant authorizer, independently of
-// the person recording the event. Every guard shares the business write batch.
+// Booking authority and live qualifications are checked in the business write batch.
 import { type Context, type State } from '../model'
-import { roleSql } from '../storage'
+import { activePeopleSql, roleSql } from '../storage'
 
 export const newBookings = (c: Context, before: State) => c.s.scheduleBookings.filter(b => b.status === 'active' && !before.scheduleBookings.some(old => old.id === b.id))
 
@@ -12,6 +11,11 @@ export function bookingGuards(db: D1Database, c: Context, before: State): D1Prep
     ...(booking.automatic ? [
       db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM larder_records g WHERE g.kind='scheduleGrants' AND g.id=? AND g.version=? AND json_extract(g.data,'$.status')='active' AND json_extract(g.data,'$.approvedBy')=? AND julianday(json_extract(g.data,'$.expiresAt'))>julianday('now') AND json_extract(g.data,'$.protectionVersion')=(SELECT version FROM larder_records WHERE kind='schedulePolicies' LIMIT 1)) AND EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active' AND ${roleSql} IN ('owner','manager','planner')) AND julianday(?)>=julianday('now') THEN 1 ELSE 0 END)`)
         .bind(crypto.randomUUID(), booking.grantId, booking.grantVersion, booking.approvedBy, booking.approvedBy, booking.asOf),
+    ] : []),
+    ...(booking.agentDecision ? [
+      db.prepare(`INSERT INTO larder_guard(id,ok) SELECT ?,CASE WHEN clock<=julianday(?) AND date(clock)=? AND
+        (SELECT json_group_array(json_object('id',id,'name',name,'role',role)) FROM (${activePeopleSql} ORDER BY o.id))=? THEN 1 ELSE 0 END
+        FROM (SELECT julianday('now') AS clock)`).bind(crypto.randomUUID(), booking.asOf, c.now.slice(0,10), JSON.stringify(c.people?.slice().sort((a,b)=>a.id.localeCompare(b.id)))),
     ] : []),
   ])
 }

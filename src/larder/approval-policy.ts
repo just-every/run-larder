@@ -118,12 +118,20 @@ export function policyFor(c: Context, category: string, measure: () => bigint | 
 type Gate = { pending: Row } | { signatureIds: string[]; override: Row['override']; seat: string; consume: (byId: string) => void }
 type Decision = { category: string; subjectKind: string; subject: Row; measure: () => bigint | null; permitted: Role[]; preparedBy?: string; terms?: Record<string, unknown>; p: any }
 
+function liveSignatures(c: Context, o: Decision) {
+  const terms = canonicalJson(o.terms ?? null)
+  return c.s.approvalSignatures.filter(x => x.subjectKind === o.subjectKind && x.subjectId === o.subject.id && x.category === o.category && canonicalJson(x.terms ?? null) === terms && signatureStatus(c.s, x, c.now, c.people ?? []) === 'valid')
+}
+
+export function requiresPersonSignature(c: Context, o: Decision) {
+  return !!policyFor(c, o.category, o.measure) || liveSignatures(c, o).length > 0
+}
+
 // Null when no policy applies: the door keeps its single-approver behaviour. A decision that
 // already holds a valid signature completes under the policy it began under, so changing a
 // threshold, signature count or lifetime takes effect on the next decision, never mid-decision.
 export function gate(c: Context, o: Decision): Gate | null {
-  const terms = o.terms ?? null, same = canonicalJson(terms as any)
-  const live = c.s.approvalSignatures.filter(x => x.subjectKind === o.subjectKind && x.subjectId === o.subject.id && x.category === o.category && canonicalJson((x.terms ?? null) as any) === same && signatureStatus(c.s, x, c.now, c.people ?? []) === 'valid')
+  const terms = o.terms ?? null, live = liveSignatures(c, o)
   const begun = live[0], hit = policyFor(c, o.category, o.measure)
   if (!hit && !begun) return null
   const policy = begun ? { id: begun.policyId, version: begun.policyVersion, signatures: begun.signaturesRequired ?? hit?.policy.signatures ?? 2, expiryMinutes: begun.expiryMinutes ?? hit?.policy.expiryMinutes ?? 1440 } : hit!.policy

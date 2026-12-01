@@ -181,11 +181,11 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf8dde198045854162e7bb1b28b3a30db53d8cfd2cc27f96528fcbc56dbc7169",
+      "sha256": "6b7886bf813ffbf29f35703cdeadaef80855f88db33eac715b9fcd0ba1c53c36",
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "27ac9f429197d34de37ae46003f5425e4f12062b0dd4629fb99398448f85c89d",
+      "sha256": "1b0eb1b9d513a159b93cbe6aea8a6df75f102a01e3ffc0363f33116ff1fdf5ff",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "eb3e4ae69714b81681145b6c250795173aef9d3431ae3bbb9f298d4646ce4d9d",
+      "sha256": "7a269cb0665e7587016d33bf1741f635ca7e4647de2e21d5e1236fc1d5fc65a7",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "19245fede43f3dc14e9c738065327b3c262de59c9cd0ba99ef22695a134836a8",
+      "sha256": "85744dd3db2bb8e70fe457b264dea8028fc0d4641d31bba63fa9670534f4ddd4",
       "executable": false
     },
     "DEMO.md": {
@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/company-agents.md": {
-      "sha256": "230b0986f6ca81a72155f6501080049bcd6aaebe4c3e885715223223c9010a9d",
+      "sha256": "723f1c59a55973326ea37919842a423138e73573fb9c55c15057334d3979eda0",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -253,7 +253,7 @@
       "executable": false
     },
     "docs/contract/OPERATING-DETAILS.md": {
-      "sha256": "17553c13373f6b4fbfadece6b7c7d382624c4c4e5b23914aa29c5a23030b56d1",
+      "sha256": "84ccc3c362be07227fdd371d467f9ca4dd247278d652c3948931f7f0a5924048",
       "executable": false
     },
     "docs/contract/SOURCE-FORMATS.md": {
@@ -1597,7 +1597,7 @@
       "executable": false
     },
     "src/agent-door/tools.ts": {
-      "sha256": "df5298711b0607a3ba7a078307b66c5243c447e2cb4a102c6b351739e174fe91",
+      "sha256": "aa76a421a15d626e21a7f32e5745d4ba6c87d8b366f045a4ef32c542db947b37",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -1789,11 +1789,11 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "cb4c874b3a3438c9afc5769d5f4d8bc9d2cefc1d0c0e5a1b064b118fb5ccfbc3",
+      "sha256": "8329320ab7be47d6bae40bfb8fba4f716aa0724a3f30cf9fc36b9f9f0ac64073",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
-      "sha256": "ec7bae11cc1ee4a05acba104b1dc92e43cbd433d34d7542dc087d88c78968f5b",
+      "sha256": "5b58597dd2f6c430adf162defa66c00f5bdf0723831a463e02a08f5b2352205d",
       "executable": false
     },
     "src/larder/archive-csv.ts": {
@@ -2285,11 +2285,11 @@
       "executable": false
     },
     "src/larder/scheduling/booking-guards.ts": {
-      "sha256": "e0e63a7206ff8473f0a498594f910973d6c1dd5039cc268a1e99d07a8c8220cf",
+      "sha256": "266a5306248420a64d916b597c620652c2fc42b2bb5c91cd9d054e0772bb3810",
       "executable": false
     },
     "src/larder/scheduling/booking.ts": {
-      "sha256": "f2b97c03433f03d14e73d53066f88962ede0d79d5f1015e213ae8333e8b6c5f6",
+      "sha256": "ddb67dfde6051a36c53a88219e71ec80e0b91063db8c9f89137519622538ce7e",
       "executable": false
     },
     "src/larder/scheduling/calendars.ts": {
@@ -2325,7 +2325,7 @@
       "executable": false
     },
     "src/larder/scheduling/recovery-classification.ts": {
-      "sha256": "540e3a3fdc308e97de330272b37e03e8b47771d734a6f0d13357a28c89d79279",
+      "sha256": "6d4e69ffaa747056ea6b130601758ede3ede8db5f6c573bee5d36e7074d296ea",
       "executable": false
     },
     "src/larder/scheduling/recovery-options.ts": {
@@ -2333,7 +2333,7 @@
       "executable": false
     },
     "src/larder/scheduling/recovery.ts": {
-      "sha256": "f04ec05206df181dc8a2c89ab4abde6098ea488fd079e23a4b7d24759f9133c7",
+      "sha256": "614b541b18d1105a859e7e7afc9bac68aef97cfee19e7eea27ec32fbd035d096",
       "executable": false
     },
     "src/larder/scheduling/reschedule.ts": {
@@ -2373,7 +2373,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "815cad5af85c61abef62c354c86c2919508f6b6ca3e9cfb156f334549f0fa323",
+      "sha256": "ecb7d19de517a8c5e9ed0a8977ab78eddd791d2bca20e5367d60a82315b60abf",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -5073,7 +5073,7 @@
       "executable": false
     },
     "src/ui/schedule/recovery.tsx": {
-      "sha256": "6643914a75935fa3c4c9f8980c48d617109231323f00cc81a45c4ade5ea3f639",
+      "sha256": "3aab13fd39b19bcf24fcb78ef1428f31af5e191cfb51cafbebfab13f216f9921",
       "executable": false
     },
     "src/ui/schedule/reschedule.tsx": {
@@ -5200,6 +5200,14 @@
       "sha256": "e7c65dcd1433a39e5cbd741d26d6bfcae6d9f05e26f3ca42e6d701357ce3a4d6",
       "executable": false
     },
+    "tests/agent-recovery-fixtures.mjs": {
+      "sha256": "3653c3f37e8747600eb1bdfd123dd77fc6dd32728a3cce66ec7498634f777de0",
+      "executable": false
+    },
+    "tests/api/agent-recovery.test.mjs": {
+      "sha256": "c7a5a2e4cd4194868319f8ca89906d92c63b4311f368605cde9bd508991d54da",
+      "executable": false
+    },
     "tests/api/audit-retention.test.mjs": {
       "sha256": "4a3358155e428613011cb545c5b6bb94045e92ba9ebc24b5f682105166552b46",
       "executable": false
@@ -5265,7 +5273,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "8a4fd9060e0f3e509f206318dd3a8316e3dd62f0b60f143620ad867d02cbf30c",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5313,7 +5321,7 @@
       "executable": false
     },
     "tests/api/recovery-fixture.mjs": {
-      "sha256": "350284d1d127c0c56134f29dc3118012f94681ecdcf65ec8aff40d0023685ffe",
+      "sha256": "40cbc8a80a9ab4cd106ac1bdd1213173906938cb2aa02e7888f42d393f0a5d28",
       "executable": false
     },
     "tests/api/resource-fixture.mjs": {
@@ -5361,7 +5369,7 @@
       "executable": false
     },
     "tests/api/worker.ts": {
-      "sha256": "9d74b2c483b69fadc5c0a9c924053296b38d955cd9225f8ee8a7efcf924afa21",
+      "sha256": "4b529a7e44e99889612f6bab53e83f7147899d467e4ba93b5ca8508bbafeb981",
       "executable": false
     },
     "tests/browser/approvals.spec.ts": {

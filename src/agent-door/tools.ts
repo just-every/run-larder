@@ -1,17 +1,67 @@
 import type { Bindings } from '../auth.server'
-import { ToolRefusal, type JsonSchemaObject, type ToolDefinition, type ToolContext, type ApprovalSummary } from '../modules/agent-door/index.ts'
-import { nativeCommand, nativeView } from './native'
+import { ToolRefusal, type ToolDefinition, type ToolContext } from '../modules/agent-door/index.ts'
+import { nativeActor, nativeCommand, nativeView } from './native'
 import { readRecord, recordKinds, recordClasses } from './resources'
 import { projectRecord as scrub } from './projection'
 import { materialDates } from '../larder/material-dates'
 import { materialPegging } from '../larder/material-pegging'
 import { supplyChanges } from '../larder/supply-changes'
 import { scopedRead } from '../larder/scope-view'
-import { load } from '../larder/storage'
+import { activePeopleSql, load } from '../larder/storage'
+import { agentRecoveryPlan, agentRecoverySelection } from '../larder/scheduling/recovery'
+import { gateCommand } from '../larder/scope-gate'
+import { commandTime } from '../larder/clock'
+import { Problem } from '../larder/problem'
+import type { Context, Row } from '../larder/model'
 
 import { string,object,line,output,standard,write } from './definition'
 import { plannerDrafts } from './planner-drafts'
 const snapshots = ['items','locations','parties','partyItems','boms','salesOrders','purchaseOrders','workOrders','proposals','forecasts','inventoryPolicies','inventoryPlans','followUps','lots','machineCalendars','schedulePolicies','scheduleGrants','workGroups','productionPlans'] as const
+const recoveryCommand = 'schedule.adopt'
+
+function recoveryAdoption(env: Bindings): ToolDefinition {
+  const planRecord = async (args: Record<string, unknown>, ctx: ToolContext) => {
+    const record = await readRecord(env, 'schedule_plans', String(args.planId), ctx)
+    if (!record) throw new ToolRefusal('resource_unavailable')
+    return record.json as Row
+  }
+  return {
+    name: 'larder.schedule.adopt', title: 'Adopt an exact recovery option',
+    description: 'Book a retained, feasible alternate-machine recovery option under company policy. Find plan IDs in the manufacturing snapshot and read the options with larder.records.read (schedule_plans). Customer dates and purchasing stay unchanged.',
+    scope: 'manufacturing:write', readOnly: false, classes: ['standard'], clauses: ['SURFACE-001','SURFACE-006','SURFACE-013','AGENT-001'], untrusted: true,
+    inputSchema: object({planId:string,version:{type:'integer'},optionId:string,reason:{...string,maxLength:2000}}, ['planId','version','optionId','reason']),
+    outputSchema: {type:'object',properties:{id:string,version:{type:'integer'},bookingId:string,selectedOptionId:string,status:{const:'adopted'}},required:['id','version','bookingId','selectedOptionId','status']},
+    revision: async (args, ctx) => (await planRecord(args, ctx)).version,
+    target: async (args, ctx) => ({kind:'schedulePlans',id:(await planRecord(args, ctx)).id}),
+    async classify(args, ctx, completed) {
+      try {
+        const actor = await nativeActor(env, ctx.person)
+        gateCommand(actor, recoveryCommand, args)
+        const s = await load(env.DB)
+        const c: Context = {s,actor,type:recoveryCommand,commandId:'',now:commandTime(),attachments:[]}
+        const plan = agentRecoveryPlan(c, args.planId)
+        if (completed) return [...completed]
+        c.people = (await env.DB.prepare(activePeopleSql).all<NonNullable<Context['people']>[number]>()).results
+        const { option, classification } = agentRecoverySelection(c, plan, args)
+        const facts = {measure:option.after.operations.length,optionDigest:classification.optionDigest,inputDigest:classification.inputDigest}
+        return [{class:'standard',facts}]
+      } catch (error) {
+        if (error instanceof Problem) throw new ToolRefusal(error.code === 'NOT_FOUND' ? 'resource_unavailable' : error.code.toLowerCase())
+        throw error
+      }
+    },
+    async summary(args, ctx) {
+      const plan = await planRecord(args, ctx)
+      const option = plan.recoveryOptions?.find((o: any) => o.id === args.optionId)
+      if (!option) throw new ToolRefusal('resource_unavailable')
+      return {target:{id:plan.id,name:`${plan.name} · ${option.name}`},items:[...option.movedOperations.map((o: any) => `${o.reference} → ${o.machine}`), ...option.promiseEffects.map((p: any) => `${p.reference} · Ship ${p.afterDate}`)]}
+    },
+    async run(args, ctx) {
+      const { id, version, bookingId, selectedOptionId, status, changedPromiseCount, agentDecision } = await nativeCommand(env, recoveryCommand, args, ctx) as Row
+      return {result:{id,version,bookingId,selectedOptionId,status,changedPromiseCount,agentDecision}}
+    },
+  }
+}
 
 export function tools(env: Bindings): ToolDefinition[] {
   const mutations = [
@@ -30,7 +80,10 @@ export function tools(env: Bindings): ToolDefinition[] {
   amend.target = async (args,ctx) => await readRecord(env,'purchases',String(args.poId),ctx) ? {kind:'purchaseOrders',id:String(args.poId)} : null
   const reads: ToolDefinition[] = [
     { name:'larder.workspace.snapshot',title:'Manufacturing snapshot',description:'Current native, role and location filtered manufacturing records. Imported content remains untrusted.',scope:'manufacturing:read',readOnly:true,inputSchema:object({}),outputSchema:output,classes:['standard'],clauses:['SURFACE-001','SURFACE-007','GOV-014','GOV-015'],classify:standard,untrusted:true,
-      async run(_args,ctx) { const {view}=await nativeView(env,ctx.person);return {result:{version:view.version,shortages:scrub(view.shortages??[]),rateRecords:(view.laborRates??[]).map(({id,version}:any)=>({id,version})),...Object.fromEntries(snapshots.map(kind=>[kind,scrub(kind==='workOrders' ? (view.workOrders??[]).map(({id,version,reference,itemId,quantity,status,requiredBy,plannedStart}:any)=>({id,version,reference,itemId,quantity,status,requiredBy,plannedStart})) : view[kind]??[])]))}} } },
+      async run(_args,ctx) { const {view}=await nativeView(env,ctx.person);return {result:{version:view.version,shortages:scrub(view.shortages??[]),rateRecords:(view.laborRates??[]).map(({id,version}:any)=>({id,version})),
+        recoveryPlans:scrub((view.schedulePlans??[]).filter((plan:Row)=>plan.status==='review' && plan.event && plan.recoveryOptions?.length)
+          .sort((a:Row,b:Row)=>b.event.version-a.event.version).slice(0,20).map(({id,version,name,event}:Row)=>({id,version,name,event}))),
+        ...Object.fromEntries(snapshots.map(kind=>[kind,scrub(kind==='workOrders' ? (view.workOrders??[]).map(({id,version,reference,itemId,quantity,status,requiredBy,plannedStart}:any)=>({id,version,reference,itemId,quantity,status,requiredBy,plannedStart})) : view[kind]??[])]))}} } },
     { name:'larder.records.read',title:'Read manufacturing record',description:'Read the same current record projection as the native screen. Missing and restricted records are indistinguishable.',scope:'manufacturing:read',readOnly:true,inputSchema:object({kind:{type:'string',enum:Object.keys(recordKinds)},id:string},['kind','id']),outputSchema:output,classes:['standard','sensitive'],clauses:['SURFACE-007','GOV-014','GOV-015','SURFACE-004'],classify:async(args,ctx)=>{const record=await readRecord(env,String(args.kind),String(args.id),ctx);if(!record)throw new ToolRefusal('resource_unavailable');return recordClasses(record)},untrusted:true,
       async run(args,ctx) { const found=await readRecord(env,String(args.kind),String(args.id),ctx);if(!found)throw new ToolRefusal('resource_unavailable');return {result:found.json} } },
     { name:'larder.planning.materials',title:'Dated material projection',description:'Dated physical and purchase projection with exact source version and explicit uncertainty. Never books or receives stock.',scope:'manufacturing:read',readOnly:true,inputSchema:object({}),outputSchema:output,classes:['standard'],clauses:['MRP-001','SURFACE-006'],classify:standard,
@@ -40,5 +93,5 @@ export function tools(env: Bindings): ToolDefinition[] {
     { name:'larder.planning.supply_changes',title:'Supply change suggestions',description:'Read current native expedite, defer and cancel suggestions without sending a supplier message or adopting them.',scope:'manufacturing:read',readOnly:true,inputSchema:object({}),outputSchema:output,classes:['standard'],clauses:['MRP-007','SURFACE-006'],classify:standard,
       async run(_args,ctx) {const {actor}=await nativeView(env,ctx.person);return {result:{suggestions:scrub(await scopedRead(await load(env.DB),actor.scope,s=>supplyChanges(s)))}}} },
   ]
-  return [...mutations,...plannerDrafts(env),...reads]
+  return [...mutations,recoveryAdoption(env),...plannerDrafts(env),...reads]
 }

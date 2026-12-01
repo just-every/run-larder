@@ -1,5 +1,5 @@
-// Classification describes the bounded native recovery action; it grants no
-// authority. Company-policy execution remains a separate, unqualified door.
+// Classification describes the bounded recovery action. Native role, schedule
+// signatures and MCP company policy govern authority separately.
 import { activeBom } from '../bom'
 import { fail } from '../problem'
 import { type Context } from '../model'
@@ -36,7 +36,7 @@ export function recoveryClassification(c: Context, option: any, inputDigest: str
 // Only the command identifiers and reviewed choice come from the caller.
 // Reject supplied server facts even when they happen to match the readback.
 export function refuseRecoveryFacts(payload: any) {
-  const serverFields = new Set(['classification', 'classes', 'riskClass', 'riskClasses', 'facts', 'consequences', 'actionClassification', 'consequenceFacts', 'decisionClassification', 'personDecision', 'optionDigest', 'inputDigest'])
+  const serverFields = new Set(['classification', 'classes', 'riskClass', 'riskClasses', 'facts', 'consequences', 'actionClassification', 'consequenceFacts', 'decisionClassification', 'personDecision', 'agentDecision', 'optionDigest', 'inputDigest'])
   const supplied = (value: any): boolean => value && typeof value === 'object' && Object.entries(value).some(([key, child]) => serverFields.has(key) || supplied(child))
   if (supplied(payload)) fail('AUTHORITY', 'Recovery classification and consequence facts are computed by the server.')
 }
