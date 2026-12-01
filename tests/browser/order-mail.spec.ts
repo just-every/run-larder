@@ -34,6 +34,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
   ]) {
     await page.setViewportSize({ width: name === 'quote' ? 1440 : 390, height: 1000 })
     await page.goto(origin + '/app' + url)
+    await page.reload()
     const review = page.getByRole('button', { name: `Review ${name} email`, exact: true })
     const send = page.getByRole('button', { name: `Send ${name}`, exact: true })
     if (name === 'purchase order') {
