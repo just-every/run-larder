@@ -193,7 +193,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "02f89f7c9a110e41ebe5e51a24d5f861aa0074b62705ee651f43f7f56526fcd8",
+      "sha256": "bec7c775c00784fe7521fe7a090ff7afaab7ffce4582df27f43c4ebab13d2157",
       "executable": false
     },
     "API.md": {
@@ -729,7 +729,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "cf4e2f80d66f71dec23050befea8a062e5389510fab1fc092296ca8da2d4ca12",
+      "sha256": "bb3ce069672509c78cca543d7494aa27694bc841f0e6651b899dafdc4e55ed4a",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -765,7 +765,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "da385e6614672f94e9ad0213d3e5467c3557362d319fd2c3aca2d0b0d16ee54a",
+      "sha256": "53c9a0f94604878e77b975e9c2d1167cd5709bbead9947d98684009754b31c3f",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {

@@ -33,6 +33,9 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If automatic Node or pnpm acquisition fails, use the exact pins on PATH as
+shown in [RUN-LOCALLY.md](RUN-LOCALLY.md#when-pinned-tool-downloads-fail), then
+retry `rer dev` from the same checkout.
 
 ## Run it locally
 
@@ -85,10 +88,7 @@ first if it should be restored, and import only into an empty destination.
 Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
 
 Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. Stop `dev` with
+mailbox. No external email is sent. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
@@ -111,9 +111,10 @@ flags, private state, deployment inputs and remote limitations.
 
 ## Work on this foundation
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and local development
-outbox mail. It has no product domain or background jobs.
+Choose and verify the edition UX before adding product functionality.
+Larder includes the operational domain in `src/larder/`, native owner/operator
+auth, D1 and local development mail suppression. Use the Larder contract and
+API to distinguish shipped workflows from targets.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
@@ -126,8 +127,8 @@ Keep actual Queue/Cron handlers and named Worker exports in `src/server.ts`
 when adding those capabilities. The dispatcher only selects HTTP ownership; it
 does not authenticate or catch failures.
 
-`setup` builds, applies auth/outbox migrations, prepares the explicit first
-owner, checks an ordinary sign-in message and stops its temporary Worker. `dev`
+`setup` builds, applies migrations, prepares the explicit first owner and stops
+its temporary Worker. `dev`
 serves actual Vite HMR with the same auth and data. Managed foreground servers
 remain active in their first invocation; compatible repeated invocations reuse
 the server and exit. Stop before build or verification.

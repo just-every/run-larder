@@ -31,7 +31,18 @@ Git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -
 This edition is runnable after composition. From the composed edition's
 checkout root, `rer dev` alone launches it for review: it installs pinned
 dependencies, sets up a local owner on a free port, starts the real app and
-prints `RER_READY` and a sign-in link. To install for a real owner, run the
+prints `RER_READY` and a sign-in link. For a checkout you already have, run:
+
+```sh
+# If rer is missing, with Node 22 or later already available:
+npx -y @runeditrun/rer cli install
+export PATH="$HOME/.local/bin:$PATH"
+rer dev
+```
+
+If the pinned tool downloads fail but npm is reachable, use the
+[exact-version npm fallback](RUN-LOCALLY.md#when-pinned-tool-downloads-fail)
+and retry `rer dev` in the same checkout. To install for a real owner, run the
 verbs yourself:
 
 ```sh
@@ -81,8 +92,8 @@ then refresh about every 15 seconds while waiting. Package mode has no queue sta
 Use the setup prompt instead of `--owner-email` when entering the real owner
 mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
 signed in as the owner. No external email is sent. `dev` serves
-live editing with HMR and stays in the foreground on its first invocation; a
-compatible repeated invocation reuses the server and exits. Stop `dev` with
+live editing with HMR. It stays in the foreground in an interactive terminal
+and detaches when run without a terminal, unless overridden by a flag. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
