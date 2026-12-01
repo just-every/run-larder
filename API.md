@@ -596,6 +596,34 @@ restore reproduces linked supply without reconnecting or replaying commands.
 Material-feasible WIP, future safety floors and supplier calendars remain open.
 
 
+## Emailing quotes and approved purchase orders (BUY-007, partial)
+
+Use `GET /api/larder/order-mail/quote/<orderId>` or
+`GET /api/larder/order-mail/purchase-order/<orderId>` to review the contact's
+current email address, subject and document. Then send
+`orderMail.send {kind, orderId, digest}` using the returned digest and an
+ordinary Larder command ID. Owners and managers can send both document types.
+Unrestricted sales staff can send open quotes and unrestricted buyers can send
+approved open POs. Sending leaves order, stock and supplier confirmation status
+unchanged. A changed document or recipient requires a fresh review.
+
+Use `party.email {partyId, version, email}` to correct the saved address in
+Settings → Items, contacts and locations. Owners and managers can update any
+active contact. Sales staff and buyers can update their respective contacts.
+
+The order screen and `orderMail` in the state response retain the reviewed HTML
+document and the attempt under the same role and scope checks as review.
+Development mail captures it in the local outbox.
+Configured providers receive the HTML and plain-text document, with an HTML
+attachment on transports that support it. Provider acceptance confirms
+submission only. A timeout or interrupted attempt stays unconfirmed. Identical
+command retries replay the recorded attempt. A new command for the same
+document and recipient is allowed only after a definite rejection or rate
+limit, even if an internal order edit changed the version. Quotes include
+pinned configuration choices. POs display selected supplier prices and terms
+in the supplier's currency, with totals by currency. Archives restore the
+document, attempt and command result as evidence without resubmitting mail.
+
 ## Native supplier terms and scheduled purchases (BUY-001)
 
 `GET /api/larder/purchasing/quotes?itemId=<id>&quantity=7&requiredBy=2026-11-15`

@@ -11,9 +11,10 @@ export type Channel = (typeof channels)[number]
 const rows = (s: State, k: Collection) => s[k].map(r => `${r.id}:${r.version}`).join()
 // What each channel owns: sales orders with their reservations, shipments and returns;
 // purchase orders and receipts; every stock movement; and the accountant handoff to the ledger.
+const mail = (s: State, kind: string) => s.orderMail.filter(r => r.kind === kind).map(r => r.id).join()
 const written: Record<Channel, (s: State) => string> = {
-  'sales-orders': s => [rows(s, 'salesOrders'), rows(s, 'orderChanges'), rows(s, 'shipments'), rows(s, 'returns'), s.reservations.filter(r => r.demandKind === 'sales').map(r => `${r.id}:${r.quantity}`).join()].join('|'),
-  'purchase-orders': s => [rows(s, 'purchaseOrders'), rows(s, 'receipts')].join('|'),
+  'sales-orders': s => [rows(s, 'salesOrders'), mail(s, 'quote'), rows(s, 'orderChanges'), rows(s, 'shipments'), rows(s, 'returns'), s.reservations.filter(r => r.demandKind === 'sales').map(r => `${r.id}:${r.quantity}`).join()].join('|'),
+  'purchase-orders': s => [rows(s, 'purchaseOrders'), mail(s, 'purchase-order'), rows(s, 'receipts')].join('|'),
   'stock-ledger': s => [s.movements.map(m => m.id).join(), rows(s, 'custodyLedger')].join('|'),
   'accounting-handoff': s => rows(s, 'handoffs'),
 }

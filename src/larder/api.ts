@@ -108,6 +108,7 @@ import { activeAlertPeople, alertRosterChanged, commit, commitAlertTick, load, r
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
 import { mrpeasyReview } from './mrpeasy/items'
+import { authorizeOrderMail, finishOrderMail, prepareOrderMail, reviewOrderMail } from './order-mail'
 import { get, type Actor, type Context, type Row } from './model'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
@@ -175,6 +176,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'business.save' && actor.role !== 'owner') forbidden('Only the owner configures the business identity.')
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
   if (type === 'so.taxEvidence' && !['owner', 'manager', 'sales'].includes(actor.role)) forbidden('Only sales or managers may record resale evidence.')
+  if (type === 'orderMail.send') authorizeOrderMail(actor, payload.kind)
   gateCommand(actor, type, payload)
   refuseCommercialFacts(type, payload)
   const acceptsQuote = type === 'so.confirm' && payload.optionId !== undefined
@@ -287,7 +289,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       refuseHidden(payload.changeId, visibleState(s, scopeOf(actor)).hidden)
     enforcePayload(c, payload)
     if (type === 'import.undo') enforceRetention(before, s, payload.importId)
-    let result: Row | undefined = roleCommand(c, type, payload)
+    if (type === 'orderMail.send') {
+      const replay = await saved(env.DB, commandId, digest, actor)
+      if (replay) return respond(replay)
+    }
+    const mail = type === 'orderMail.send' ? prepareOrderMail(c, payload) : undefined
+    let result: Row | undefined = mail?.result ?? roleCommand(c, type, payload)
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
     if (type === 'print.document') result = await printDocument(c, payload)
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
@@ -307,6 +314,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     try {
       const response = type === 'import.preview' && isKatanaCatalogue(result!) ? katanaReview(result!) : result
       const recorded = await commit(env.DB, c, before, type, digest, response, audit, erasure, alertPeople)
+      if (mail) return respond(await finishOrderMail(env, actor, commandId, mail))
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)
@@ -403,6 +411,8 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (detailResource) return json(publicDetail(await load(env.DB), actor, detailResource[1], detailResource[2]))
     if (path === '/retention/operator') return json(await operatorRetentionPreview(env.DB, await load(env.DB), actor, url.searchParams.get('operatorId')))
     if (path === '/retention/contact') return json(retentionPreview(await load(env.DB), actor, url.searchParams.get('partyId'), commandTime()))
+    const mailReview = /^\/order-mail\/(quote|purchase-order)\/([^/]+)$/.exec(path)
+    if (mailReview) return json(reviewOrderMail(await load(env.DB), actor, mailReview[1], mailReview[2]))
     if (path === '/state') { const s = await load(env.DB); return json(stateView(s, actor, { ...await people(env, actor), businessName: await larderBusinessPresentation(env).resolve('display_name','') })) }
     // GOV-001: a scoped member reads these through their scope (see scope-view.ts); the audit, archive, handoff,
     // imports and attachment doors need an unscoped person.

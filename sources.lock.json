@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "f71da26ecabc620b041c0f645cce959473e6cca02f2d8e50212e3438bf104b11",
+      "sha256": "2049b20ebfca0a75d201d1d0904f498e721ae97847e19476b73cde7af65272d5",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "64d8ca53fc11059c2a79411a4d926e2767e73b312b909ba5118fe64d3696a20b",
+      "sha256": "81698ba4214e0491a537aca7f115b70489572abe1fbabc0c2adf324d2708dea7",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "a4cb7d23df55e3c27e8ebd288d160f3439fbda303fbad05d7c2efa77cb7ed747",
+      "sha256": "be163b49ecb381b7da542799998afa2f11a320ed893525380a48996899c14411",
       "executable": false
     },
     "DEMO.md": {
@@ -1829,7 +1829,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "4649a7be7f33b4a7d53e1aec6b2f2baa8f879ea4d3355542989cb861edcf3b52",
+      "sha256": "ec664529625596094b8f2d1aa2c6a990e15a294499f822fa6110794838ac0867",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -1841,11 +1841,11 @@
       "executable": false
     },
     "src/larder/archive.ts": {
-      "sha256": "d8a30994b49d937ff572cce3e709e2d4a80fac75506696e18c654d0628ce15bc",
+      "sha256": "97907cf891cb483ef120a46e55db2d04bed427169bf43772ec934b13c522633f",
       "executable": false
     },
     "src/larder/attachments.ts": {
-      "sha256": "250f37292c11c1deedd334923db4e0e129973925fee0b074e251cde808756350",
+      "sha256": "2e4cbe180fce82f9c79fe8bf64cdba0df3d8f8586fd0164ad5cceac1556ec705",
       "executable": false
     },
     "src/larder/audit-erasure.ts": {
@@ -1857,7 +1857,7 @@
       "executable": false
     },
     "src/larder/audit.ts": {
-      "sha256": "e0c45535eb1751c9d6f06a41bc0478a4a93a0ce986ce8a98b670813a8dab6d99",
+      "sha256": "508b64363875acb7f859d70d4fc3a3acfd654db8cc81d8e12c0eb7e7c504abd8",
       "executable": false
     },
     "src/larder/availability.ts": {
@@ -1901,7 +1901,7 @@
       "executable": false
     },
     "src/larder/catalogue.ts": {
-      "sha256": "e8ff10cc53e695ca77622ddb2acc790f997644332d186bb215a40e11ad05f1fb",
+      "sha256": "4a921c53df41790079a06338ee2ba0a68284bedb63286c9388ed9170e70256c6",
       "executable": false
     },
     "src/larder/certificate-pack.ts": {
@@ -1917,7 +1917,7 @@
       "executable": false
     },
     "src/larder/change-events.ts": {
-      "sha256": "35514d0dc6524a1323553d9ae5b03ea5eea7e1734015a1733a0b650ee0790116",
+      "sha256": "dd667afe381acc4d059332c40ed36f3250cb4ff9bcf7046567c758dfdf38f811",
       "executable": false
     },
     "src/larder/clock.ts": {
@@ -1997,7 +1997,7 @@
       "executable": false
     },
     "src/larder/cutover-guard.ts": {
-      "sha256": "f1a8f295351359befcf09d285185f3302b1ed357122d6d26ceea459dc65b0d37",
+      "sha256": "314091bbeb449120a7c7d4e0703d12ac2863fe0ca2e3c814516b6a6f9cdf2355",
       "executable": false
     },
     "src/larder/cutover.ts": {
@@ -2169,7 +2169,7 @@
       "executable": false
     },
     "src/larder/model.ts": {
-      "sha256": "10e6ec171e69560fe76cf958031bf7bf16623a7412c002a02c60a329638366c6",
+      "sha256": "8fe111c844de9fb994b8ea2c07fff254595145a72170e6d9b149479a3a943f09",
       "executable": false
     },
     "src/larder/mrp.ts": {
@@ -2242,6 +2242,18 @@
     },
     "src/larder/order-changes.ts": {
       "sha256": "c0ed0bc1e728b5c4df533243618ff97096813b1962001e883f99fcd4961204e6",
+      "executable": false
+    },
+    "src/larder/order-mail-transport.d.mts": {
+      "sha256": "c8afae9f55e3e2a75affa4c4965505f4ba79594f8ca085a5617355f6e8a8c0ec",
+      "executable": false
+    },
+    "src/larder/order-mail-transport.mjs": {
+      "sha256": "b2a477a7c90d0d13b682ec415752787a357604bbeb22486894f4f62689024a29",
+      "executable": false
+    },
+    "src/larder/order-mail.ts": {
+      "sha256": "c85d2c5fa2b4e91162471989071329594cea4388589f9fd43b75bc321b9bcd8c",
       "executable": false
     },
     "src/larder/order-ranking.ts": {
@@ -2325,7 +2337,7 @@
       "executable": false
     },
     "src/larder/retention.ts": {
-      "sha256": "8c017ad606e650c3ac3e3fe903b065a0ee82b8c4b0aefe7e6d4946876842721a",
+      "sha256": "921e9dba93761ace9994d98996365afb58e57b69fcb036c1e20f975c1a973653",
       "executable": false
     },
     "src/larder/reversal.ts": {
@@ -2337,7 +2349,7 @@
       "executable": false
     },
     "src/larder/roles.ts": {
-      "sha256": "026b0c088f9ae78ab588c21b9a6f40a3528abc59e6462199568c10fee7a24f3d",
+      "sha256": "32dc6af63445f07627117e809184bdbfdbfdcaf3762ba543ee950506b97fa770",
       "executable": false
     },
     "src/larder/routing.ts": {
@@ -2465,7 +2477,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "c712f4e048d9bed70a4383bd11382ceff25653844e8f92c3f7e2e118725e0907",
+      "sha256": "725758a274de740819a654a0e4a0f313c1ba288e40602d8f3962b3a80e9d6a0f",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -2501,7 +2513,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "819fcb7e43d91906de9e868fb5ea1485affe71598971aded8b85bce177f0cec3",
+      "sha256": "d54910b542ed2da0707c2627ab3506d97e2598e02f8abc2088aa76da8bcef472",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -5065,7 +5077,7 @@
       "executable": false
     },
     "src/ui/make.tsx": {
-      "sha256": "13dc12f52b14a9dd35cd86e6b2001a0ad778274c0cac6e5f322e3410f2d12fbe",
+      "sha256": "bc81e7aa7bfb806893b2f54b22797bbc4f235bc344049102b2ac5989d9360f7b",
       "executable": false
     },
     "src/ui/more.tsx": {
@@ -5100,6 +5112,10 @@
       "sha256": "eb25d052c53419c5db0ebd5f8f855e8d92b1d00f217ec760c140576619938b87",
       "executable": false
     },
+    "src/ui/order-mail.tsx": {
+      "sha256": "a9a309e6e029050cdbdbadd5b2eb35a26f3134be35e6ac3b17ddd65f406ca9db",
+      "executable": false
+    },
     "src/ui/order-status.tsx": {
       "sha256": "1adc315f1011a777ab0b5222376be5adf0a7f655b4f30e96dd1ea33a2f64cc08",
       "executable": false
@@ -5109,7 +5125,7 @@
       "executable": false
     },
     "src/ui/orders.tsx": {
-      "sha256": "3f130acf20fbebc1e58b1d40097c5cbf513075818f5261ba99979beed3518b4f",
+      "sha256": "0ca2aa0353406d2eedb6efb78f0e630591625126ff9879407311f72458c81d98",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5217,7 +5233,7 @@
       "executable": false
     },
     "src/ui/setup.tsx": {
-      "sha256": "4e9df01efd7b623b402bf6906c729c1f4a589121fa5c8ddb7512cfcbe2ff2849",
+      "sha256": "0f3d1cd6fc19dfb174a7a62cb49dff4070c6ea3476a0a7b52e7246fde9de835f",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5241,7 +5257,7 @@
       "executable": false
     },
     "src/ui/styles/pages.css": {
-      "sha256": "e0c7bcf65d8b09d8d425dbac6c1e998c00d46b8713ec0702b328f592556f7258",
+      "sha256": "f7d8034dc449db627eba8c86b1816afe002a2564b853d21eb1ecea87cd4269b3",
       "executable": false
     },
     "src/ui/styles/schedule.css": {
@@ -5401,7 +5417,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "d3ce5e53657c9f36280f877592c9cb28498a88f19d84a6f66488d07a608aba44",
+      "sha256": "29e518f26c9dbeb644abaedf64a20318bb83e8f84677b44df4a1cbdbcf6cb700",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5442,6 +5458,10 @@
     },
     "tests/api/order-amendments.test.mjs": {
       "sha256": "774fa796bf39d5b4234e67b5fe3cd7da7268286adca585a7678b6044fef02c97",
+      "executable": false
+    },
+    "tests/api/order-mail.test.mjs": {
+      "sha256": "020518ec17b2a36d7854e0bd6e5c7f30f2ae0da2a1d139f39f22f18badf4eaa4",
       "executable": false
     },
     "tests/api/order-status.test.mjs": {
@@ -5630,6 +5650,10 @@
     },
     "tests/browser/order-amendments.spec.ts": {
       "sha256": "a5c31c3d9d536cf341ba4bf0030029ceef0db02af9904fb7acd7646c677368f6",
+      "executable": false
+    },
+    "tests/browser/order-mail.spec.ts": {
+      "sha256": "f0c5b7a0f1da292cc56309751c8e56206fb626fb17ea8db5c3a1217610282050",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {

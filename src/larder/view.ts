@@ -37,6 +37,7 @@ import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
 import { purchaseOrdersWithHiddenReceipts, reconcile, visibleState } from './scope-view'
 import { printDocumentView } from './labels'
+import { canAccessOrderMail } from './roles'
 
 export const movementView = (m: State['movements'][number]) => ({ ...m, quantity: format(m.quantity), unitCost: format(m.unitCost) })
 
@@ -79,6 +80,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   records.printRuns = []
   records.followUps = s.followUps.filter(f => f.source.kind !== 'import' || !hiddenImports.has(f.source.id))
   if (scopeOf(actor).locations !== null) records.cutovers = []
+  records.orderMail = s.orderMail.filter(mail => canAccessOrderMail(actor, mail.kind))
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   if (!canReadSupplierReplies(actor)) records.supplierReplies = []

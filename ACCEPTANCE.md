@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 36 | 29 | 151 |
+| Core | 86 | 37 | 28 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 49 | 29 | 164 |
+| Full target | 86 | 50 | 28 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -801,15 +801,15 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 
 #### BUY-007 — Supplier and customer communications
 
-Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** Larder sends approved POs, acknowledgments, RFQs, supplier ETA chases, customer quotes, sales-order confirmations, packing slips, invoices and promise notices by Base mail through Microsoft 365/Gmail or the configured delivery provider, each as the branded COST-007 document attached to the record. Threaded inbound replies and attachments are untrusted evidence, with delivery/failure/unknown outcomes and visible follow-up.
 
 **Acceptance.**
 1. Approve/send a PO, receive an ETA reply, preview its plan impact and approve an updated promise notice; email a quote, the order confirmation and a packing slip to the customer and read them on the order; a timeout remains uncertain and never becomes a false confirmation.
 
-**Evidence.** None.
-**Gap.** Supplier and customer communications workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/order-mail.test.mjs`; `tests/browser/order-mail.spec.ts`
+**Gap.** Sales and purchasing staff review the saved recipient and explicitly email current quotes and approved open POs through Base mail. Both orders retain the reviewed HTML document and submission status. The journeys cover local capture, provider timeout, unchanged-document retries and inert archive restore. Other outbound documents, COST-007 templates, inbound threading, the ETA reply to approved promise journey and asynchronous delivery confirmation remain open.
 
 #### BUY-008 — Allocation of accepted receipts to make-path demand
 

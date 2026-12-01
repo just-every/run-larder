@@ -1,4 +1,4 @@
-import { retainedChangeEvents, changeEventRestoreInsert, changeEventParams } from './change-events'
+import { changeEventRestoreInsert, changeEventParams } from './change-events'
 // The complete business archive and its restore into an empty installation.
 // Restore is one atomic write that also proves every stock position equals the
 // archived reconciliation; a mismatch writes nothing.
@@ -7,7 +7,7 @@ import type { Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { Problem, fail, forbidden } from './problem'
 import { positions } from './stock'
-import { authority, load } from './storage'
+import { authority, load, readState, stateQueries } from './storage'
 import { movementView } from './view'
 import { collections, type Actor } from './model'
 import { archiveContent, readArchiveRequest, currencyDeclarations, checkMigration } from './currency-migration'
@@ -29,8 +29,10 @@ const base64 = (bytes: ArrayBuffer | Uint8Array) => { let s = ''; for (const b o
 
 export async function archive(env: Bindings, actor: Actor) {
   if (!['owner', 'manager'].includes(actor.role)) forbidden('Only the owner or a manager can export the business archive.')
-  const s = await load(env.DB)
-  const [commands, attachments, people, historicalPeople, historicalRoles, currencyMigration, commandAgents, printAudit, printAuditErasures] = await env.DB.batch<any>([
+  // Take one snapshot so an in-flight send cannot appear in the command and
+  // attachment exports while missing from the records that prevent a resend.
+  const [meta, records, movements, reservations, commands, attachments, people, historicalPeople, historicalRoles, currencyMigration, commandAgents, printAudit, printAuditErasures, changeEvents] = await env.DB.batch<any>([
+    ...stateQueries(env.DB),
     env.DB.prepare('SELECT * FROM larder_commands ORDER BY created_at,id'),
     env.DB.prepare('SELECT * FROM larder_attachments ORDER BY created_at,id'),
     env.DB.prepare('SELECT id,display_name AS name FROM oa_operators ORDER BY id'),
@@ -40,7 +42,9 @@ export async function archive(env: Bindings, actor: Actor) {
     env.DB.prepare('SELECT * FROM larder_command_agents ORDER BY command_id'),
     env.DB.prepare("SELECT * FROM larder_audit WHERE command_type='print.document' ORDER BY seq"),
     env.DB.prepare("SELECT * FROM larder_audit_erasures e WHERE EXISTS (SELECT 1 FROM larder_audit a WHERE a.erasure_id=e.id AND a.command_type='print.document') ORDER BY e.at,e.id"),
+    env.DB.prepare('SELECT seq,data FROM larder_change_events ORDER BY seq'),
   ])
+  const s = readState([meta, records, movements, reservations])
   checkFunctionalMoney(s)
   const content = {
     format: FORMAT, version: s.version, currency: 'USD', precision: 6,
@@ -49,7 +53,7 @@ export async function archive(env: Bindings, actor: Actor) {
     ...(currencyMigration.results.length ? { currencyMigration: JSON.parse(currencyMigration.results[0].data) } : {}),
     movements: s.movements.map(m => ({ ...m, quantity: m.quantity.toString(), unitCost: m.unitCost.toString() })),
     reservations: s.reservations.map(r => ({ ...r, quantity: r.quantity.toString() })),
-    changeEvents: await retainedChangeEvents(env.DB),
+    changeEvents: changeEvents.results.map(r => ({ seq: r.seq, ...JSON.parse(r.data) })),
     commandAgents: commandAgents.results,
     printAudit: printAudit.results,
     printAuditErasures: printAuditErasures.results,

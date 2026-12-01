@@ -8,7 +8,7 @@ import { fail } from './problem'
 import { caseHumanRoleSql } from './follow-up'
 import { auditInsertSql, auditParams, type AuditEntry } from './audit'
 import { erasureStatements, type ErasurePlan } from './audit-erasure'
-import { collections, type Actor, type Context, type State } from './model'
+import { collections, type Actor, type Context, type Row, type State } from './model'
 
 export const roleSql = `CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='roles' AND id=o.id) THEN (SELECT json_extract(data,'$.role') FROM larder_records WHERE kind='roles' AND id=o.id) WHEN o.role='owner' THEN 'owner' ELSE 'viewer' END`
 
@@ -61,13 +61,20 @@ function doorAuthority(a: Actor) {
   }
 }
 
-export async function load(db: D1Database): Promise<State> {
-  const out = await db.batch<any>([
+export function stateQueries(db: D1Database) {
+  return [
     db.prepare('SELECT version FROM larder_meta WHERE id=1'),
     db.prepare("SELECT kind,data FROM larder_records ORDER BY kind,json_extract(data,'$.createdAt'),id"),
     db.prepare('SELECT * FROM larder_movements ORDER BY sequence'),
     db.prepare('SELECT * FROM larder_reservations ORDER BY rowid'),
-  ])
+  ] as const
+}
+
+export async function load(db: D1Database): Promise<State> {
+  return readState(await db.batch<any>([...stateQueries(db)]))
+}
+
+export function readState(out: D1Result<any>[]): State {
   const s = { version: out[0].results[0].version, movements: [], reservations: [] } as unknown as State
   for (const k of collections) s[k] = []
   for (const r of out[1].results) if ((collections as readonly string[]).includes(r.kind)) s[r.kind as (typeof collections)[number]].push(JSON.parse(r.data))
@@ -171,4 +178,27 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     db.prepare('DELETE FROM larder_guard'),
   ])
   return response
+}
+
+// Provider evidence can arrive after the sender's session expires. The
+// authority for submission was checked before the send; this batch only
+// records the outcome of that existing attempt and refreshes its replay.
+export async function recordOrderMailOutcome(db: D1Database, commandId: string, started: Row, outcome: {
+  status: string; provider: string | null; providerMessageId: string | null; code: string | null; outcomeAt: string
+}) {
+  const { id, version } = started
+  const values = [version + 1, outcome.status, outcome.provider, outcome.providerMessageId, outcome.code, outcome.outcomeAt]
+  const [, , , recorded] = await db.batch<{ result: string }>([
+    db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='orderMail' AND id=? AND version=?) AND EXISTS(SELECT 1 FROM larder_commands WHERE id=? AND type='orderMail.send' AND json_extract(result,'$.result.id')=?) THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), id, version, commandId, id),
+    db.prepare(`UPDATE larder_records SET version=?, data=json_set(data,
+      '$.version', ?, '$.status', ?, '$.provider', ?, '$.providerMessageId', ?, '$.code', ?, '$.outcomeAt', ?)
+      WHERE kind='orderMail' AND id=?`).bind(version + 1, ...values, id),
+    db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
+    db.prepare(`UPDATE larder_commands SET result=json_set(result,
+      '$.result.version', ?, '$.result.status', ?, '$.result.provider', ?, '$.result.providerMessageId', ?, '$.result.code', ?, '$.result.outcomeAt', ?,
+      '$.version', (SELECT version FROM larder_meta WHERE id=1))
+      WHERE id=? RETURNING result`).bind(...values, commandId),
+    db.prepare('DELETE FROM larder_guard'),
+  ])
+  return JSON.parse(recorded.results[0].result)
 }

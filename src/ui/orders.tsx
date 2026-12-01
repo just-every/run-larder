@@ -1,3 +1,4 @@
+import { OrderMail } from './order-mail'
 import { QuoteReview } from './quote-review'
 import { DocumentPreviewLink } from './document-preview'
 import { WavePicking } from './wave-picking'
@@ -239,6 +240,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
     <OrderAnswers key={order.id} s={s} orderId={order.id} />
     <OrderInvoices larder={larder} order={order} />
     <OrderTaxEvidence key={order.id} larder={larder} order={order} />
+    <OrderMail key={order.id} larder={larder} kind="quote" order={order} />
     <QuoteReview larder={larder} order={order} />
     <OrderChanges larder={larder} order={order} />
     <div className="split">

@@ -1,6 +1,6 @@
 import { fail, forbidden } from './problem'
-import { bump, get, list, oneOf, row, text, type Context, type Row } from './model'
-import { approvalDoor } from './scope'
+import { bump, get, list, oneOf, row, text, type Actor, type Context, type Row } from './model'
+import { approvalDoor, isScoped } from './scope'
 import { scopeClassification } from './scope-classification'
 
 // Larder roles. The owner holds every authority; an agent prepares drafts and
@@ -17,6 +17,14 @@ export type Role = (typeof roles)[number]
 export function allow(c: Context, permitted: Role[]) {
   if (c.actor.role === 'owner' || permitted.includes(c.actor.role as Role)) return
   forbidden()
+}
+
+export function canAccessOrderMail(actor: Actor, kind: string) {
+  return !actor.agentDoor && !isScoped(actor) && (
+    actor.role === 'owner' || actor.role === 'manager' ||
+    (kind === 'quote' && actor.role === 'sales') ||
+    (kind === 'purchase-order' && actor.role === 'buyer')
+  )
 }
 
 // A person approving must not be the one who prepared the record, unless the

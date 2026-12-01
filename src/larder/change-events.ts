@@ -152,8 +152,6 @@ function materialEligibility(s: State, itemId: string, lotId: string, on: string
 export const changeEventInsert = 'INSERT INTO larder_change_events(id,command_id,type,data) VALUES(?,?,?,?)'
 export const changeEventParams = (e: ChangeEvent) => [e.id, e.commandId, e.type, JSON.stringify(e)]
 export const changeEventRestoreInsert = 'INSERT INTO larder_change_events(seq,id,command_id,type,data) VALUES(?,?,?,?,?)'
-export const retainedChangeEvents = async (db: D1Database) => (await db.prepare('SELECT seq,data FROM larder_change_events ORDER BY seq').all<{ seq: number; data: string }>()).results.map(r => ({ seq: r.seq, ...JSON.parse(r.data) }))
-
 export async function changeEventQuery(db: D1Database, actor: Actor, params: URLSearchParams) {
   auditReader(actor)
   const integer = (key: string, fallback: number) => {

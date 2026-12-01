@@ -40,9 +40,9 @@ async function script(now, beforeCommit = false) {
         // Test-only barrier: interleave a second real HTTP command before the
         // first command's atomic batch. Production has no barrier or override.
         if (beforeCommit) builder.onLoad({ filter: /[/\\]larder[/\\]storage\.ts$/ }, async ({ path }) => {
-          const source = await readFile(path, 'utf8'), needle = '  await db.batch(['
+          const source = await readFile(path, 'utf8'), needle = '  await db.batch([\n    db.prepare(`INSERT INTO larder_guard'
           assert.equal(source.split(needle).length, 2, 'Instrument the one command batch')
-          const barrier = `  if (['member.scope', 'po.approve', 'so.changeApprove', 'receipt.create', 'alert.check'].includes(type)) await fetch('https://scope-commit.synthetic.invalid/', { method: 'POST', body: JSON.stringify({ type, commandId: c.commandId, stateVersion: before.version }) })\n`
+          const barrier = `  if (['member.scope', 'po.approve', 'so.changeApprove', 'receipt.create', 'alert.check', 'orderMail.send'].includes(type)) await fetch('https://scope-commit.synthetic.invalid/', { method: 'POST', body: JSON.stringify({ type, commandId: c.commandId, stateVersion: before.version }) })\n`
           return { contents: source.replace(needle, barrier + needle), loader: 'ts' }
         })
       } }] })
@@ -88,7 +88,7 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, mailLocal = false, mailEdge } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
@@ -104,11 +104,15 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     outboundRequests++
     if (['https://api.anthropic.com/v1/messages', 'https://openrouter.ai/api/v1/chat/completions'].includes(request.url) && modelEdge) return modelEdge(request)
     if (request.url !== 'https://api.resend.com/emails') return new Response('Unexpected outbound request', { status: 599 })
+    if (mailEdge && request.headers.has('idempotency-key')) {
+      const response = await mailEdge(request.clone())
+      if (response) return response
+    }
     mails.push(await request.json())
     return Response.json({ id: `test-${mails.length}` })
   }
   const sessionSecret = randomBytes(32).toString('hex'), devKey = randomBytes(32).toString('hex')
-  const mail = mailOff ? { MAIL_PROVIDER: 'none' } : {
+  const mail = mailLocal ? { MAIL_PROVIDER: 'development' } : mailOff ? { MAIL_PROVIDER: 'none' } : {
     MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'test-only-resend-key', MAIL_FROM: 'auth@example.test',
   }
   const bindings = () => ({ ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey })
