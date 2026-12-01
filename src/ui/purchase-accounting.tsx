@@ -92,14 +92,14 @@ function SupplierInvoice({ larder, po, bill, run }: {
         const original = originalTerms.find((term: any) => term.id === line.lineId)
         const ordered = line.poQuantity ?? original?.quantity, price = line.poUnitPrice ?? original?.unitPrice
         return <tr key={line.lineId}>
-        <td>{itemName(s, line.itemId)}<small>Line {i + 1} · {unitOf(s, line.itemId)}</small></td>
-        <td>{qty(line.quantity)} × {bill.currency} {line.unitPrice}</td>
-        <td>{ordered === undefined ? '—' : <>{qty(ordered)} × {poCurrency} {price ?? '—'}</>}</td>
-        <td>{qty(line.acceptedQuantity)}{line.receipts?.map((r, j) => <small key={j}>{r.reference} · {qty(r.quantity)}</small>)}</td>
-        <td>{qty(line.priorBilledQuantity)}{line.priorBills?.map(b => <small key={b.billId}>{b.reference} · {qty(b.quantity)}</small>)}</td>
-        <td>{qty(line.quantityVariance)}{line.orderQuantityVariance && line.orderQuantityVariance !== '0' && <small>{qty(line.orderQuantityVariance)} over approved PO quantity</small>}</td>
-        <td>{crossCurrency || line.priceVariance == null ? '—' : `${poCurrency} ${line.priceVariance}`}</td>
-      </tr>
+          <td>{itemName(s, line.itemId)}<small>Line {i + 1} · {unitOf(s, line.itemId)}</small></td>
+          <td>{qty(line.quantity)} × {bill.currency} {line.unitPrice}</td>
+          <td>{ordered === undefined ? '—' : <>{qty(ordered)} × {poCurrency} {price ?? '—'}</>}</td>
+          <td>{qty(line.acceptedQuantity)}{line.receipts?.map((r, j) => <small key={j}>{r.reference} · {qty(r.quantity)}</small>)}</td>
+          <td>{qty(line.priorBilledQuantity)}{line.priorBills?.map(b => <small key={b.billId}>{b.reference} · {qty(b.quantity)}</small>)}</td>
+          <td>{qty(line.quantityVariance)}{line.orderQuantityVariance && line.orderQuantityVariance !== '0' && <small>{qty(line.orderQuantityVariance)} over approved PO quantity</small>}</td>
+          <td>{crossCurrency || line.priceVariance == null ? '—' : `${poCurrency} ${line.priceVariance}`}</td>
+        </tr>
       })}
     </Table>
     <Details label="Invoice evidence and decisions" value={bill} s={s} />

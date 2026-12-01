@@ -284,6 +284,7 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
   await form.getByLabel('Invoice unit price for Supplier claim ' + tag, { exact: true }).fill('3')
   await fillProof(form); await submit('Capture invoice')
   const invoice = page.getByRole('region', { name: `Invoice synthetic-larder-${tag}-bill`, exact: true })
+  const viewport = page.viewportSize()!
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 })
     await expect(invoice.locator('td[data-label="Invoice"]')).toHaveText('10 × USD 3')
@@ -292,6 +293,7 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
     await expect(invoice.getByLabel(`Quantity variance on line 1, Supplier claim ${tag}`, { exact: true })).toBeVisible()
     await expect(invoice.getByLabel(`Price variance on line 1, Supplier claim ${tag}`, { exact: true })).toBeVisible()
   }
+  await page.setViewportSize(viewport)
   const resolveInvoice = async () => {
     const review = formFor('Resolve reviewed variances')
     await review.getByLabel(`Quantity variance on line 1, Supplier claim ${tag}`, { exact: true }).selectOption('accept')
@@ -335,14 +337,14 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
   await page.getByText('Match supplier credit', { exact: true }).click()
   form = formFor('Record credit')
   await form.getByLabel('Credit quantity', { exact: true }).fill('2')
-  await form.getByLabel('Credit amount', { exact: true }).fill('6')
+  await form.getByLabel('Credit amount', { exact: true }).fill('4')
   await form.getByLabel('Original approved bill', { exact: true }).selectOption(billId)
   await form.getByLabel('Credit reference', { exact: true }).fill('synthetic-larder-463')
   await fillProof(form); await submit('Record credit')
   po = await current()
   expect(po.supplierClaims[0].shipments.map((x: any) => x.quantity)).toEqual(['4'])
   expect(po.supplierClaims[0].replacements.map((x: any) => x.quantity)).toEqual(['2'])
-  expect(po.supplierClaims[0].credits.map((x: any) => [x.quantity, x.amount, x.billId])).toEqual([['2', '6', billId]])
+  expect(po.supplierClaims[0].credits.map((x: any) => [x.quantity, x.amount, x.billId])).toEqual([['2', '4', billId]])
   await page.goto(origin + '/app#stock')
   await page.getByLabel('Trace lot', { exact: true }).selectOption(po.supplierClaims[0].replacements[0].lotId)
   const genealogy = page.getByLabel('Lot trace results', { exact: true })
@@ -360,7 +362,7 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
   await expect(page.getByText('Supplier replacement receipt', { exact: true })).toBeVisible()
   const batch = (await (await page.request.get(origin + '/api/larder/state')).json()).handoffs.at(-1)
   const credit = batch.lines.find((l: any) => l.claimId === claimId)
-  await page.getByLabel('Acknowledged lines', { exact: true }).fill(`${credit.id},synthetic-larder-464,-6.00`)
+  await page.getByLabel('Acknowledged lines', { exact: true }).fill(`${credit.id},synthetic-larder-464,-4.00`)
   await page.getByRole('button', { name: 'Reconcile', exact: true }).click(); await settled(page)
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 })

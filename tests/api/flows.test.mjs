@@ -2333,6 +2333,9 @@ test('Supplier invoices retain three-way variances, refuse self-resolution and d
   await p.run('po.bill.capture', capture, { error: 'DUPLICATE_BILL' })
   po = await p.run('po.bill.capture', { ...capture, reference: 'synthetic-larder-449', lines: [{ lineId: p.po.lines[0].id, quantity: '6', unitPrice: '2' }] })
   const second = po.bills[1].id
+  const nextLine = (await h.state(accounts.cookie)).invoiceReviews[second].lines[0]
+  assert.equal(nextLine.priorBilledQuantity, '4')
+  assert.deepEqual(nextLine.priorBills, [{ billId, reference: capture.reference, quantity: '4' }])
   await p.resolve(second, []); po = await p.run('po.bill.approve', { billId: second })
   assert.equal(po.billingStatus, 'Billed'); assert.ok(po.bills.every(b => b.paymentState === 'not connected'))
   await h.invariant()
