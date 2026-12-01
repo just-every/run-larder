@@ -13,7 +13,7 @@ export function People({ larder }: { larder: Larder }) {
   async function invite(d: FormData) {
     setMessage('')
     const res = await fetch('/auth/invite', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: text(d, 'email'), displayName: text(d, 'name'), role: 'member', returnTo: '/app' }) })
-    if (res.status === 202) { setMessage(`Invitation sent to ${text(d, 'email')}. They join as a viewer until you give them a role.`); await larder.refresh(); return true }
+    if (res.status === 202) { setMessage(`Invitation created for ${text(d, 'email')}. Use Set a role to grant access beyond Viewer.`); await larder.refresh(); return true }
     setMessage('The invitation was not accepted. Check the email address and that this person is not already invited.'); return false
   }
   return <>

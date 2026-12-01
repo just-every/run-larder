@@ -1,0 +1,7 @@
+{
+  "category": "spend",
+  "thresholdUsd": "250",
+  "signatures": 2,
+  "expiryMinutes": 1440,
+  "reason": "Office purchasing requires two independent signatures for orders at or above USD 250."
+}

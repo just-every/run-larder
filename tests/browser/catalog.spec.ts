@@ -32,10 +32,16 @@ test('ENG-007 real catalog export/edit/preview/approve/re-export with two locati
   const confirmed = await command(page, 'so.confirm', { orderId: quote.id, version: quote.version, reserve: true })
   await page.goto(origin + '/app#more/setup'); await page.reload(); await settled(page)
   const catalog = page.getByRole('heading', { name: 'Catalog CSV', exact: true }).locator('../..')
+  const search = page.getByRole('searchbox')
+  await search.fill('bLaCk')
+  await expect(page.getByRole('search').getByRole('link', { name: new RegExp(left.sku) })).toBeVisible()
+  await search.press('Escape')
   const download = page.waitForEvent('download'); await catalog.getByRole('link', { name: 'Download active catalog CSV', exact: true }).click()
   const file = await download, path = await file.path(), original = await readFile(path!, 'utf8'), header = readCsv(original)[0]
   const ownRows = readCsv(original).slice(1).filter(row => [left.id, right.id].includes(row[header.indexOf('larder_id')]))
   expect(ownRows.some(row => row[header.indexOf('location_id')] === ohio.id)).toBe(true); expect(ownRows.some(row => row[header.indexOf('location_id')] === dispatch.id)).toBe(true)
+  const leftRow = ownRows.find(row => row[header.indexOf('larder_id')] === left.id)!
+  expect(JSON.parse(leftRow[header.indexOf('attributes')])).toEqual({ Finish: 'Black' })
   const change = (i: any, loc: any, values: any) => header.map(k => ({ larder_id: i.id, location_id: loc.id, ...values })[k] ?? '')
   const content = csv([header, change(left, ohio, { sale_price: '29.5', reorder_point: '5', preferred_supplier_id: supplier.id, supplier_code: `LEFT-${suffix}`, purchase_price: '8', purchase_unit: 'pair' }), change(left, dispatch, { reorder_point: '7' }), change(right, ohio, { sale_price: '31', reorder_point: '6', preferred_supplier_id: supplier.id, supplier_code: `RIGHT-${suffix}`, purchase_price: '9', purchase_unit: 'pair' }), change(right, dispatch, { reorder_point: '8' }), change(invalid, ohio, { preferred_supplier_id: 'not-a-supplier', supplier_code: 'BAD' }), change(fixed, ohio, { base_unit: 'feet' })])
   const filename = `catalog-${suffix}.csv`

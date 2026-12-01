@@ -1,0 +1,101 @@
+diff --git a/public/rer-theme.css b/public/rer-theme.css
+index bf441c4..d05c62c 100644
+--- a/public/rer-theme.css
++++ b/public/rer-theme.css
+@@ -13,9 +13,9 @@
+   --rer-text: #1C1C1C;
+   --rer-muted: #5D6168;
+   --rer-border: #8E9197;
+-  --rer-accent: #E03127;
++  --rer-accent: #205B48;
+   --rer-accent-text: #FFFFFF;
+-  --rer-focus: #E03127;
++  --rer-focus: #205B48;
+   --rer-link: #1C1C1C;
+   --rer-radius: 12px;
+   --rer-logo: url('/brand/mark.svg');
+diff --git a/src/branding.json b/src/branding.json
+index f33eabe..af553a1 100644
+--- a/src/branding.json
++++ b/src/branding.json
+@@ -1,4 +1,4 @@
+ {
+-  "name": "Larder",
+-  "primaryColor": "#E5261F"
++  "name": "Juniper Legal",
++  "primaryColor": "#205B48"
+ }
+diff --git a/src/identity.ts b/src/identity.ts
+index 39d9441..b90f3b2 100644
+--- a/src/identity.ts
++++ b/src/identity.ts
+@@ -7,8 +7,8 @@ import site from '../deploy-site.json'
+ export const identity: EditionIdentity = {
+   product: branding.name,
+   deployment: branding.name,
+-  purpose: '{deployment} runs this workshop\'s orders, stock, purchasing, production and accountant handoff.',
+-  tagline: 'Promise dates you can keep. Free, open source manufacturing for US makers.',
++  purpose: '{deployment} tracks office supplies, hearing-room kits and vendor purchases for our Toronto employment law practice.',
++  tagline: 'Office operations for Juniper Legal.',
+   signInPath: '/signin',
+   // The run site `rer deploy --site` publishes (deploy-site.json).
+   runSite: `https://${site.domain}`,
+diff --git a/src/routes/app.tsx b/src/routes/app.tsx
+index 5cf9984..b189686 100644
+--- a/src/routes/app.tsx
++++ b/src/routes/app.tsx
+@@ -1,9 +1,10 @@
+ import { createFileRoute } from '@tanstack/react-router'
+ import { HydrationUnit } from '../base/hydration/unit'
+ import { LarderApp } from '../ui/app'
++import branding from '../branding.json'
+
+ export const Route = createFileRoute('/app')({
+   // The records request starts with the document instead of after hydration (useLarder's first load reads it).
+-  head: () => ({ meta: [{ title: 'Larder' }], links: [{ rel: 'preload', href: '/api/larder/state', as: 'fetch', crossOrigin: 'anonymous' }] }),
++  head: () => ({ meta: [{ title: branding.name }], links: [{ rel: 'preload', href: '/api/larder/state', as: 'fetch', crossOrigin: 'anonymous' }] }),
+   component: () => <HydrationUnit><LarderApp /></HydrationUnit>,
+ })
+diff --git a/src/ui/shell.tsx b/src/ui/shell.tsx
+index 0031a8d..e4a1c0d 100644
+--- a/src/ui/shell.tsx
++++ b/src/ui/shell.tsx
+@@ -1,6 +1,7 @@
+ // The app's frame from the owner's pick: a charcoal top bar and labelled rail with the workshop's white line
+ // drawing, and the planner strip that says what agents have prepared for a person to approve.
+ import { useEffect, useState } from 'react'
++import branding from '../branding.json'
+ import { personName, rows, type Rec } from './api'
+ import { destinations, type Larder } from './app'
+ import { Icon } from './icons'
+@@ -25,7 +26,7 @@ export function TopBar({ larder, view, mode, setMode }: { larder: Larder; view:
+   const [today, setToday] = useState<Date | null>(null)
+   useEffect(() => setToday(new Date()), [])
+   return <header className="topbar">
+-    <a className="wordmark" href="#"><img src="/brand/mark-reversed.svg" alt="" width="30" height="32" /><span data-rer-name>Larder</span></a>
++    <a className="wordmark" href="#"><img src="/brand/mark-reversed.svg" alt="" width="30" height="32" /><span data-rer-name>{branding.name}</span></a>
+     <p className="today-label"><strong>Today</strong> <span>{today ? dayName(today) : ''}</span></p>
+     {view === 'schedule' && <div className="toggle" role="group" aria-label="Schedule span">{(['day', 'week'] as const).map(m => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{words(m)}</button>)}</div>}
+     {state && <Search s={state} />}
+@@ -39,7 +40,7 @@ export function TopBar({ larder, view, mode, setMode }: { larder: Larder; view:
+
+ export function Rail({ larder, view }: { larder: Larder; view: string }) {
+   const waiting = larder.state ? larder.state.exceptions.length : 0
+-  return <nav className="rail" aria-label="Larder">
++  return <nav className="rail" aria-label={branding.name}>
+     <ul>{destinations.map(d => <li key={d.id}><a href={`#${d.id}`} aria-current={view === d.id ? 'page' : undefined}><Icon name={d.icon} /><span>{d.title}</span>{d.id === 'today' && waiting > 0 && <b className="count" aria-label={`${waiting} need attention`}>{waiting}</b>}</a></li>)}</ul>
+     <img className="rail-art" src="/brand/workshop-line.webp" alt="" width="332" height="698" />
+   </nav>
+@@ -54,9 +55,9 @@ export function PlannerStrip({ larder }: { larder: Larder }) {
+   if (!s) return null
+   const waiting = rows(s, 'proposals').filter(p => p.status === 'awaiting approval')
+   const latest = [...waiting].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
+-  return <aside className="planner" aria-label="Larder planner">
+-    <Icon name="info" /><strong>Larder planner</strong>
+-    <p title={latest?.summary}>{latest ? <>{waiting.length} {waiting.length === 1 ? 'plan' : 'plans'} awaiting your approval: {subject(latest)}. Prepared {clock(new Date(latest.createdAt))} by {latest.preparation || personName(s, latest.preparedBy)}.</> : 'No plans are waiting. Agents prepare drafts and proposals; a person approves them.'}</p>
++  return <aside className="planner" aria-label="Office purchasing">
++    <Icon name="info" /><strong>Office purchasing</strong>
++    <p title={latest?.summary}>{latest ? <>{waiting.length} {waiting.length === 1 ? 'plan' : 'plans'} awaiting your approval: {subject(latest)}. Prepared {clock(new Date(latest.createdAt))} by {latest.preparation || personName(s, latest.preparedBy)}.</> : 'No office purchasing plans are waiting for review.'}</p>
+     <a href="#more/activity">View worklog <Icon name="arrow" /></a>
+   </aside>
+ }

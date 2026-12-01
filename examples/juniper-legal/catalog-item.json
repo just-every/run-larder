@@ -1,0 +1,10 @@
+{
+  "sku": "JL-HEARING-FOLDER",
+  "name": "Tabbed hearing folders",
+  "kind": "buy",
+  "baseUnit": "each",
+  "template": "Office supplies",
+  "attributes": {
+    "Supply programme": "Hearing-room kit"
+  }
+}

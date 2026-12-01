@@ -14,7 +14,7 @@ function hits(s: LarderState, query: string): Hit[] {
     ...rows(s, 'salesOrders').filter(o => has(o.reference, o.customerReference, partyName(s, o.customerId))).map(o => ({ href: `#orders/${o.id}`, label: o.reference, detail: `Sales order · ${partyName(s, o.customerId)}` })),
     ...rows(s, 'workOrders').filter(w => has(w.reference, itemName(s, w.itemId))).map(w => ({ href: `#make/wo/${w.id}`, label: w.reference, detail: `Work order · ${itemName(s, w.itemId)}` })),
     ...rows(s, 'purchaseOrders').filter(p => has(p.reference, p.supplierReference, partyName(s, p.supplierId))).map(p => ({ href: `#make/po/${p.id}`, label: p.reference, detail: `Purchase order · ${partyName(s, p.supplierId)}` })),
-    ...rows(s, 'items').filter(i => has(i.sku, i.name)).map(i => ({ href: '#stock', label: i.sku, detail: `Item · ${itemName(s, i.id)}` })),
+    ...rows(s, 'items').filter(i => has(i.sku, i.name, i.template, ...Object.entries(i.attributes ?? {}).flat())).map(i => ({ href: '#stock', label: i.sku, detail: `Item · ${itemName(s, i.id)}` })),
     ...rows(s, 'lots').filter(l => has(l.code)).map(l => ({ href: '#stock', label: l.code, detail: `Lot · ${itemName(s, l.itemId)}` })),
   ].slice(0, 8)
 }

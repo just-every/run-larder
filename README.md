@@ -105,6 +105,13 @@ checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
 pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
 remote-transfer support.
 
+## Adapt and maintain a copy
+
+Use [Maintain an adapted Larder checkout](ADAPTING.md) to keep company
+changes reviewable, rehearse a release upgrade and recover data and team
+access. The [Juniper Legal example](examples/juniper-legal/README.md) adapts
+Larder for office purchasing and supplies.
+
 ## Built on Base
 
 Larder was composed from Base's foundation at `79f61faef682f9d6cdb64e843cfbd3cf02887982` and runs Base's commands from the pinned `@runeditrun/rer` package. It includes Hono,

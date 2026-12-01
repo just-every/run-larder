@@ -52,6 +52,10 @@ test('GOV-014 GOV-015 GOV-016 the owner limits a person to one location and the 
       await expect(member.locator('.account-menu')).toContainText(`Limited to Bench room ${runId}. Costs and wages restricted`)
       expect(await member.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
       await shot(member, 'member-stock')
+      await open(member, 'settings/archive')
+      await expect(member.getByText('Only the owner or an unrestricted manager can export the archive.')).toBeVisible()
+      await expect(member.getByRole('button', { name: 'Download archive', exact: true })).toHaveCount(0)
+      expect((await member.request.get(origin + '/api/larder/archive')).status()).toBe(403)
       // Lift the limits for the next width.
       await command(page, 'member.scope', { operatorId, locations: null, costsRestricted: false })
     }
