@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "ce8fd43a2eb572d586344174f4858c654d71209356cfdecd4d7ff737540b8cd1",
+      "sha256": "c05277f49e9826d850f0509d9533304299c5ed941a234a4aa397d05438a93d6c",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "34f4b8c8468afde18677ac0e2de4af3dc8dbf293661c2e939007767ffe05bb5c",
+      "sha256": "50159809d93d80ae56d790d90874cf25d1721334b749a29c433dc8c17c1711c2",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "8fbef5e0d7376071cb0b6a33a18f6255c67e81b67245f9fb408bce8701a8b276",
+      "sha256": "5c3b4455584dd10bc2385f5c6cb8bd8534382cc5221c025ad4a8b87cec6f067a",
       "executable": false
     },
     "DEMO.md": {
@@ -2173,7 +2173,7 @@
       "executable": false
     },
     "src/larder/order-supply.ts": {
-      "sha256": "c50c2c869f0500819da4a703c8225e718d4ccc205bedb05a0a5bd3cb421fb0fa",
+      "sha256": "b4db93ce53ec6292cd5d4817d536a9c60b35ff48dc7283d240bd792c31e94e0c",
       "executable": false
     },
     "src/larder/planning.ts": {
@@ -2305,7 +2305,7 @@
       "executable": false
     },
     "src/larder/scheduling/finite.ts": {
-      "sha256": "949bf94734acb42efbc875caa3246e963f11295aa162b50a1287142bb8c5a0d4",
+      "sha256": "918cd0e48a039ce62fccd8aa971fae1d40fbd683faa416b98d65a49697443a9c",
       "executable": false
     },
     "src/larder/scheduling/grants.ts": {
@@ -5013,7 +5013,7 @@
       "executable": false
     },
     "src/ui/quote-review.tsx": {
-      "sha256": "03d4e17de874b3e0b7b978880b2cd37750f0ea13022601e73c3f29afad2beba9",
+      "sha256": "b7e3c3bba8dc2f146976b6f88e1089f8a1e4a50b0cdaa1fb8422826acdf7054b",
       "executable": false
     },
     "src/ui/receipt-job-allocation.tsx": {
@@ -5249,7 +5249,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "448c0ea6bb31e6eb843cc6417c581296a35aec8422d74e4ea4c3fd867c194a70",
+      "sha256": "7c9c6b8e8e4650c4dc7a5881aca7115c4bf4a5e159c74ecd69f294d0f6a03251",
       "executable": false
     },
     "tests/api/follow-up.test.mjs": {

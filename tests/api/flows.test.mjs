@@ -2783,6 +2783,7 @@ test('DEMAND-001 sales books the reviewed full-batch ship date once and stale st
   const hours = { timeZone: 'UTC', effectiveFrom: '2026-11-23', effectiveTo: '2026-12-31', shifts: [{ weekdays: [1, 2, 3, 4, 5], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Regular shift' }
   const machine = await h.command('capacity.machine', { ...hours, name: 'Quote mill' })
   const labor = await h.command('capacity.labor', { ...hours, name: 'Qualified milling operator', operatorIds: [operator.id], skills: ['milling'] })
+  const otherQuote = await sales.run('so.quote', { customerId: customer.id, promiseDate: '2026-11-23', lines: [{ itemId: made.id, quantity: '2', unitPrice: '80' }] })
   const quote = await sales.run('so.quote', { customerId: customer.id, promiseDate: '2026-12-01', lines: [{ itemId: made.id, quantity: '2', unitPrice: '90' }] })
   const review = version => sales.run('so.review', { orderId: quote.id, version, validUntil: '2026-12-01', paymentTerms: 'Net 30',
     asOf: now, laborCostRate: '20', machineCostRate: '10', overheadCostRate: '5', lines: [{ lineId: quote.lines[0].id, unitPrice: '100' }] })
@@ -2843,4 +2844,30 @@ test('DEMAND-001 sales books the reviewed full-batch ship date once and stale st
   const plan = await finite(h, now, 14)
   assert.deepEqual(plan.promises.find(p => p.orderId === quote.id).workOrderIds, [work.id])
   assert.equal(plan.provenance.operations.find(op => op.key === booking.operations[0].key).booking.id, booking.id)
+
+  const [acceptedLine] = after.orderStatuses.sales.find(o => o.id === quote.id).lines
+  const [otherLine] = after.orderStatuses.sales.find(o => o.id === otherQuote.id).lines
+  assert.deepEqual(acceptedLine.supplies.map(s => [s.kind, s.documentId, s.quantity]), [['work', work.id, '2']])
+  assert.equal(otherLine.supplies.some(s => s.documentId === work.id), false)
+
+  const midOperation = new Date(Date.parse(booking.operations[0].startsAt) + 30 * 60000).toISOString()
+  const inProgressWindow = await finite(h, midOperation, 1)
+  assert.deepEqual(inProgressWindow.protectionConflicts, [])
+  assert.equal(inProgressWindow.loads.find(load => load.calendarId === machine.id).bookedMinutes, 90)
+  assert.equal(inProgressWindow.loads.find(load => load.calendarId === labor.id).bookedMinutes, 90)
+  assert.equal(inProgressWindow.jobs.find(job => job.workOrderId === work.id).endsAt, null)
+
+  await h.command('member.scope', { operatorId: sales.id, locations: [bin.id] })
+  await sales.run('so.confirm', payload, { ...opts, error: 'FORBIDDEN' })
+  const scoped = await h.state(sales.cookie)
+  assert.equal(scoped.scheduleBookings.some(b => b.id === booking.id), false)
+  assert.equal(scoped.workOrders.some(w => w.id === work.id), false)
+
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const target = await installation({ now }); t.after(() => target.close())
+  assert.deepEqual((await target.state()).scheduleBookings, [])
+  assert.equal((await target.request('/api/larder/archive/restore', { method: 'POST', body: archive })).status, 200)
+  const restored = await (await target.request('/api/larder/archive')).json()
+  for (const kind of ['salesOrders', 'workOrders', 'schedulePlans', 'scheduleBookings']) assert.deepEqual(restored.records[kind], archive.records[kind])
+  for (const key of ['reservations', 'movements', 'commands']) assert.deepEqual(restored[key], archive[key])
 })

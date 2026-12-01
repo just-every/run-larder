@@ -1189,7 +1189,10 @@ records these effects and the accepting person. The order's `quotePromise`
 links the accepted option, work, reserved quantities by location and booking.
 The finite schedule traces the linked work and active intervals. Retrying the
 same command returns its first result. A failed recheck changes none of these
-records or physical movements.
+records or physical movements. Outstanding quoted work is allocated to its
+accepted order line in the order-status view. A capacity booking retains the
+reviewed intervals and holds the minutes within the displayed planning window.
+Shop-floor dispatch still uses the existing assignment and execution doors.
 
 To confirm an attached quote through the ordinary confirmation path, first use
 `so.reviewClear {orderId, version, reason}` to discard the attached review and

@@ -1,4 +1,5 @@
 import { purchaseDate } from './supplier-terms'
+import { open } from './availability'
 import { decimal, format, max, min } from './decimal'
 import { usableOnHand } from './stock'
 import type { State } from './model'
@@ -7,7 +8,7 @@ export type IngredientStatus = 'In stock' | 'Expected' | 'Not available' | 'No B
 export type ProductionStatus = 'not started' | 'blocked' | 'in progress' | 'done' | 'ready to ship'
 export type Supply = { kind: 'stock' | 'reservation' | 'purchase' | 'work'; documentId: string; reference: string; date: string; quantity: string }
 export type StatusLine = { id: string; itemId: string; ingredientStatus: IngredientStatus; productionStatus: ProductionStatus; required: string; available: string; missing: string; supplies: Supply[]; ingredients?: StatusLine[]; supplyingWork?: { documentId: string; quantity: string; lines: StatusLine[] }[] }
-type Pool = Omit<Supply, 'quantity'> & { itemId: string; left: bigint }
+type Pool = Omit<Supply, 'quantity'> & { itemId: string; left: bigint; quoteLine?: { orderId: string; lineId: string } }
 
 // A location scope can withhold a colliding SKU; an empty reference keeps
 // its stock pool sortable without exposing the hidden label.
@@ -19,9 +20,18 @@ export function supplyAllocator(s: State, on = new Date().toISOString().slice(0,
   for (const p of s.purchaseOrders) if (['approved', 'confirmed', 'part received'].includes(p.status))
     for (const l of p.lines) pools.push({ itemId: l.itemId, kind: 'purchase', documentId: p.id, reference: p.reference, date: purchaseDate(p, l),
       left: max(0n, decimal(l.quantity) - decimal(l.received)) })
-  for (const w of s.workOrders) if (w.status === 'released') pools.push({ itemId: w.itemId, kind: 'work', documentId: w.id, reference: w.reference,
-    date: w.expectedOn ?? w.requiredBy, left: max(0n, decimal(w.quantity) - decimal(w.output) - decimal(w.scrap)) })
-  pools.sort((a, b) => Number(a.kind !== 'stock') - Number(b.kind !== 'stock') || a.date.localeCompare(b.date) || a.reference.localeCompare(b.reference) || a.documentId.localeCompare(b.documentId))
+  const confirmed = new Map(s.salesOrders.filter(o => ['confirmed', 'part shipped'].includes(o.status)).map(o => [o.id, o]))
+  for (const w of s.workOrders) if (w.status === 'released') {
+    const supply = { itemId: w.itemId, kind: 'work' as const, documentId: w.id, reference: w.reference, date: w.expectedOn ?? w.requiredBy }
+    const left = max(0n, decimal(w.quantity) - decimal(w.output) - decimal(w.scrap))
+    const quoteLine = w.quotePromise
+    const line = quoteLine && confirmed.get(quoteLine.orderId)?.lines.find((l: any) => l.id === quoteLine.lineId)
+    const dedicated = line ? min(left, max(0n, open(line))) : 0n
+    if (dedicated > 0n) pools.push({ ...supply, left: dedicated, quoteLine })
+    if (left > dedicated) pools.push({ ...supply, left: left - dedicated })
+  }
+  const priority = (pool: Pool) => pool.kind === 'stock' ? 0 : pool.quoteLine ? 1 : 2
+  pools.sort((a, b) => priority(a) - priority(b) || a.date.localeCompare(b.date) || a.reference.localeCompare(b.reference) || a.documentId.localeCompare(b.documentId))
   const reservations = s.reservations.map(r => ({ ...r, left: r.quantity }))
   return (itemId: string, required: bigint, demandId: string, lineId: string, reference: string): StatusLine => {
     let left = max(0n, required), physical = 0n
@@ -31,6 +41,7 @@ export function supplyAllocator(s: State, on = new Date().toISOString().slice(0,
       if (q > 0n) supplies.push({ kind: 'reservation', documentId: demandId, reference, date: '', quantity: format(q) })
     }
     for (const pool of pools) if (pool.itemId === itemId && pool.documentId !== demandId && left > 0n) {
+      if (pool.quoteLine && (pool.quoteLine.orderId !== demandId || pool.quoteLine.lineId !== lineId)) continue
       const q = min(left, pool.left); pool.left -= q; left -= q
       if (pool.kind === 'stock') physical += q
       if (q > 0n) supplies.push({ kind: pool.kind, documentId: pool.documentId, reference: pool.reference, date: pool.date, quantity: format(q) })

@@ -41,26 +41,35 @@ export function finitePlan(s: State, people: Person[], at = new Date().toISOStri
   const families = new Map(machines.map(m => [m.id, m.calendar.sequencing?.initialFamily ?? ''])), machineCursor = new Map<string, number>()
   const operations: ScheduledOperation[] = [], unscheduled: any[] = [], jobs: any[] = [], protectionConflicts: string[] = []
   const pins = new Map<string, ScheduledOperation>()
-  const booking = s.scheduleBookings.filter(b => b.status === 'active' && (!options.releaseBookings || b.kind === 'quote-promise')).flatMap(b => b.operations)
+  const bookings = s.scheduleBookings.filter(b => b.status === 'active' && (!options.releaseBookings || b.kind === 'quote-promise'))
+  const quotePins = new Set(bookings.filter(b => b.kind === 'quote-promise').flatMap(b => b.operations.map((op: ScheduledOperation) => op.key)))
   const protectedPins = s.schedulePolicies[0]?.protectedOperations ?? []
-  for (const op of [...booking, ...protectedPins] as ScheduledOperation[]) pins.set(op.key, op)
+  for (const op of [...bookings.flatMap(b => b.operations), ...protectedPins] as ScheduledOperation[]) pins.set(op.key, op)
   const fixed = new Map<string, ScheduledOperation>()
+  const occupiedPins: ScheduledOperation[] = []
   for (const op of pins.values()) {
     const job = s.workOrders.find(w => w.id === op.workOrderId && ['draft','released'].includes(w.status))
     if (!job || job.operationStates?.some((t: any) => t.sequence === op.sequence && t.status === 'done')) continue
-    // Retain the exact pin, but don't treat a booking wholly outside
-    // this window as a conflict with the capacity inside it.
-    if (Date.parse(op.endsAt) <= from || Date.parse(op.startsAt) >= until) continue
+    const quote = quotePins.has(op.key)
+    const crossesWindow = quote && (Date.parse(op.startsAt) < from || Date.parse(op.endsAt) > until)
     const m = machines.find(m => m.calendar.id === op.machineId && Number(m.id.split(':').at(-1)) === op.machineSlot), l = labor.find(l => l.id === op.operatorId && l.calendar.id === op.laborId)
-    const slots = op.intervals.flatMap(span => { const a = (Date.parse(span.startsAt)-from)/60000, b = (Date.parse(span.endsAt)-from)/60000; return Array.from({length: Math.max(0,b-a)},(_,i)=>a+i) })
+    const slots = op.intervals.flatMap(span => {
+      const start = (Date.parse(span.startsAt) - from) / 60000, end = (Date.parse(span.endsAt) - from) / 60000
+      const a = quote ? Math.max(start, 0) : start, b = quote ? Math.min(end, length) : end
+      return Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i)
+    })
+    if (quote && !slots.length) continue
     const valid = m && l && slots.length && slots.every(i=>Number.isInteger(i) && i>=0 && i<length && m.available[i] && !m.used[i] && l.available[i] && l.used[i]!<l.capacity)
     if (!valid) { protectionConflicts.push(op.key); continue }
     for(const i of slots){m.used[i]=1;l.used[i]=l.used[i]!+1}
-    fixed.set(op.key,op)
+    // A partial view still holds the remaining minutes of a committed
+    // operation. Only a complete interval proves a finish inside this window.
+    occupiedPins.push(op)
+    if (!crossesWindow) fixed.set(op.key, op)
   }
   // Sequence-configured slots advance in temporal order. Never backfill a
   // different family before a later operation whose changeover was reviewed.
-  for (const op of [...fixed.values()].sort((a,b)=>a.endsAt.localeCompare(b.endsAt))) {
+  for (const op of occupiedPins.sort((a,b)=>a.endsAt.localeCompare(b.endsAt))) {
     const id = `${op.machineId}:${op.machineSlot}`
     machineCursor.set(id,Date.parse(op.endsAt)); families.set(id,op.setupFamily || op.priorFamily)
   }

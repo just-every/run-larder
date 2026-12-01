@@ -14,7 +14,7 @@ export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
     if (!promise) return null
     const booking = byId(s, 'scheduleBookings', promise.bookingId)
     return <Card title="Booked quote ship date">
-      <p>{day(promise.shipDate)} · {promise.optionName}</p>
+      <p>{day(promise.shipDate)} · {promise.optionName} · Recorded at confirmation</p>
       <ul>{promise.work.map((entry: any) => {
         const work = byId(s, 'workOrders', entry.workOrderId)
         return work && <li key={work.id}><a href={`#make/wo/${work.id}`}>{work.reference}</a> · {itemName(s, work.itemId)} · {qty(work.quantity)}
