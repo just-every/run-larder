@@ -74,6 +74,7 @@ import { salesAllocation } from './sales-allocation'
 import { nesting } from './scheduling/nesting'
 import { commandTime } from './clock'
 import { lotTrace, traceCsv } from './trace'
+import { qualityInvestigation } from './quality-investigation'
 import { serials, serialSearch } from './serials'
 import { resolveScan } from './scan'
 import { subcontract } from './subcontract'
@@ -360,6 +361,8 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       if (scope.costs) result = redactCosts(result)
       return trace[2] ? new Response(traceCsv(result), { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="larder-lot-trace.csv"' } }) : json(result)
     }
+    const investigation = /^\/quality\/inspections\/([-0-9a-f]{36})\/investigation$/.exec(path)
+    if (investigation) return json(qualityInvestigation(await load(env.DB), actor, investigation[1]))
     const recallDownload = /^\/recalls\/([-0-9a-f]{36})\.json$/.exec(path)
     if (recallDownload) {
       // Recall or containment touching an out-of-scope lot or customer is refused to a scoped member.
