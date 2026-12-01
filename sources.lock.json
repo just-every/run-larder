@@ -201,7 +201,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "39ddd5eed1cb41ad054ea45ddcdf98c7b28de74ec4bbfb7cfd5c17fe47e85840",
+      "sha256": "ba53963df880f34ac7b96b83bfc708c4445bfd01581d16b4e762fbec8d6a86fc",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1497,11 +1497,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "e3a25808a6a4bac7ab9ab3fc47ae3b820e9d91367d20fc62907780f2ea32f571",
+      "sha256": "d552643159ff676e1eb7b025294137bdb9347f387981120ea4731a7bccda4ab3",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "5e7f375e7ba2d6c6d00e0d35026eb73ec70e1eb28601cd8020a3bd5468915734",
+      "sha256": "7f8bbe039b461234e36235640ca2a7b9ad6526cc9c7e32473fcfd58f368c72fb",
       "executable": false
     },
     "scripts/installer/seed.mjs": {

@@ -6,7 +6,6 @@ import { commandAdapter as createCommandAdapter } from '@runeditrun/rer/adapter'
 import { ownerDeploy } from '@runeditrun/rer/deploy';
 import { localPortability } from '@runeditrun/rer/portability';
 import * as model from './ui/seed.mjs';
-import { portabilityPolicy } from './portability-policy.mjs';
 import { verificationTarget } from './verification.mjs';
 
 export { selectLocalState };
@@ -28,7 +27,7 @@ export const commandAdapter = createCommandAdapter(lifecycle, {
   return deploy(context);
  }, deploy),
  mailOffSignIn: 'rer signin',
- portability: localPortability({ database: 'foundation', policy: portabilityPolicy, transient: ['local runtime caches and logs'] }),
+ portability: localPortability({ database: 'foundation', policyModule: 'scripts/installer/portability-policy.mjs', transient: ['local runtime caches and logs'] }),
  setup: { manifestFile: 'rer-setup.json' }, browserModule: 'scripts/installer/ui/seed.mjs',
  // The run site (rer build --site, rer deploy --site, RER_SITE): the landing, /run and the docs
  // from docs/*.md, written to an ignored folder; its domain is in deploy-site.json.
