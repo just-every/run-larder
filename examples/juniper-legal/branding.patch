@@ -25,21 +25,6 @@ index f33eabe..af553a1 100644
 +  "name": "Juniper Legal",
 +  "primaryColor": "#205B48"
  }
-diff --git a/src/identity.ts b/src/identity.ts
-index 39d9441..b90f3b2 100644
---- a/src/identity.ts
-+++ b/src/identity.ts
-@@ -7,8 +7,8 @@ import site from '../deploy-site.json'
- export const identity: EditionIdentity = {
-   product: branding.name,
-   deployment: branding.name,
--  purpose: '{deployment} runs this workshop\'s orders, stock, purchasing, production and accountant handoff.',
--  tagline: 'Promise dates you can keep. Free, open source manufacturing for US makers.',
-+  purpose: '{deployment} tracks office supplies, hearing-room kits and vendor purchases for our Toronto employment law practice.',
-+  tagline: 'Office operations for Juniper Legal.',
-   signInPath: '/signin',
-   // The run site `rer deploy --site` publishes (deploy-site.json).
-   runSite: `https://${site.domain}`,
 diff --git a/src/routes/app.tsx b/src/routes/app.tsx
 index 5cf9984..b189686 100644
 --- a/src/routes/app.tsx

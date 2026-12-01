@@ -8,8 +8,9 @@ shows what that record can look like for an office-supplies installation.
 - Setup reads the display name and primary colour from `src/branding.json`
   and saves the two answers back into that file. Review its diff after setup.
   Check the installed Lobby, sign-in, first-run flow and app separately.
-  Edition wording lives in `src/identity.ts`. The application has its own
-  labels and theme in `src/ui/` and `public/rer-theme.css`. Keep any edits to
+  The Lobby shows the name from `src/identity.ts` beside its shared sign-in and
+  setup instructions. The installed app has its own labels in `src/ui/` and
+  uses the shared tokens in `public/rer-theme.css`. Keep any edits to
   these shared files in a small company commit so they can be reviewed again.
 - Item attributes are existing data. Enter `Name: Value` in **Settings →
   Items, contacts and locations → Add an item → Variant attributes** and set
@@ -76,6 +77,10 @@ shows what that record can look like for an office-supplies installation.
    database.
 
 ## Checks for these paths
+
+Run from the checkout root with the project’s pinned Node and pnpm on PATH.
+The focused backup test starts its own installation and runs directly in the
+shell.
 
 ```sh
 node --test --test-concurrency=1 tests/api/backup.test.mjs

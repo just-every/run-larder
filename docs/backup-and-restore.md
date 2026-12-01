@@ -54,9 +54,15 @@ rer dev
 ```
 
 Use the source installation's owner mailbox in the setup command. Re-enter
-the private configuration appropriate to the destination. If **Finish setup**
-appears, confirm it. Sign in again as the owner and as a teammate, and verify
-their records and role. Check the restored movements and attachments against
+the private configuration appropriate to the destination. For unattended local
+setup, put `{"MAIL_PROVIDER":"development"}` in a mode-0600 file at
+`.seed/restore-answers.json` inside the destination checkout. Add
+`--answers .seed/restore-answers.json --non-interactive` to the setup command.
+The answers file must be inside the checkout. Local development sends no
+outbound mail.
+
+If **Finish setup** appears, confirm it. Sign in again as the owner and as a
+teammate, and verify their records and role. Check the restored movements and attachments against
 the business archive you exported before the move.
 
 For recovery in the same checkout, `rer reset --yes` can empty the destination

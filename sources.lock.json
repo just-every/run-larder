@@ -185,7 +185,7 @@
       "executable": false
     },
     "ADAPTING.md": {
-      "sha256": "1b3b4e77b5b1c9d806157e0e1eab98974cc2ad167db0675038db98138d71f061",
+      "sha256": "11a990e2194db4d2811256f23ab091013479509d292f35eb5411f9b182f67848",
       "executable": false
     },
     "agent-surface.json": {
@@ -233,7 +233,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "7a9853018db5f7975f21e57c50669e839646620b66cdb0ae465461d2c862a8e7",
+      "sha256": "30700d731ab45835121581d48e5b9b0d42d241d8248c9bdbf27192637ac96ae3",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -305,7 +305,7 @@
       "executable": false
     },
     "examples/juniper-legal/branding.patch": {
-      "sha256": "bca5e9fdd01d36ba1e0688d3cd6b5a58a8a8a31bfc53f5e326506ad40ed12595",
+      "sha256": "7b0588b31bb5d7058a3bccfbf27ee960fc4d4c5f256db52e0416d5301ff179be",
       "executable": false
     },
     "examples/juniper-legal/catalog-item.json": {
@@ -317,7 +317,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "d1c57aa912bb5266a5a159ec66aec2d18ed0e6efc0e8055f9276761f63da48cf",
+      "sha256": "59662a266f6272a7fcea20d2a9f65aedd43415b867f17889a01ee7a0f54ffdae",
       "executable": false
     },
     "fixtures/odoo/mrp.bom.csv": {
@@ -785,7 +785,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "118d078571708283c48301f1515d3f7717e14520a83d3d45a8f135eabd6ebb24",
+      "sha256": "6cd23b12924fd50af5c821d73487b8aeaeddd4c6719b33c041ae0f4d61f06708",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {

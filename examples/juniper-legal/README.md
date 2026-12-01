@@ -18,8 +18,8 @@ rer dev
 ```
 
 Open the private local entry and finish setup. The patch sets the setup name
-and accent to Juniper Legal and Juniper green. The Lobby wording, app title,
-header, planner text and shared theme require source edits in this edition.
+and accent to Juniper Legal and Juniper green. The Lobby uses the configured
+name. The app title, header, planner text and shared theme require source edits.
 The patch keeps those edits together. Setup will reuse its name and accent.
 
 On **Settings → Items, contacts and locations**, add the item from
@@ -55,7 +55,7 @@ retains prior actor labels, so recreate Jordan's account and role on that
 destination before the teammate check.
 
 The source merge was rehearsed from `v0.1.3` to `v0.1.5`. The theme,
-branding JSON, Lobby wording and app title carried across. Two files
+branding JSON and app title carried across. Two files
 conflicted. In `src/ui/shell.tsx`, both sides edited the planner sentence.
 The resolution kept upstream's proposal author display and Juniper's wording.
 `sources.lock.json` was regenerated from the merged tree. The current patch
