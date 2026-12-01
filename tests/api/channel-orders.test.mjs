@@ -51,7 +51,7 @@ test('DEMAND-008 channel orders requiring margin approval remain unreserved quot
   const item = await h.command('item.save', { sku: 'HINGE-2', name: 'Hinge', kind: 'buy', baseUnit: 'each', standardCost: '8' })
   const location = await h.command('location.save', { name: 'Hinge rack' })
   await h.command('opening.record', { locationId: location.id, countedOn: new Date().toISOString().slice(0, 10), countedBy: 'Olive', valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: item.id, quantity: '4', unitCost: '8' }] })
-  await h.command('approval.policy', { category: 'margin', threshold: '30', signatures: 1, expiryMinutes: 120 })
+  await h.command('approval.policy', { category: 'margin', thresholdPercent: '30', signatures: 1, expiryMinutes: 120, reason: 'Review low-margin orders' })
   const sales = await h.person('commercial@example.test', 'sales')
   const imported = await sales.run('so.importChannel', { channel: 'shopify', customerId: customer.id, content: JSON.stringify({
     currency: 'USD', orders: [{ sourceId: 'H2', reference: '#H2', promiseDate: '2030-02-01', fulfillment: 'merchant', lines: [{ sku: item.sku, quantity: '3', unitPrice: '8' }] }],
