@@ -1,9 +1,8 @@
 import { foreignCurrencyJourney } from '../api/foreign-currency-journey.mjs'
 import { test, expect, type Browser, type Page } from '@playwright/test'
-import { mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { freePort, freshCopy, setupLocal, startDev, stopDev } from './runtime.mjs'
+import { startDev, withFreshInstallation } from './runtime.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 const fixtureNow = Date.now()
 const date = (days: number) => new Date(fixtureNow + days * 86400000).toISOString().slice(0, 10)
@@ -205,21 +204,7 @@ test('DEMAND-005 owner reviews and approves an exact receipt reservation split a
 
 // Quote alternatives evaluate the installation's entire protected capacity plan.
 const isolatedQuote = test.extend<{ quoteRuntime: Awaited<ReturnType<typeof startDev>> }>({
-  quoteRuntime: [async ({}, use) => {
-    const parent = await mkdtemp(join(process.env.LARDER_WORK_DIR || tmpdir(), 'larder-quote-'))
-    const root = join(parent, 'installation')
-    let runtime: Awaited<ReturnType<typeof startDev>> | undefined
-    try {
-      await freshCopy(process.cwd(), root)
-      const port = await freePort()
-      await setupLocal(root, port)
-      runtime = await startDev(root, port)
-      await use(runtime)
-    } finally {
-      await stopDev(root, runtime)
-      await rm(parent, { recursive: true, force: true, maxRetries: 5 })
-    }
-  }, { timeout: 600_000 }],
+  quoteRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],
 })
 
 isolatedQuote('Costed quote review shows reconciled CAD terms and USD estimates at desktop and phone widths without accepting a commitment', async ({ page, browser, quoteRuntime: { origin, entry } }) => {

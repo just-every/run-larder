@@ -59,7 +59,7 @@ async function migrate(origin, setup) {
   // Send the whole migration plan once. D1 preparation inside the Worker avoids
   // a synchronous Miniflare proxy round trip for each SQL statement.
   const response = await fetch(origin + '/__test/migrate', {
-    method: 'POST', headers: { authorization: `Bearer ${setup}`, 'content-type': 'application/json' },
+    method: 'POST', headers: { authorization: `Bearer ${setup}`, 'content-type': 'application/json', connection: 'close' },
     body: JSON.stringify(migrations),
   })
   assert.equal(response.status, 204, await response.text())
@@ -143,8 +143,10 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     else await writeFile(join(native.checkout, '.dev.vars'), Object.entries({ ...bindings(), INSTALLATION_KEY: randomBytes(32).toString('hex') }).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n') + '\n', { mode: 0o600 })
     let db = await mf.getD1Database('DB')
     let owner = ''
+    // Disposable Workers can close idle sockets while a journey exercises a
+    // second installation or restarts. Use a fresh connection for each request.
     const request = (path, { method = 'GET', body, as = owner, raw } = {}) => fetch(origin + path, {
-      method, redirect: 'manual', headers: { origin, 'content-type': 'application/json', ...(as ? { cookie: as } : {}) },
+      method, redirect: 'manual', headers: { origin, 'content-type': 'application/json', connection: 'close', ...(as ? { cookie: as } : {}) },
       ...(raw !== undefined ? { body: raw } : body !== undefined ? { body: JSON.stringify(body) } : {}),
     })
     const boot = await request('/auth/bootstrap', { method: 'POST', body: { token: setup, displayName: 'Olive Owner' } })

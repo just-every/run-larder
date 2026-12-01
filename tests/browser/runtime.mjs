@@ -1,8 +1,9 @@
 import { spawn } from 'node:child_process'
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { execFileSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
 import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
 
 export const redact = value => String(value)
   .replace(/^.*(?:RER_OPEN|RER_SIGN_IN|SESSION_SECRET|SETUP_TOKEN|RER_DEV_KEY).*$/gm, '[private runtime entry]')
@@ -88,4 +89,20 @@ export async function stopDev(root, runtime) {
   if (runtime.process.exitCode === null && runtime.process.signalCode === null) runtime.process.kill('SIGTERM')
   const settled = await Promise.race([runtime.done.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 15000))])
   if (!settled) throw new Error('Owned runtime did not stop after SIGTERM.')
+}
+
+export async function withFreshInstallation(workspace, use) {
+  const parent = await mkdtemp(join(process.env.LARDER_WORK_DIR || tmpdir(), 'larder-journey-'))
+  const root = join(parent, 'installation')
+  let runtime
+  try {
+    await freshCopy(workspace, root)
+    const port = await freePort()
+    await setupLocal(root, port)
+    runtime = await startDev(root, port)
+    await use(runtime)
+  } finally {
+    await stopDev(root, runtime)
+    await rm(parent, { recursive: true, force: true, maxRetries: 5 })
+  }
 }

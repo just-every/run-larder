@@ -1,23 +1,18 @@
 import { test, expect, type Page } from '@playwright/test'
-import { readFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
-import { join, resolve } from 'node:path'
-import { tmpdir } from 'node:os'
-import { fileURLToPath } from 'node:url'
-import { freshCopy, freePort, setupLocal, startDev, stopDev } from './runtime.mjs'
+import { readFile, mkdir } from 'node:fs/promises'
+import { join } from 'node:path'
+import { startDev, withFreshInstallation } from './runtime.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787', today = new Date().toISOString().slice(0, 10)
 const evidence = { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Counted original inputs for trace').toString('base64') }
 async function command(page: Page, type: string, payload: object) { const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } }); const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
 async function shot(page: Page, name: string) { if (!process.env.LARDER_SCREENSHOTS) return; await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true }); await page.screenshot({ path: join(process.env.LARDER_SCREENSHOTS, `${page.viewportSize()!.width}-TRACE-001-${name}.png`), fullPage: true }) }
-test('TRACE-001 legacy disclosure, evidenced allocation and exact continuation at 1440/390', async ({ page }) => {
-  if (!process.env.LARDER_OPEN) throw new Error('Private local entry required')
-  const temporary = await mkdtemp(join(tmpdir(), 'larder-legacy-browser-')), root = join(temporary, 'installation')
-  let runtime
-  try {
-  await freshCopy(resolve(fileURLToPath(new URL('../..', import.meta.url))), root)
-  const port = await freePort(); await setupLocal(root, port)
-  runtime = await startDev(root, port); const legacyOrigin = runtime.origin
-  await page.goto(runtime.entry); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+const isolatedTrace = test.extend<{ legacyRuntime: Awaited<ReturnType<typeof startDev>> }>({
+  legacyRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],
+})
+
+isolatedTrace('TRACE-001 legacy disclosure, evidenced allocation and exact continuation at 1440/390', async ({ page, legacyRuntime: { origin: legacyOrigin, entry } }) => {
+  await page.goto(entry); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
   await settled(page)
   const archive = JSON.parse(await readFile(new URL('../../fixtures/trace/legacy.json', import.meta.url), 'utf8'))
@@ -31,7 +26,6 @@ test('TRACE-001 legacy disclosure, evidenced allocation and exact continuation a
   for (const width of [1440, 390]) { await page.setViewportSize({ width, height: 1000 }); await shot(page, 'legacy-continued') }
   s = await (await page.request.get(legacyOrigin + '/api/larder/state')).json(); w = s.workOrders[0]
   expect(w.outputs[0].allocationRecorded.evidence.sha256).toBeTruthy(); expect(w.outputs[1].allocations[0].lotId).toBe(s.lots.find((l: any) => l.code === 'LEGACY-B').id)
-  } finally { await stopDev(root, runtime); await rm(temporary, { recursive: true, force: true }) }
 })
 test('TRACE-001 upstream/downstream trace and matching physical CSV at 1440/390', async ({ page }) => {
   const tag = crypto.randomUUID().slice(0, 8)

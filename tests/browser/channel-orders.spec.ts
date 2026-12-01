@@ -47,6 +47,7 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   ]
   await page.goto(origin + '/app#orders')
   await page.reload()
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
   const channelFilter = page.getByLabel('Sales channel', { exact: true })
   await expect(channelFilter).toHaveValue('all')
   await page.getByLabel('Import channel', { exact: true }).selectOption('shopify')

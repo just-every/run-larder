@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { startDev, withFreshInstallation } from './runtime.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 async function command(page: Page, type: string, payload: object) {
   const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
@@ -272,13 +273,14 @@ test('CAP calendars and finite planning: named intervals, holiday outage and vac
 
 })
 
-async function planningEnter(page: Page) {
-  const entry=process.env.LARDER_OPEN;if(!entry)throw new Error('Private local owner entry required.')
+async function planningEnter(page: Page, entry = process.env.LARDER_OPEN) {
+  if(!entry)throw new Error('Private local owner entry required.')
   await page.goto(entry);await page.waitForURL(u=>['/setup','/app'].includes(u.pathname))
   if(new URL(page.url()).pathname==='/setup'){await page.getByRole('checkbox').check();await page.getByRole('button',{name:'Finish setup',exact:true}).click();await page.waitForURL(u=>u.pathname==='/app')}
 }
 async function planningAct(page:Page,click:()=>Promise<unknown>){
-  const reply=page.waitForResponse(r=>r.url()===origin+'/api/larder/commands'&&r.request().method()==='POST')
+  const commandUrl = new URL('/api/larder/commands', page.url()).href
+  const reply=page.waitForResponse(r=>r.url()===commandUrl&&r.request().method()==='POST')
   await click();const body=await(await reply).json();expect(body.ok,JSON.stringify(body.error)).toBe(true);await expect(page.locator('main')).toHaveAttribute('aria-busy','false');return body.result
 }
 const planningState=(page:Page)=>page.evaluate(async()=>(await fetch('/api/larder/state')).json())
@@ -375,8 +377,14 @@ test('Qualified alternates compare setup, tools, labor, delivery and cost before
   for(const width of [1440,390]){await page.setViewportSize({width,height:1000});await planningShot(page,'CAP-006-execution')}
 })
 
-test('Frozen recovery and isolated outage scenarios retain locks, show displacement and reject stale adoption at 1440/390',async({page})=>{
-  await planningEnter(page)
+// This scenario compares installation-wide capacity and grants scope over all
+// its machines. Keep its plan and screenshots independent of earlier journeys.
+const isolatedRecovery = test.extend<{ recoveryRuntime: Awaited<ReturnType<typeof startDev>> }>({
+  recoveryRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],
+})
+
+isolatedRecovery('Frozen recovery and isolated outage scenarios retain locks, show displacement and reject stale adoption at 1440/390',async({page,recoveryRuntime:{origin,entry}})=>{
+  await planningEnter(page, entry)
   const call=async(type:string,payload:any)=>{const r=await page.request.post(origin+'/api/larder/commands',{headers:{Origin:origin},data:{commandId:crypto.randomUUID(),type,payload}});const b=await r.json();expect(b.ok,JSON.stringify(b.error)).toBe(true);return b.result}
   const referenceTime=Date.now(),day=(n:number)=>new Date(referenceTime+(n===0?0:n+1)*86400000).toISOString().slice(0,10),suffix=crypto.randomUUID().slice(0,6)
   const runWindow=async()=>{
@@ -552,6 +560,10 @@ test('Replenishment reviews revised MOQ and uncertain coverage/cash, selectively
 test('AGENT-001 computed supplier-slip and breakdown recovery preserves the unchanged ship date through stale refusal and exact human adoption at 1440/390', async ({page})=>{
   await planningEnter(page)
   const call=(type:string,payload:object)=>command(page,type,payload)
+  const reloadRecovery = async () => {
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Planning scenarios and event recovery', exact: true })).toBeVisible({ timeout: 30_000 })
+  }
   const referenceTime=Date.now(),suffix=crypto.randomUUID().slice(0,6),day=(n:number)=>new Date(referenceTime+(n===0?0:n+1)*86400000).toISOString().slice(0,10)
   const raw=await call('item.save',{sku:`REC-IN-${suffix}`,name:'Recovery source input',kind:'buy',baseUnit:'each'})
   const made=await call('item.save',{sku:`REC-OUT-${suffix}`,name:'Recovery customer part',kind:'make',baseUnit:'each'})
@@ -571,7 +583,7 @@ test('AGENT-001 computed supplier-slip and breakdown recovery preserves the unch
   w=await call('wo.release',{workOrderId:w.id,version:w.version})
   const pinned=await call('proposal.prepare',{kind:'reschedule',summary:'Primary assignment before supplier slip',evidence:['Pinned qualified routing'],plan:{changes:[{workOrderId:w.id,plannedStart:day(1),scheduleChoices:{1:names[0]}}],capacity:{asOf:day(1)+'T00:00:00Z',days:14}}})
   await call('proposal.approve',{proposalId:pinned.id,version:pinned.version})
-  await page.goto(origin+'/app#schedule');await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
+  await page.goto(origin+'/app#schedule');await reloadRecovery()
   const supplier=await call('party.save',{name:`Recovery supplier ${suffix}`,kind:'supplier'})
   let supply=await call('po.draft',{supplierId:supplier.id,expectedDate:day(1),reason:'Actual approved recovery input',lines:[{itemId:raw.id,quantity:'1',unitPrice:'8'}]})
   supply=await call('po.approve',{poId:supply.id,version:supply.version})
@@ -581,7 +593,7 @@ test('AGENT-001 computed supplier-slip and breakdown recovery preserves the unch
   let computed=(await planningState(page)).schedulePlans.filter((p:any)=>p.event?.type==='po.revise').at(-1)
   expect(computed.recoveryOptions, JSON.stringify(computed.recoverySearch).slice(0, 4000)).toHaveLength(2)
   expect(computed.recoverySearch.sources.purchaseOrderIds).toContain(supply.id)
-  await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
+  await reloadRecovery()
   let eventReview=page.getByLabel('Schedule review po.revise recovery',{exact:true}).filter({hasText:order.reference}).last()
   for(const width of [1440,390]) {
     await page.setViewportSize({width,height:1000})
@@ -604,7 +616,7 @@ test('AGENT-001 computed supplier-slip and breakdown recovery preserves the unch
   const refusal=page.waitForResponse(r=>r.url()===origin+'/api/larder/commands'&&r.request().method()==='POST')
   await stale.getByRole('button',{name:'Adopt Alternate recovery 1',exact:true}).click()
   expect((await(await refusal).json()).error.code).toBe('STALE')
-  await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
+  await reloadRecovery()
   computed=(await planningState(page)).schedulePlans.filter((p:any)=>p.event?.type==='maintenance.create').at(-1)
   expect(computed.recoveryOptions, JSON.stringify(computed.recoverySearch).slice(0, 4000)).toHaveLength(2)
   eventReview=page.getByLabel('Schedule review maintenance.create recovery',{exact:true}).filter({hasText:order.reference}).last()
@@ -623,7 +635,7 @@ test('AGENT-001 computed supplier-slip and breakdown recovery preserves the unch
   expect(adoptedRecovery.selectedOptionId).toBe(selected.id)
   expect((await planningState(page)).salesOrders.find((o:any)=>o.id===order.id).promiseDate).toBe(order.promiseDate)
   expect((await planningState(page)).scheduleBookings.find((b:any)=>b.id===adoptedRecovery.bookingId).operations).toEqual(selected.after.operations)
-  await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
+  await reloadRecovery()
   for(const width of [1440,390]) {
     await page.setViewportSize({width,height:1000})
     const retained=page.getByLabel('Schedule review maintenance.create recovery',{exact:true}).filter({hasText:order.reference}).last()

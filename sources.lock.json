@@ -5465,7 +5465,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5caefbf1c53cf36a29c33a701cf9efd8b8dc1a550466cdd1009c1095f8ab4b22",
+      "sha256": "2c34f8dee75175ea879867cb0ff8dfb70bb93d385d5e33edde51af3e88c486ed",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5617,7 +5617,7 @@
       "executable": false
     },
     "tests/browser/channel-orders.spec.ts": {
-      "sha256": "ecaea09ffd03374c505c5c1d5da1847852e62cfbc16fad52f7348c1157028554",
+      "sha256": "6e36befd96c71d900744a09564c33d9fd6acf897e4212bad47aacc8d34db794a",
       "executable": false
     },
     "tests/browser/counts.spec.ts": {
@@ -5693,7 +5693,7 @@
       "executable": false
     },
     "tests/browser/maintenance.spec.ts": {
-      "sha256": "bfe734ad3b4323135e48dcd2b9945e7885d9dfb04efa5f55e68d94c7e310a30b",
+      "sha256": "5a9f43eee13bf492c935a8929a1d5595df86eb78a99c9c1772d99ffb270ac31b",
       "executable": false
     },
     "tests/browser/mrpeasy-move-in.spec.ts": {
@@ -5705,7 +5705,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "b1c6d4ebdd3929220ae4ef45ba904403fb4c1f1015b080237a58c6ec26aa9961",
+      "sha256": "b7a2439c83539c66e97f4c7a9528d7264c7fe89a024f8fbfe009f916d009562a",
       "executable": false
     },
     "tests/browser/order-mail.spec.ts": {
@@ -5749,7 +5749,7 @@
       "executable": false
     },
     "tests/browser/runtime.mjs": {
-      "sha256": "71064ecef5d4daf4a10809b17a9c4b82961483de667f63edfbee25c0a6aa056f",
+      "sha256": "1d600a61e9c41d92b78849a63ca94073587afe1fb98c235c5b1f32bc70590a18",
       "executable": false
     },
     "tests/browser/sales-invoicing.spec.ts": {
@@ -5769,7 +5769,7 @@
       "executable": false
     },
     "tests/browser/trace.spec.ts": {
-      "sha256": "a37b3c9b60bb3fe469018dde6e6d43e2c4d285fdb735131c4237db0d0b103d06",
+      "sha256": "dc8297ca3868d2e58bd6cc825bde4973016d2ec3fa4edc748de1f7c9b1c44abe",
       "executable": false
     },
     "tests/browser/wip.spec.ts": {
