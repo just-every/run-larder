@@ -78,7 +78,7 @@ const isolatedWip = test.extend<{ wipRuntime: Awaited<ReturnType<typeof startDev
   wipRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],
 })
 
-isolatedWip('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page: owner, browser, wipRuntime: { origin: base, entry } }) => {
+isolatedWip('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page: owner, browser, wipRuntime: { origin: base, entry: ownerEntry } }) => {
   let context: Awaited<ReturnType<typeof browser.newContext>> | undefined
   try {
     const h = await installation({ now: wipStart })
@@ -92,7 +92,7 @@ isolatedWip('COST-002 accounts drills through month-end WIP and reconciles the s
     })()
     // Restore the dated source records through the normal HTTP door so the
     // browser and its download use the same fresh, live installation.
-    await owner.goto(entry)
+    await owner.goto(ownerEntry)
     await owner.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
     if (new URL(owner.url()).pathname === '/setup') {
       await owner.getByRole('checkbox').check()
