@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { installation } from './harness.mjs'
+
+const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
+const file = (name, content) => ({ name, contentType: 'text/plain', base64: Buffer.from(content).toString('base64') })
+
+test('AGENT-002 reviews a late supplier reply against current customer promises and applies the PO date once', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const buyer = await h.person('reply-buyer@example.test', 'buyer')
+  const agent = await h.person('reply-agent@example.test', 'agent')
+  const limited = await h.person('reply-limited@example.test', 'buyer')
+  const dock = await h.command('location.save', { name: 'Reply fixture dock' })
+  await h.command('member.scope', { operatorId: limited.id, locations: [dock.id], reason: 'Restricted to the receiving dock' })
+  const material = await h.command('item.save', { sku: 'synthetic-larder-reply-raw', name: 'Reply fixture steel', kind: 'buy', baseUnit: 'each' })
+  const other = await h.command('item.save', { sku: 'synthetic-larder-reply-other', name: 'Reply fixture brackets', kind: 'buy', baseUnit: 'each' })
+  const supplier = await h.command('party.save', { name: 'Reply fixture supplier', kind: 'supplier' })
+  const customer = await h.command('party.save', { name: 'Reply fixture customer', kind: 'customer' })
+  const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: day(8), lines: [{ itemId: material.id, quantity: '3', unitPrice: '8' }] })
+  const order = await h.command('so.confirm', { orderId: quote.id, version: quote.version, reserve: false })
+  const draft = await h.command('po.draft', { supplierId: supplier.id, expectedDate: day(3), reason: 'Cover customer promise', lines: [
+    { itemId: material.id, quantity: '3', unitPrice: '2' },
+    { itemId: other.id, quantity: '2', unitPrice: '5', expectedDate: day(5) },
+  ] })
+  const po = await h.command('po.approve', { poId: draft.id, version: draft.version })
+  const shortage = async () => {
+    const res = await h.request('/api/larder/planning/materials')
+    assert.equal(res.status, 200)
+    return (await res.json()).requirements.find(r => r.documentId === order.id).shortage
+  }
+  const livePo = async () => (await h.state()).purchaseOrders.find(r => r.id === po.id)
+  assert.equal(await shortage(), '0')
+
+  const message = `The steel will arrive on ${day(12)} after a carrier delay. The brackets stay on schedule.`
+  const payload = { poId: po.id, lineId: po.lines[0].id, version: po.version, expectedDate: day(12),
+    source: 'email', reference: 'Delivery thread #24', message, evidence: file('supplier-reply.txt', message) }
+  await buyer.run('po.reply.preview', { ...payload, lineId: '' }, { error: 'INPUT' })
+  await limited.run('po.reply.preview', payload, { error: 'FORBIDDEN' })
+  const preview = await buyer.run('po.reply.preview', payload)
+  assert.deepEqual([preview.previousDate, preview.expectedDate, preview.message], [day(3), day(12), message])
+  assert.deepEqual(preview.impact.map(r => [r.orderId, r.promiseDate, r.beforeShort, r.afterShort]), [[order.id, day(8), '0', '3']])
+  assert.deepEqual(await livePo(), po)
+  assert.equal(await shortage(), '0')
+  assert.deepEqual((await h.state(limited.cookie)).supplierReplies, [])
+  const href = '/api/larder/attachments/' + preview.evidence.id
+  assert.equal((await h.request(href, { as: limited.cookie })).status, 403)
+  assert.equal(await (await h.request(href, { as: buyer.cookie })).text(), message)
+
+  const approval = { reviewId: preview.id, version: preview.version }
+  await agent.run('po.reply.approve', approval, { error: 'FORBIDDEN' })
+  await h.command('opening.record', { locationId: dock.id, countedOn: day(0), valuationBasis: 'supplier-invoice',
+    countedBy: 'Olive', evidence: file('count.txt', 'One steel unit counted'), lines: [{ itemId: material.id, quantity: '1', unitCost: '2' }] })
+  await buyer.run('po.reply.approve', approval, { error: 'STALE' })
+  assert.deepEqual(await livePo(), po)
+
+  const refreshed = await buyer.run('po.reply.refresh', approval)
+  assert.equal(refreshed.version, preview.version + 1)
+  assert.deepEqual([refreshed.message, refreshed.evidence, refreshed.impact[0].afterShort], [message, preview.evidence, '2'])
+  await buyer.run('po.reply.approve', approval, { error: 'STALE' })
+  const before = await h.state(), outbound = h.outboundCount()
+  const current = { reviewId: refreshed.id, version: refreshed.version }
+  const commandId = randomUUID()
+  const applied = await buyer.run('po.reply.approve', current, { commandId })
+  assert.deepEqual(await buyer.run('po.reply.approve', current, { commandId }), applied)
+  await buyer.run('po.reply.approve', { ...current, version: applied.version }, { error: 'STATE' })
+
+  const after = await h.invariant(), changed = after.purchaseOrders.find(r => r.id === po.id)
+  assert.deepEqual([applied.status, applied.approvedBy, applied.approvedRole, applied.approvedCommandId, applied.appliedPoVersion],
+    ['approved', buyer.id, 'buyer', commandId, po.version + 1])
+  assert.deepEqual([changed.version, changed.expectedDate, changed.lines[0].confirmedDate, changed.lines[0].received, changed.history.length],
+    [po.version + 1, day(5), day(12), '0', po.history.length + 1])
+  assert.deepEqual(changed.lines[1], po.lines[1])
+  assert.deepEqual([changed.history.at(-1).replyId, changed.history.at(-1).from, changed.history.at(-1).to], [preview.id, day(3), day(12)])
+  assert.deepEqual(after.supplierReplies.find(r => r.id === preview.id), applied)
+  assert.deepEqual([after.salesOrders, after.receipts, after.movements, after.positions, after.reservations],
+    [before.salesOrders, before.receipts, before.movements, before.positions, before.reservations])
+  assert.equal(h.outboundCount(), outbound)
+  assert.equal(await shortage(), '2')
+
+  const { events } = await (await h.request(`/api/larder/audit/events?commandId=${commandId}`)).json()
+  assert.equal(events.length, 1)
+  assert.deepEqual([events[0].type, events[0].details.basis, events[0].movements, events[0].evidence[0].id], ['supplier.date-recorded', 'supplier-confirmed', [], preview.evidence.id])
+})

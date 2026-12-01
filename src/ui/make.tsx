@@ -15,7 +15,7 @@ import { signOut } from './shell'
 import { DowntimeReport } from './downtime-report'
 import { byId, can, itemName, locationName, partyName, personName, rows, sku, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
-import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, fileBase64, options, readLines, text } from './controls'
+import { Area, Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, fileBase64, options, readLines, text } from './controls'
 import { LotDateFields, readLotDates } from './lot-expiry'
 import { day, dayName, minus, money, positive, qty, when, words } from './format'
 import { covers, firstStart, stories, timing } from './supply'
@@ -94,6 +94,7 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
     <Card title="Supplier and delivery">
       {buyer && ['approved', 'confirmed'].includes(po.status) && <Form title="Record supplier confirmation" submit="Save confirmation" busy={busy} onSubmit={d => run('po.confirm', { poId: po.id, version: po.version, supplierReference: text(d, 'ref'), source: text(d, 'source'), confirmedDate: text(d, 'date'), lineId: text(d, 'lineId') || undefined })}><Choose label="Delivery to confirm" name="lineId" required={false} options={po.lines.filter((l: any) => positive(minus(l.quantity, l.received))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} · ${qty(l.quantity)} · ${day(l.expectedDate ?? po.expectedDate)}` }))} /><Choose label="Received by" name="source" options={['phone', 'email', 'portal', 'in person', 'other'].map(v => ({ value: v, label: words(v) }))} /><Field label="Supplier reference" name="ref" /><Field label="Confirmed delivery" name="date" type="date" /></Form>}
       {buyer && open && <Form title="Revise expected delivery" submit="Revise date" quiet busy={busy} onSubmit={d => run('po.revise', { poId: po.id, version: po.version, expectedDate: text(d, 'date'), note: text(d, 'note'), lineId: text(d, 'lineId') === 'all' ? undefined : text(d, 'lineId') || undefined })}><Choose label="Delivery to revise" name="lineId" required={false} options={[{ value: "all", label: "All outstanding deliveries" }, ...po.lines.filter((l: any) => positive(minus(l.quantity, l.received))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} · ${qty(l.quantity)} · ${day(l.expectedDate ?? po.expectedDate)}` }))]} /><Field label="New expected date" name="date" type="date" /><Field label="Why" name="note" /></Form>}
+      <SupplierReplies larder={larder} po={po} open={open} />
       {open && can(s, ['manager', 'warehouse']) && <ScanPanel larder={larder} use="receipt" doc={po} />}
       {open && can(s, ['manager', 'warehouse']) && <Form title="Receive delivery" submit="Receive" busy={busy} onSubmit={async d => { const note = d.get('note') as File, documents = note && note.size > 0 ? [{ name: note.name, contentType: note.type || 'application/octet-stream', base64: await fileBase64(note) }] : undefined; return run('receipt.create', { poId: po.id, supplierReference: text(d, 'ref'), ...(documents ? { documents } : {}), lines: po.lines.map((l: any) => ({ lineId: l.id, quantity: text(d, `q.${l.id}`), locationId: text(d, 'locationId'), lot: text(d, `lot.${l.id}`), dates: readLotDates(d, `dates.${l.id}.`), inspection: text(d, 'inspection'), ...(text(d, `serials.${l.id}`) ? { serials: text(d, `serials.${l.id}`) } : {}), ...(text(d, `dmg.${l.id}`) ? { damage: { quantity: text(d, `dmg.${l.id}`), reason: text(d, `why.${l.id}`) } } : {}) })).filter((l: any) => l.quantity && positive(l.quantity)) }) }}>
         <Field label="Packing slip" name="ref" /><Field label="Delivery note file (optional)" name="note" type="file" required={false} /><Choose label="Into location" name="locationId" defaultValue={po.inventoryPolicy?.locationId ?? ''} options={options(rows(s, 'locations'), r => r.name)} />
@@ -106,6 +107,58 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
     </Card>
     <PurchaseAccounting larder={larder} po={po} />
   </div>
+}
+
+function SupplierReplies({ larder, po, open }: { larder: Larder; po: Rec; open: boolean }) {
+  const s = larder.state!, scope = s.actor.scope
+  if (scope && (scope.locations !== null || scope.costs)) return null
+  const { run, busy } = larder
+  const buyer = can(s, ['manager', 'buyer'])
+  const approve = buyer && !scope?.removed.some(door => ['po.confirm', 'po.reply.approve'].includes(door))
+  const outstanding = po.lines.filter((l: Rec) => positive(minus(l.quantity, l.received)))
+  const replies = rows(s, 'supplierReplies').filter(r => r.poId === po.id && r.status !== 'superseded').reverse()
+  return <>
+    {buyer && open && <Form title="Attach supplier reply" submit="Preview delivery change" busy={busy} onSubmit={async d => {
+      const file = d.get('replyFile') as File | null
+      return run('po.reply.preview', {
+        poId: po.id, version: po.version, lineId: text(d, 'lineId'), expectedDate: text(d, 'expectedDate'),
+        source: text(d, 'source'), reference: text(d, 'reference'), message: text(d, 'message'),
+        ...(file && file.size > 0 ? { evidence: { name: file.name, contentType: file.type || 'application/octet-stream', base64: await fileBase64(file) } } : {}),
+      })
+    }}>
+      <Choose label="Purchase order line" name="lineId" defaultValue={outstanding.length === 1 ? outstanding[0].id : ''} options={options(outstanding, l => `${itemName(s, l.itemId)} · ${qty(minus(l.quantity, l.received))} outstanding · ${day(l.expectedDate ?? po.expectedDate)}`)} />
+      <Field label="Delivery date in the reply" name="expectedDate" type="date" />
+      <Choose label="Reply source" name="source" options={['email', 'portal', 'phone', 'in person', 'other'].map(value => ({ value, label: words(value) }))} />
+      <Field label="Reply reference" name="reference" maxLength={120} />
+      <Area label="Quoted supplier reply" name="message" maxLength={4000} />
+      <Field label="Original reply file (optional)" name="replyFile" type="file" required={false} />
+    </Form>}
+    {replies.map(reply => {
+      const stale = reply.stateVersion !== s.version || reply.asOf !== new Date().toISOString().slice(0, 10)
+      const pending = reply.status === 'preview'
+      const action = { reviewId: reply.id, version: reply.version }
+      return <section key={reply.id} aria-label="Supplier reply review" className="form">
+        <h3>{pending ? 'Supplier reply review' : 'Approved supplier reply'} · {itemName(s, reply.itemId)}</h3>
+        <p>Expected delivery {day(reply.previousDate)} → {day(reply.expectedDate)}</p>
+        <blockquote style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{reply.message}</blockquote>
+        <p>{words(reply.source)} · {reply.reference}{reply.evidence && <> · <a href={`/api/larder/attachments/${reply.evidence.id}`}>{reply.evidence.name}</a></>}</p>
+        <h4>Customer promise impact</h4>
+        <p className="muted">Projected material coverage as of {day(reply.asOf)}. Machine and labor capacity need a separate review.</p>
+        {reply.impact.length === 0 ? <p>No projected material changes for open customer promises.</p> :
+          <Table head={['Customer order', 'Promised date', 'Material needed', 'Shortage before', 'Shortage after']} numeric={[3, 4]}>
+            {reply.impact.map((r: any, i: number) => <tr key={i}>
+              <td><a href={`#orders/${r.orderId}`}>{r.reference}</a></td><td>{day(r.promiseDate)}</td>
+              <td>{itemName(s, r.itemId)}<small>By {day(r.requiredBy)}</small></td>
+              <td className="num">{qty(r.beforeShort)} {unitOf(s, r.itemId)}</td><td className="num">{qty(r.afterShort)} {unitOf(s, r.itemId)}</td>
+            </tr>)}
+          </Table>}
+        {pending && stale && <p className="warn-text">Planning inputs changed. Refresh the preview before approval.</p>}
+        {pending && open && stale && buyer && <button type="button" className="button" disabled={busy} onClick={() => run('po.reply.refresh', action)}>Refresh reply preview</button>}
+        {pending && open && !stale && approve && <button type="button" className="button primary" disabled={busy} onClick={() => run('po.reply.approve', action)}>Approve delivery date</button>}
+        {!pending && <p>Approved by {personName(s, reply.approvedBy)} · {when(reply.approvedAt)}</p>}
+      </section>
+    })}
+  </>
 }
 
 const woTone = (status: string) => status === 'released' ? 'info' : status === 'closed' ? 'good' : 'warn'

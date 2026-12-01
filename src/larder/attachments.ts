@@ -27,5 +27,6 @@ export function attachmentAllowed(s: State, actor: Actor, id: string): boolean {
   const financial = names([...s.marginCharges, ...s.jobCharges, ...s.costValuations, ...s.purchaseOrders.flatMap(o => [o.bills, o.landedCharges, ...(o.supplierClaims ?? []).map((r: any) => r.credits)])], ids)
   if (financial && (!['owner', 'manager', 'accounts'].includes(actor.role) || scope.costs)) return false
   if (scope.costs && names(s.subcontractOrders.map(o => [o.bill, o.bills]), ids)) return false
+  if (isScoped(actor) && s.supplierReplies.some(r => r.evidence?.id === id)) return false
   return !isScoped(actor) || names(visibleState(s, scope).state, ids)
 }
