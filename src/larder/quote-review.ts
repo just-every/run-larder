@@ -10,6 +10,7 @@ import { scopeOf } from './scope'
 import { fail, forbidden } from './problem'
 import { bump, date, fresh, get, list, oneOf, optionalText, text, type Context, type Row } from './model'
 import { calendarMask, localGrid, instant, integer } from './scheduling/calendars'
+import type { ScheduledOperation } from './scheduling/finite'
 import { recoveryProjection } from './scheduling/recovery-options'
 import { orderStatuses } from './order-status'
 import { requiredTypes } from './certificate-policy'
@@ -90,6 +91,8 @@ function alternatives(c: Context, order: Row, p: any) {
   const asOf = instant(p.asOf ?? c.now, 'planning start'), days = integer(p.days ?? 14, 'planning days', 3, 30)
   if (Date.parse(asOf) < Date.parse(c.now)) fail('INPUT', 'Quote planning must start now or later.')
   const base = structuredClone(c.s), firstDay = asOf.slice(0, 10)
+  const windowStart = Math.ceil(Date.parse(asOf) / 60000) * 60000
+  const windowEnd = windowStart + days * 86400000
   const requiredBy = new Date(Date.parse(asOf) + (days - 1) * 86400000).toISOString().slice(0, 10)
   // Quotes carry no demand. Every alternative has its own pool, but all legs
   // within one alternative consume the same pool exactly once.
@@ -100,6 +103,13 @@ function alternatives(c: Context, order: Row, p: any) {
   }
   const unsupported = order.lines.some((line: any) => get(base, 'items', line.itemId).kind !== 'make' || line.configuration)
   if (unsupported) return { asOf, days, options: [], rejected: [], reason: 'Finite alternatives currently require ordinary made-item lines; bought and configured lines remain unproved.' }
+  const pins: ScheduledOperation[] = [
+    ...base.scheduleBookings.filter(booking => booking.status === 'active').flatMap(booking => booking.operations),
+    ...(base.schedulePolicies[0]?.protectedOperations ?? []),
+  ]
+  // Keep out-of-window work pinned in the projection, while limiting quote
+  // conflicts to pins that reach into this planning horizon.
+  const relevantPins = new Set(pins.filter(op => !(Date.parse(op.endsAt) <= windowStart || Date.parse(op.startsAt) >= windowEnd)).map(op => op.key))
   const before = recoveryProjection(base, c.people, asOf, days, false, c.now.slice(0, 10)).plan
   const options: any[] = [], rejected: any[] = []
   type Leg = { line: any; quantity: string; leg: string; plannedStart: string }
@@ -126,7 +136,7 @@ function alternatives(c: Context, order: Row, p: any) {
     const conflicts = plan.unscheduled.filter(op => ids.has(op.workOrderId))
     const unprovedSupply = material.some(effect => effect.supplies.some((supply: any) => supply.kind === 'work' || (supply.kind === 'purchase' && supply.date < c.now.slice(0, 10))))
     const refuse = (reason: string) => { rejected.push({ id, kind, plannedStart: legs[0]?.plannedStart, conflicts, displacedWorkOrderIds: displacement.map(job => job.workOrderId), reason }); return null }
-    if (jobs.length !== work.length || jobs.some(job => job.unscheduled || !job.endsAt || job.provisional) || !operations.length || conflicts.length || displacement.length || plan.protectionConflicts.length || unprovedSupply)
+    if (jobs.length !== work.length || jobs.some(job => job.unscheduled || !job.endsAt || job.provisional) || !operations.length || conflicts.length || displacement.length || plan.protectionConflicts.some(key => relevantPins.has(key)) || unprovedSupply)
       return refuse(unprovedSupply ? 'Upstream work or overdue purchase supply is unproved.' : 'Material, joint capacity, protected bookings or existing work prevents this alternative.')
     const shipDate = jobs.map(job => job.endsAt!.slice(0, 10)).sort().at(-1)!
     const materialItems = new Set(material.flatMap(effect => effect.items.map((part: any) => part.itemId)))
