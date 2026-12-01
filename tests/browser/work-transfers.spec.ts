@@ -5,7 +5,8 @@ const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787', today = n
 async function command(page: Page, type: string, payload: object) { const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } }); const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
 const card = (page: Page, title: string) => page.locator('section.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
-async function open(page: Page, id: string) { await page.goto(origin + `/app#make/wo/${id}`); await page.reload(); await settled(page) }
+async function reloadWorkOrder(page: Page, id: string) { await page.goto(origin + `/app#make/wo/${id}`); await page.reload() }
+async function open(page: Page, id: string) { await reloadWorkOrder(page, id); await settled(page) }
 async function shot(page: Page, name: string) { if (!process.env.LARDER_SCREENSHOTS) return; await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true }); await page.screenshot({ path: join(process.env.LARDER_SCREENSHOTS, `${page.viewportSize()!.width}-FLOOR-005-${name}.png`), fullPage: true }); await card(page, 'Split and merge work').screenshot({ path: join(process.env.LARDER_SCREENSHOTS, `${page.viewportSize()!.width}-FLOOR-005-${name}-detail.png`) }) }
 
 test('FLOOR-005 split partly completed work across two centers, merge remaining WIP and reconcile original demand, lots, time and costs at 1440/390', async ({ page }) => {
@@ -146,7 +147,6 @@ test('FLOOR-006 plan, review and approve two co-products and a reusable by-produ
   if (!process.env.LARDER_OPEN) throw new Error('Private entry required')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
-  await settled(page)
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 })
     const tag = `${width}-${crypto.randomUUID().slice(0, 6)}`, state = async () => (await (await page.request.get(origin + '/api/larder/state')).json())
@@ -158,17 +158,24 @@ test('FLOOR-006 plan, review and approve two co-products and a reusable by-produ
     await command(page, 'opening.record', { locationId: loc.id, countedOn: '2026-10-25', valuationBasis: 'supplier-invoice', countedBy: 'Olive', evidence: { name: 'count.txt', contentType: ['text', 'plain'].join('/'), base64: Buffer.from('Measured batch inputs').toString('base64') }, lines: [{ itemId: items[0].id, quantity: '3', unitCost: '10', lot: `synthetic-larder-input-${tag}` }] })
     await command(page, 'bom.revise', { itemId: items[1].id, components: [{ itemId: items[0].id, quantity: '3' }], routing: [] })
     let work = await command(page, 'wo.draft', { itemId: items[1].id, quantity: '1', requiredBy: '2026-10-25', reason: 'One measured batch' })
-    await open(page, work.id)
+    await reloadWorkOrder(page, work.id)
     const batch = card(page, 'Co-products and by-products')
+    const review = batch.getByRole('region', { name: 'Exact batch review', exact: true })
+    const reviewed = review.getByText('Actual cost USD 30.000003 · review', { exact: true })
+    const voided = review.getByText('Actual cost USD 30.000003 · void', { exact: true })
+    const posted = review.getByText('Actual cost USD 30.000003 · posted', { exact: true })
+    const outputQuantities = ['1', '2', '1']
+    const outputLots = outputQuantities.map((_, i) => `synthetic-larder-output-${i}-${tag}`)
     for (let i = 0; i < 3; i++) {
       await batch.getByLabel(`Output ${i + 1} item`, { exact: true }).selectOption(items[i + 1].id)
-      await batch.getByLabel(`Output ${i + 1} planned quantity`, { exact: true }).fill(i === 1 ? '2' : '1')
-      await batch.getByLabel(`Output ${i + 1} lot`, { exact: true }).fill(`synthetic-larder-output-${i}-${tag}`)
+      await batch.getByLabel(`Output ${i + 1} planned quantity`, { exact: true }).fill(outputQuantities[i])
+      await batch.getByLabel(`Output ${i + 1} lot`, { exact: true }).fill(outputLots[i])
       await batch.getByLabel(`Output ${i + 1} destination`, { exact: true }).selectOption(loc.id)
     }
     await batch.getByLabel('Output plan reason', { exact: true }).fill('Two co-products and reusable by-product')
     await screenshot('planned')
-    await batch.getByRole('button', { name: 'Save output plan', exact: true }).click(); await settled(page)
+    await batch.getByRole('button', { name: 'Save output plan', exact: true }).click()
+    await expect(batch.getByText(outputLots[2], { exact: true })).toBeVisible()
     work = (await state()).workOrders.find((w: any) => w.id === work.id)
     expect(work.coProductPlan.outputs.map((o: any) => o.kind)).toEqual(['co-product', 'co-product', 'by-product'])
     work = await command(page, 'wo.release', { workOrderId: work.id, version: work.version })
@@ -176,14 +183,15 @@ test('FLOOR-006 plan, review and approve two co-products and a reusable by-produ
     const charge = await command(page, 'costing.charge.prepare', { workOrderId: work.id, amount: '0.000003', reference: 'synthetic-larder-residue', evidence: { name: 'charge.txt', contentType: ['text', 'plain'].join('/'), base64: Buffer.from('Measured service').toString('base64') }, reason: 'Six-place actual cost' })
     await command(page, 'costing.charge.approve', { chargeId: charge.id, version: charge.version, reason: 'Approve exact actual cost' })
     const before = await state()
-    await open(page, work.id)
+    await reloadWorkOrder(page, work.id)
     for (let i = 0; i < 3; i++) {
       await batch.getByLabel(`Output ${i + 1} standard USD value`, { exact: true }).fill(['8', '12', '4'][i])
       await batch.getByLabel(`Output ${i + 1} input synthetic-larder-input-${tag}`, { exact: true }).fill(['1', '1.5', '0.5'][i])
     }
     await batch.getByLabel('Batch allocation policy', { exact: true }).fill('Fixed batch values USD 10, 15 and 5, explicitly approved by owner')
     await batch.getByLabel('Allocation review reason', { exact: true }).fill('Measured actual consumption')
-    await batch.getByRole('button', { name: 'Review batch allocation', exact: true }).click(); await expect(batch.getByRole('heading', { name: 'Exact batch review', exact: true })).toBeVisible(); await settled(page)
+    await batch.getByRole('button', { name: 'Review batch allocation', exact: true }).click()
+    await expect(reviewed).toBeVisible()
     await expect(batch).toContainText('Standard cost USD 24 · Variance USD 6.000003')
     await expect(batch).toContainText('Allocate actual cost in proportion')
     expect((await state()).movements).toEqual(before.movements)
@@ -201,16 +209,17 @@ test('FLOOR-006 plan, review and approve two co-products and a reusable by-produ
     await expect(batch.getByRole('button', { name: 'Approve and post exact batch', exact: true })).toHaveCount(0)
     await expect(batch).toContainText('Draft void: inputs changed')
     await screenshot('edited-draft-void')
-    await settled(page)
+    await expect(voided).toBeVisible()
     for (let i = 0; i < 3; i++) {
       await batch.getByLabel(`Output ${i + 1} standard USD value`, { exact: true }).fill(['8', '12', '4'][i])
       await batch.getByLabel(`Output ${i + 1} input synthetic-larder-input-${tag}`, { exact: true }).fill(['1', '1.5', '0.5'][i])
     }
     await batch.getByLabel('Allocation review reason', { exact: true }).fill('Fresh edited policy review')
-    await batch.getByRole('button', { name: 'Review batch allocation', exact: true }).click(); await settled(page)
+    await batch.getByRole('button', { name: 'Review batch allocation', exact: true }).click()
+    await expect(reviewed).toBeVisible()
     const firstReview = (await state()).workOrders.find((w: any) => w.id === work.id).coProductReviews.at(-1).id
     await command(page, 'location.save', { name: `Changed batch evidence ${tag}` })
-    await open(page, work.id)
+    await reloadWorkOrder(page, work.id)
     await expect(batch).toContainText('Draft void: inputs changed')
     await expect(batch.getByRole('button', { name: 'Approve and post exact batch', exact: true })).toHaveCount(0)
     await screenshot('business-change-void')
@@ -220,10 +229,19 @@ test('FLOOR-006 plan, review and approve two co-products and a reusable by-produ
     }
     await batch.getByLabel('Batch allocation policy', { exact: true }).fill('Fresh exact batch policy')
     await batch.getByLabel('Allocation review reason', { exact: true }).fill('Review changed inputs again')
-    await batch.getByRole('button', { name: 'Review batch allocation', exact: true }).click(); await settled(page)
+    await batch.getByRole('button', { name: 'Review batch allocation', exact: true }).click()
+    await expect(reviewed).toBeVisible()
     expect((await state()).workOrders.find((w: any) => w.id === work.id).coProductReviews.at(-1).id).not.toBe(firstReview)
     await batch.getByLabel('Batch approval reason', { exact: true }).fill('Approve exact per-output values and physical posting')
-    await batch.getByRole('button', { name: 'Approve and post exact batch', exact: true }).click(); await expect(batch).toContainText('posted'); await settled(page)
+    await batch.getByRole('button', { name: 'Approve and post exact batch', exact: true }).click()
+    await expect(posted).toBeVisible()
+    await page.reload()
+    await expect(posted).toBeVisible()
+    for (const [i, lot] of outputLots.entries()) {
+      const output = batch.getByRole('region', { name: `Batch lot ${lot}`, exact: true })
+      await expect(output.getByRole('heading', { name: `${lot} · quarantined`, exact: true })).toBeVisible()
+      await expect(output.getByText(`${items[i + 1].name} · ${outputQuantities[i]} · ${loc.name}`, { exact: true })).toBeVisible()
+    }
     work = (await state()).workOrders.find((w: any) => w.id === work.id)
     expect(work.outputs).toHaveLength(3); expect(work.status).toBe('closed')
     for (const output of work.outputs) {
@@ -233,18 +251,25 @@ test('FLOOR-006 plan, review and approve two co-products and a reusable by-produ
     }
     await expect(batch).toContainText('Variance allocation rounding residue USD 0.000002')
     await screenshot('quarantined')
-    const lot = `synthetic-larder-output-2-${tag}`
+    const lot = outputLots[2]
     let inspection = await command(page, 'quality.plan.save', { itemId: items[3].id, stage: 'receipt', name: `Reuse purity ${tag}`, sampleSize: 1, measurements: [{ name: 'Purity', unit: '%', target: '100', lower: '99', upper: '100' }] })
     await command(page, 'quality.plan.approve', { planId: inspection.id, version: inspection.version })
-    await open(page, work.id)
+    await reloadWorkOrder(page, work.id)
     const outputSection = batch.getByRole('region', { name: `Batch lot ${lot}`, exact: true })
     await outputSection.getByLabel('Purity samples (%)', { exact: true }).fill('100')
-    await outputSection.getByRole('button', { name: 'Record inspection', exact: true }).click(); await settled(page)
-    await expect(outputSection).toContainText('Passed')
+    await outputSection.getByRole('button', { name: 'Record inspection', exact: true }).click()
+    const passed = outputSection.getByText('Passed', { exact: true })
+    await expect(passed).toBeVisible()
     await screenshot('inspected')
     await batch.getByLabel(`Release reason for ${lot}`, { exact: true }).fill('Measured reusable by-product cleared')
     await batch.getByLabel(`Release evidence for ${lot}`, { exact: true }).setInputFiles({ name: 'release.txt', mimeType: ['text', 'plain'].join('/'), buffer: Buffer.from('Output is reusable and free from contamination') })
-    await batch.getByRole('button', { name: `Release ${lot}`, exact: true }).click(); await expect(batch.getByRole('heading', { name: `${lot} · released`, exact: true })).toBeVisible(); await settled(page)
+    await batch.getByRole('button', { name: `Release ${lot}`, exact: true }).click()
+    const released = outputSection.getByRole('heading', { name: `${lot} · released`, exact: true })
+    await expect(released).toBeVisible()
+    await page.reload()
+    await expect(released).toBeVisible()
+    await expect(passed).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
     const after = await state(), valuation = after.costValuations.find((v: any) => v.workOrderId === work.id && v.batchAllocation)
     expect(valuation.lines.map((l: any) => l.targetValue)).toEqual(['10.000001', '15', '5.000002'])
     expect(after.positions.find((p: any) => p.lotId === work.outputs[2].lotId && p.status === 'available').quantity).toBe('1')
