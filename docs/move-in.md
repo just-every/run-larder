@@ -1,6 +1,6 @@
 # Move in from Odoo or Katana
 
-Preview your Odoo export, see every rejected row, commit what is right, and undo before you go live.
+Preview your export, review the rejected rows, commit the batch and undo it before other work uses it.
 
 ## 1. Export from Odoo
 
@@ -39,7 +39,7 @@ Move in a copy of your Odoo export on your own computer and run this week's orde
 
 ## Move in your Katana catalogue
 
-In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in → Preview a Katana export**, upload the CSV and choose Buy or Make for the file's items. Use separate exports for each kind. Enter a default unit only for rows that share it and have no unit in the CSV. For a historical export, enter the date selected in Katana. Review the results and commit the batch as an owner or manager.
+In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in → Preview a Katana export**, upload the CSV and choose Buy or Make for the file's items. For a mixed export, keep the original and split a copy into two CSVs with the same header, one for each kind. Preserve SKUs as text so leading zeros survive. Enter a default unit only for rows that share it and have no unit in the CSV. For a historical export, enter the date selected in Katana. Review the results and commit the batch as an owner or manager.
 
 Expand the mapped catalogue items to review each SKU, name, unit, category and item kind. Re-uploading a SKU you already moved in skips it. The preview lists columns kept only in the original CSV, including stock quantities, values, average cost and default supplier. An unscoped owner or manager can download the original from the batch to prepare opening counts. [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
 
