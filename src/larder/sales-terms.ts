@@ -37,7 +37,7 @@ export function returnSources(s: State, order: Row, line: any, quantity: bigint,
     if (available > 0n) candidates.push({ movement, available })
   }
   const matching = shipmentMovementId === undefined ? candidates : candidates.filter(({ movement }) => movement.id === shipmentMovementId)
-  if (shipmentMovementId === undefined && !lotIds && sources.length > 1 && matching.some(({ movement }) => lotRecalls(s, movement.lotId).length)) {
+  if (shipmentMovementId === undefined && !lotIds && sources.length > 1 && sources.some(movement => lotRecalls(s, movement.lotId).length)) {
     fail('RETURN_SOURCE', 'Select the shipment and lot for this return. Receive quantities from different sources separately.')
   }
   const allocated = []

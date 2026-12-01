@@ -2225,7 +2225,7 @@
       "executable": false
     },
     "src/larder/recall.ts": {
-      "sha256": "8c467db713af9d26f6543b5dddf6dff203fea38e6815eeb43a91db8571a6ed80",
+      "sha256": "d7a49378d19d18fde40be4611bbabdf3fdef35f112cd09e665588079898b3e5e",
       "executable": false
     },
     "src/larder/receipt-job-allocation.ts": {
@@ -2273,7 +2273,7 @@
       "executable": false
     },
     "src/larder/sales-terms.ts": {
-      "sha256": "70206c2c72ff2e7ff9879c945f15d0936f6a964342e88acd2a3f5389de1dffd7",
+      "sha256": "850611a7b06cae8c7915100f885f67085a1d3efdc3d394cac163e2120ec9aee2",
       "executable": false
     },
     "src/larder/sales.ts": {
@@ -5305,7 +5305,7 @@
       "executable": false
     },
     "tests/api/quality.test.mjs": {
-      "sha256": "469378332db0ea4f89561e5e89a3eb7474f55e09a4074a8769b0cbf1ce11abe4",
+      "sha256": "6e30910d835edeb971950a877f6b729461beb30383b9e00ea0df519ab05c9b63",
       "executable": false
     },
     "tests/api/receiving.test.mjs": {
@@ -5449,7 +5449,7 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "cb733fe72e5e97a3dba868330b121eb12b7b872b882971cf39e10d850201f7ae",
+      "sha256": "dffc693115b2728d3d862916a2ba6fc93a7d81e9f231c4098f284824a9b4cded",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {

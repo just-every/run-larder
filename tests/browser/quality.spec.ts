@@ -259,18 +259,19 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
     return (await state()).lots.find((l: any) => l.code === lot).id
   }
   const safeLotId = await make('Unaffected', clean.id)
-  const dispatch = async (name: string, quantity: string, mixed = false) => {
+  const dispatch = async (name: string, quantity: number) => {
     const lotId = await make(name, source.id)
     const customer = await command(page, 'party.save', { name: `Buyer ${name} ${tag}`, kind: 'customer' })
-    let order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity: String(Number(quantity) + Number(mixed)), unitPrice: '10' }] })
+    let order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity: String(quantity + 1), unitPrice: '10' }] })
     order = await command(page, 'so.confirm', { orderId: order.id, version: order.version })
-    const line = { lineId: order.lines[0].id, locationId: location.id, lotId, quantity }
-    let shipment = await command(page, 'shipment.pick', { orderId: order.id, lines: mixed ? [{ ...line, lotId: safeLotId, quantity: '1' }, line] : [line] })
+    const line = { lineId: order.lines[0].id, locationId: location.id }
+    let shipment = await command(page, 'shipment.pick', { orderId: order.id, lines: [{ ...line, lotId: safeLotId, quantity: '1' }, { ...line, lotId, quantity: String(quantity) }] })
     shipment = await command(page, 'shipment.pack', { shipmentId: shipment.id, version: shipment.version, packages: 1 })
     shipment = await command(page, 'shipment.ship', { shipmentId: shipment.id, version: shipment.version, carrier: 'Collection' })
     return { shipment, customer, order, lotId }
   }
-  const first = await dispatch('A', '3', true), second = await dispatch('B', '2')
+  const first = await dispatch('A', 3), second = await dispatch('B', 2)
+  await command(page, 'return.receive', { orderId: second.order.id, lineId: second.order.lines[0].id, quantity: '0.25', locationId: location.id, disposition: 'quarantine', reason: 'Receipt before the recall, with no shipment source selected' })
   await page.setViewportSize({ width: 1440, height: 1000 })
   await page.reload(); await recallSettled()
   await page.getByRole('link', { name: 'Make & buy', exact: true }).click()
@@ -330,7 +331,9 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   const exported = JSON.parse(await readFile(await file.path(), 'utf8'))
   expect(exported.shipments).toHaveLength(2)
   expect(quantities(exported.shipments.find((sh: any) => sh.shipmentId === first.shipment.id).lines[0])).toEqual(['3', '1', '1', '0', '1'])
-  expect(quantities(exported.shipments.find((sh: any) => sh.shipmentId === second.shipment.id).lines[0])).toEqual(['2', '0', '0', '0', '2'])
+  const buyerB = exported.shipments.find((sh: any) => sh.shipmentId === second.shipment.id).lines[0]
+  expect(quantities(buyerB)).toEqual(['2', '0', '0', '0', '2'])
+  expect(buyerB.customerDestructionAvailable).toBe('0')
   await page.reload(); await recallSettled()
   await expect(region).toContainText('Buyer confirmed quarantine and arranged a return', { timeout })
   await expect(shipment.getByRole('cell').last()).toHaveText('1 each')

@@ -14,7 +14,7 @@ import { lotTrace } from './trace'
 type RecallSignature = { id: string; at: string; by: string; byName: string; note: string }
 type Acknowledgment = RecallSignature & { customerId: string; evidence: ReturnType<typeof attach>[] }
 type ReturnLink = RecallSignature & { returnMovementId: string; locationId: string }
-type ReturnSource = { shipmentMovementId: string; returnMovementId: string; quantity: string }
+type ReturnSource = { shipmentMovementId: string; returnMovementId?: string; quantity: string }
 
 const netQuantity = (s: State, movement: Movement) =>
   movement.quantity + sum(s.movements.filter(m => m.reversesId === movement.id).map(m => m.quantity))
@@ -153,8 +153,8 @@ export function recall(c: Context, type: string, p: any): Row | undefined {
     const returned = returns.find(ret => ret.movementId === p.returnMovementId)
     if (type === 'recall.linkReturn') {
       if (linked) fail('RECALL_RETURN', 'That return is already linked to an affected recall.')
-      if (!returned || !canLinkReturn(c.s, movement, returned)) return fail('RECALL_RETURN', 'Choose a receipt with a traceable quarantined return from this shipment.')
-      const link: ReturnLink = { ...signature(c, p.note), returnMovementId: returned.movementId, locationId: returned.movement!.locationId }
+      if (!returned?.movement || !canLinkReturn(c.s, movement, returned)) return fail('RECALL_RETURN', 'Choose a receipt with a traceable quarantined return from this shipment.')
+      const link: ReturnLink = { ...signature(c, p.note), returnMovementId: returned.movement.id, locationId: returned.movement.locationId }
       return bump(r, { returnLinks: [...links, link] })
     }
 
@@ -196,7 +196,7 @@ export function recallPack(s: State, id: string) {
       const returns = receipts.map(receipt => {
         const { movement, record, movementId, quantity } = receipt
         const link = links.find(l => l.returnMovementId === movementId)
-        const dispositions = destructions.filter(d => d.returnMovementId === movementId)
+        const dispositions = movementId ? destructions.filter(d => d.returnMovementId === movementId && d.shipmentMovementId === m.id) : []
         const destroyed = sum(dispositions.map(d => decimal(d.quantity)))
         const recovered = (link || dispositions.length) && movement ? netQuantity(s, movement) : 0n
         return { returnId: record.id, reference: record.reference, status: record.status, disposition: record.disposition, quantity, movementId,
@@ -214,7 +214,7 @@ export function recallPack(s: State, id: string) {
   }))
   return { format: 'larder-recall-containment-v1', complete: false, asOfVersion: s.version, recall,
     positions: positions(s).filter(p => recall.lotIds.includes(p.lotId)).map(p => ({ ...p, unit: get(s, 'items', p.itemId).baseUnit })), shipments,
-    gaps: ['Approved notices and real delivery are not implemented.', 'Clearance reconciliation and the final compliance export are not implemented.', 'Unlotted legacy genealogy and customer-property/vendor custody need separate reconciliation; no proportional quantities are invented.'] }
+    gaps: ['Approved notices and real delivery are not implemented.', 'Clearance reconciliation and the final compliance export are not implemented.', 'Ambiguous legacy receipts, unlotted genealogy and customer-property/vendor custody need separate reconciliation.'] }
 }
 
 export function checkRecallScope(s: State, actor: Context['actor'], id: string, pack?: ReturnType<typeof recallPack>) {

@@ -461,7 +461,7 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   assert.equal(restored.status, 200, await restored.text())
   assert.deepEqual((await target.invariant()).recalls, [r])
   const retained = await (await target.request(`/api/larder/recalls/${r.id}.json`)).json()
-  assert.deepEqual(retained.shipments, pack.shipments)
+  assert.deepEqual(retained, { ...pack, asOfVersion: archive.version })
   const file = await target.request(`/api/larder/attachments/${r.evidence[0].id}`)
   assert.equal(await file.text(), 'Supplier batch warning')
   const destructionFile = await target.request(`/api/larder/attachments/${r.destructions[0].evidence[0].id}`)
