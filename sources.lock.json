@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "e7f1d33802316ff94c1f5630b0ae52549c1ae3fca72aedffd9cc47ec09ced9cd",
+      "sha256": "e7d593fb0255719401697bc9a05f614885eeb8f25854711d47fe9b709bd7647b",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "0371e7b3155faf1701214a15584ce87d4c7ab27c322ef413ef65515a473bee0a",
+      "sha256": "a254d85fc1f92e8d2b67b28b4d857424b8dff18bb2cb32c0bd97cc722612a387",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ad10a9e6002c29b15563ea63fc77425c6f11c2dd1472fa0a63788a71d140bdd4",
+      "sha256": "ce9fcb89a6b4cbd8f18adfae52c06cfbc6dc49134e204b57429462e10c77014a",
       "executable": false
     },
     "DEMO.md": {
@@ -277,7 +277,7 @@
       "executable": false
     },
     "docs/orders.md": {
-      "sha256": "a20415b97812e019a3cda52639fe505e0d28f0c2545a3d229dde82fde21e4bad",
+      "sha256": "2388cc5c47b2e6c3000a95a4e9e716b03ee087e2132d1bce195e51f494c8a80b",
       "executable": false
     },
     "docs/people-and-roles.md": {
@@ -2265,7 +2265,7 @@
       "executable": false
     },
     "src/larder/sales-invoicing.ts": {
-      "sha256": "8421527160ac7399ff088830cdf371099a7167e6e15f56aa27a1344e34797522",
+      "sha256": "045334ca8a82fed1be3740bd45bd561697d1a8342c3cf899eb60c9715148749a",
       "executable": false
     },
     "src/larder/sales-money.ts": {
@@ -4993,7 +4993,7 @@
       "executable": false
     },
     "src/ui/order-status.tsx": {
-      "sha256": "023de9dcd3258fee5f760b0b9f0b8208c17ae541e73eaaa39627ce56c4e23108",
+      "sha256": "1adc315f1011a777ab0b5222376be5adf0a7f655b4f30e96dd1ea33a2f64cc08",
       "executable": false
     },
     "src/ui/order-value.ts": {
@@ -5001,7 +5001,7 @@
       "executable": false
     },
     "src/ui/orders.tsx": {
-      "sha256": "1ada5a80fdf54598aab21811f94c356e779f4f958f12cb5b0c362fadfe4c321b",
+      "sha256": "261bfd44bf720a69543925d5ec5713ff7d8f2b641f50f34f882147c3f9aa0fa7",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5269,7 +5269,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "87c0368e7599e9224370a07150eced53b55e3de89b1e0d306316e7a8e4be0ce9",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5333,7 +5333,7 @@
       "executable": false
     },
     "tests/api/sales-invoicing.test.mjs": {
-      "sha256": "d5b41a2ba3095fb0a893a39f0cc17c5fbe8e440ea096fe42256df257aef6bc84",
+      "sha256": "fc57b3e2c68835d065c9b0f6b9f99413703fd25b76a012e77dbbb183e6807a67",
       "executable": false
     },
     "tests/api/schedule-approval.test.mjs": {
@@ -5485,7 +5485,7 @@
       "executable": false
     },
     "tests/browser/sales-invoicing.spec.ts": {
-      "sha256": "ca9ee074c171bd8468f890b3cba17db6e4e8067576ee208aca3c12cdbad1c6fb",
+      "sha256": "05fc340e04bb574f780f35c6f0a91a45bd584fb08b35b7e140cf42fa4059411b",
       "executable": false
     },
     "tests/browser/scopes.spec.ts": {

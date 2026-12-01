@@ -31,22 +31,24 @@ function InvoiceStatus({ status }: { status?: string }) {
 
 export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   const s = larder.state!
-  const statuses = useOrderStatusList(s, 'sales')
   const [invoiceFilter, setInvoiceFilter] = useState('all'), [selectedOrders, setSelectedOrders] = useState<string[]>([])
+  const clearSelection = () => setSelectedOrders([])
+  const statuses = useOrderStatusList(s, 'sales', clearSelection)
   const order = id ? byId(s, 'salesOrders', id) : undefined
   if (order) return <OrderWorkspace key={order.id} larder={larder} order={order} />
   const list = statuses.list(rows(s, 'salesOrders')).filter(o => invoiceFilter === 'all' || salesInvoice(s, o.id)?.status === invoiceFilter)
   const eligible = (o: Rec) => mayInvoice(s) && salesInvoice(s, o.id)?.canInvoiceAll === true
-  const selected = list.filter(o => eligible(o) && selectedOrders.includes(invoiceKey(o)))
+  const eligibleOrders = new Map(list.filter(eligible).map(order => [invoiceKey(order), order]))
+  const selected = selectedOrders.flatMap(key => eligibleOrders.get(key) ?? [])
   async function invoiceAll() {
-    if (await larder.run('so.invoice', { orders: selected.map(o => ({ orderId: o.id, version: o.version })) })) setSelectedOrders([])
+    if (await larder.run('so.invoice', { orders: selected.map(o => ({ orderId: o.id, version: o.version })) })) clearSelection()
   }
   return <div className="page">
     <header className="page-head"><p className="eyebrow">Orders</p><h1>Sales orders</h1></header>
     <WavePicking larder={larder} />
     <Card title="Open and recent orders">{statuses.controls}
       <div className="form-grid">
-        <Choose label="Invoice status" name="invoice-status" value={invoiceFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => { setInvoiceFilter(e.target.value || 'all'); setSelectedOrders([]) }} options={[{ value: 'all', label: 'All invoice statuses' }, ...invoiceStatuses.map(value => ({ value, label: value }))]} />
+        <Choose label="Invoice status" name="invoice-status" value={invoiceFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => { setInvoiceFilter(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All invoice statuses' }, ...invoiceStatuses.map(value => ({ value, label: value }))]} />
       </div>
       {list.some(eligible) && <div className="form-actions">
         <button type="button" className="button" disabled={larder.busy || !selected.length} onClick={invoiceAll}>Invoice all</button>

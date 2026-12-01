@@ -488,7 +488,7 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 3. Repeat the payment readback from an authorized Xero test organization.
 
 **Evidence.** `tests/api/sales-invoicing.test.mjs` — “DEMAND-007 invoices selected shipped quantities and replays an atomic bulk invoice”; `tests/browser/sales-invoicing.spec.ts` — “DEMAND-007 Invoice some, bulk Invoice all and filter sales by invoice status” at 1440/390; `tests/api/flows.test.mjs`
-**Gap.** Local Invoice some and Invoice all use posted shipments and issued prices, with linked corrections, exact quantities, atomic bulk replay and sortable, filterable invoice status. Packed-before-dispatch eligibility, discounts/freight/tax, connected invoicing and payments, automatic invoicing and sending, payment status/filtering and the overdue release check remain open.
+**Gap.** Local Invoice some and Invoice all use posted shipments and issued prices, with exact quantities, linked credits for previously invoiced reversals, atomic bulk replay and sortable, filterable invoice status. Packed-before-dispatch eligibility, discounts/freight/tax, connected invoicing and payments, automatic invoicing and sending, payment status/filtering and the overdue release check remain open.
 
 #### DEMAND-008 — One fulfillment list across sales channels
 

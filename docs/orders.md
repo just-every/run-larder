@@ -41,8 +41,9 @@ The order shows **Part shipped** until every line has gone, then **Shipped**. Ea
 In **Invoices** on the order, select **Invoice some…** and enter the quantities
 to invoice in the units shown. The form shows what is available from posted
 shipments. **Invoice all** records the remaining shipped quantities and any
-outstanding corrections. Recorded documents appear under **Local invoice
-history**.
+outstanding corrections. For a reversed shipment, it records a credit for the
+quantity and amount already invoiced. Recorded documents appear under **Local
+invoice history**.
 
 On **Sales orders**, check each order to include and select **Invoice all** to
 record one invoice for each selected order. Use **Invoice status** to filter

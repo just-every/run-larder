@@ -1334,7 +1334,9 @@ corrections, or add `lines: [{lineId, quantity}]` to record only the given
 base-unit quantities. Selection exceeding shipped, uninvoiced quantity fails
 with `INVOICE_EXCEEDS`. Each invoice line retains its shipment movement ID.
 Slices of a movement divide its issued cents by cumulative quantity, so the
-last slice reconciles to the original movement total.
+last slice reconciles to the original movement total. Reversing a shipment
+removes its unbilled quantity from eligibility. Invoice all records a linked
+credit for the quantity and exact cents already invoiced from that shipment.
 
 Send `{orders: [{orderId, version}]}` for Invoice all across up to 100 distinct
 orders. The command returns `invoices` with exactly one local invoice per

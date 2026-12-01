@@ -3,6 +3,9 @@ import { bump, fresh, get, list, newId, type Context, type Row, type State } fro
 import { fail } from './problem'
 import { saleAllocations, type SaleAllocation } from './sales-money'
 
+const invoiceAmount = (lines: SaleAllocation[], key: 'amount' | 'usdAmount') =>
+  lines.reduce((total, line) => total + decimal(line[key], 'invoice amount', { signed: true }), 0n)
+
 function sourcesByOrder(allocations: Map<string, SaleAllocation>) {
   const grouped = new Map<string, SaleAllocation[]>()
   for (const source of allocations.values()) {
@@ -15,15 +18,31 @@ function sourcesByOrder(allocations: Map<string, SaleAllocation>) {
 
 function invoiceBalance(order: Row, sources: SaleAllocation[]) {
   const used = new Map<string, bigint>()
+  const invoicedLines = new Map<string, SaleAllocation[]>()
   for (const invoice of order.invoices ?? []) {
     for (const line of invoice.lines as SaleAllocation[]) {
       used.set(line.movementId, (used.get(line.movementId) ?? 0n) + decimal(line.quantity, 'invoiced quantity', { signed: true }))
+      const entries = invoicedLines.get(line.movementId) ?? []
+      entries.push(line)
+      invoicedLines.set(line.movementId, entries)
     }
   }
-  const reversed = new Set(sources.filter(source => source.kind === 'correction').map(source => source.sourceMovementId))
+  const shipmentIds = new Set(sources.filter(source => source.kind === 'shipment').map(source => source.movementId))
+  const shipmentReversals = new Map(sources.filter(source => source.kind === 'correction' && shipmentIds.has(source.sourceMovementId)).map(source => [source.movementId, source.sourceMovementId]))
+  const reversed = new Set(shipmentReversals.values())
   const shipped = sources.filter(source => source.kind === 'shipment' && !reversed.has(source.movementId))
   const remaining = (source: SaleAllocation) => decimal(source.quantity, 'shipped quantity', { signed: true }) - (used.get(source.movementId) ?? 0n)
-  return { used, shipped, remaining, pending: sources.filter(source => remaining(source) !== 0n) }
+  const pending = sources.flatMap(source => {
+    if (reversed.has(source.movementId)) return []
+    const reversedId = shipmentReversals.get(source.movementId)
+    if (!reversedId) return remaining(source) === 0n ? [] : [source]
+    // A voided shipment has nothing left to bill. Credit only the quantities
+    // and exact cents already issued, even if the movement was sliced.
+    const billed = invoicedLines.get(reversedId)
+    if (!billed || used.has(source.movementId)) return []
+    return [{ ...source, quantity: format(-used.get(reversedId)!), amount: cents(-invoiceAmount(billed, 'amount')), usdAmount: cents(-invoiceAmount(billed, 'usdAmount')) }]
+  })
+  return { used, shipped, remaining, pending }
 }
 
 export function invoiceStatuses(s: State, allocations: Map<string, SaleAllocation>) {
@@ -93,9 +112,8 @@ function invoiceOrder(c: Context, p: any, grouped: Map<string, SaleAllocation[]>
     fail('INVOICE_EXCEEDS', 'Invoice only shipped quantities that have not already been invoiced.')
   }
   if (!lines.length) fail('NOTHING_TO_INVOICE', 'No uninvoiced shipped quantity or posted correction is available.')
-  const total = (key: 'amount' | 'usdAmount') => cents(lines.reduce((n, line) => n + decimal(line[key], 'invoice amount', { signed: true }), 0n))
   const history: Row[] = order.invoices ?? []
-  const invoice = { id: newId(), version: 1, orderId: order.id, reference: `${order.reference}-INV-${history.length + 1}`, currency: order.currency ?? 'USD', usdRate: order.usdRate ?? '1', rateDate: order.rateDate ?? null, rateReference: order.rateReference ?? '', lines, amount: total('amount'), usdAmount: total('usdAmount'), createdAt: c.now, createdBy: c.actor.id, status: 'recorded locally; not sent or posted to external books' }
+  const invoice = { id: newId(), version: 1, orderId: order.id, reference: `${order.reference}-INV-${history.length + 1}`, currency: order.currency ?? 'USD', usdRate: order.usdRate ?? '1', rateDate: order.rateDate ?? null, rateReference: order.rateReference ?? '', lines, amount: cents(invoiceAmount(lines, 'amount')), usdAmount: cents(invoiceAmount(lines, 'usdAmount')), createdAt: c.now, createdBy: c.actor.id, status: 'recorded locally; not sent or posted to external books' }
   bump(order, { invoices: [...history, invoice] })
   return invoice
 }
