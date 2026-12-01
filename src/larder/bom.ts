@@ -3,15 +3,14 @@ import { normalizeRouting } from './routing'
 // Versioned bills of materials with a simple routing. A revision never changes
 // after it is saved; a released work order pins the revision it was made from.
 import { toBase } from './catalogue'
+import { activeBom } from './bom-effectivity'
 import { decimal, format, SCALE } from './decimal'
 import { validateBomGraph } from './bom-explosion'
 import { fail } from './problem'
 import { allow } from './roles'
 import { bump, date, get, list, oneOf, optionalText, row, text, type Context, type Row, type State } from './model'
 
-export const activeBom = (s: Pick<State, 'boms'>, itemId: string, on = new Date().toISOString().slice(0, 10)) =>
-  s.boms.filter(b => b.itemId === itemId && ['active', 'scheduled'].includes(b.status) && (!b.effectiveOn || b.effectiveOn <= on))
-    .sort((a, b) => (b.effectiveOn ?? '').localeCompare(a.effectiveOn ?? '') || b.revision - a.revision)[0]
+export { activeBom } from './bom-effectivity'
 
 export function bom(c: Context, type: string, p: any): Row | undefined {
   if (type !== 'bom.revise') return

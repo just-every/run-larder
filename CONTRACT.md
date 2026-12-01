@@ -1971,8 +1971,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -1997,7 +1997,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `LARDER-016` | Odoo kit | published | done | `tests/api/move-in.test.mjs` — “LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals originals, undo is dependency-safe” |  |
 | `US-001` | US business and USD defaults | target | done | `tests/api/backup.test.mjs` — “US business settings retain Ohio identity, local dates and per-record currencies through restart and restore”; `tests/api/backup.test.mjs` — “AUD archive migration records exact rates, original money and stock reconciliation through restart and restore”; `tests/api/backup.test.mjs` — “AUD migration refuses missing consent, guessed rates, incompatible records and non-owner or revoked authority”; `tests/browser/journey.spec.ts` — “US business settings save Ohio identity and retain distinct EIN fields at both widths” |  |
 | `US-002` | Sales tax and exemption handoff | target | missing |  | Sales tax and exemption handoff workflow and its acceptance journey are not implemented. |
-| `US-003` | Guided real-order setup | target | missing |  | Guided real-order setup workflow and its acceptance journey are not implemented. |
+| `US-003` | Guided real-order setup | target | partial | `tests/browser/first-order.spec.ts` — “US-003 an empty workshop resumes after its BOM and reconciles its first manufactured order” | Today and Setup derive the next step from saved workshop records, link to Odoo preview diagnostics and guide the first order through finite planning, production, shipment and accountant handoff. The browser journey uses a synthetic order and ledger acknowledgement. An actual workshop order and ledger receipt remain unverified. |
 | `ENG-001` | Multilevel BOM explosion | target | done | `tests/api/multilevel.test.mjs` — “ENG-001 three-level shared netting, stocked subassembly, phantom/yield/make-buy choices, effective cycles and immutable released recipes”; `tests/browser/multilevel.spec.ts` — “ENG-001 edit phantom/yield recipes, inspect three-level pegged shortages and pinned work at 1440/390” |  |
 | `ENG-002` | Executable routings and instructions | target | done | `tests/api/routing.test.mjs` — “ENG-002 routing definitions fail atomically; pinned execution, drawings, acknowledgment, skills and predecessors survive revisions and restore”; `tests/browser/routing.spec.ts` — “ENG-002 author routing, open tablet tasks/drawing, execute dependencies and retain instructions after revision at 1440/390” |  |
 | `ENG-003` | Configurable and matrix BOMs | target | done | `tests/api/engineering.test.mjs` — “ENG-003 configure two sizes and finishes through the quote, compare the resolved BOM and cost, release both, refuse an invalid choice and keep old work stable after a rule edit”; `tests/browser/engineering.spec.ts` — “ENG-003 configure two sizes and finishes on the quote, compare the resolved BOM and cost, refuse an invalid choice and draft work to both through quote and work screens” |  |

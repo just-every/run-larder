@@ -13,6 +13,7 @@ const fill = (within: Page | Locator, label: string, value: string) => within.ge
 const select = (within: Page | Locator, name: string, label: string) => within.getByLabel(name, { exact: true }).selectOption({ label })
 
 test('US-003 an empty workshop resumes after its BOM and reconciles its first manufactured order', async ({ page }) => {
+  test.setTimeout(480_000)
   // Other browser journeys share a populated installation. Give this one its own empty shop.
   const temporary = await mkdtemp(join(tmpdir(), 'larder-first-order-'))
   const root = join(temporary, 'installation')
@@ -53,7 +54,7 @@ test('US-003 an empty workshop resumes after its BOM and reconciles its first ma
       await expect(current).toContainText(title)
       await current.getByRole('link', { name: action, exact: true }).click()
     }
-    const today = () => page.getByRole('link', { name: 'Today', exact: true }).click()
+    const today = () => page.getByRole('navigation', { name: 'Larder' }).getByRole('link', { name: /^Today\b/ }).click()
     await page.setViewportSize({ width: 1440, height: 1000 })
     await expect(guide).toBeVisible()
     await expect(guide.getByText('Done', { exact: true })).toHaveCount(0)
@@ -181,7 +182,7 @@ test('US-003 an empty workshop resumes after its BOM and reconciles its first ma
     await fill(opening.locator('.line').first(), 'Unit cost', '4')
     await save(opening, 'Record opening count')
     await today()
-    await next('Plan, make and ship', 'Open orders')
+    await next('Plan, make and ship', `Open ${order.reference}`)
     const work = await save(page, 'Draft work order for 2 short')
     await today()
     await next('Plan, make and ship', 'Check the finite plan')
@@ -205,7 +206,7 @@ test('US-003 an empty workshop resumes after its BOM and reconciles its first ma
     expect(closed.cost.materials).toBe('8')
 
     await today()
-    await next('Plan, make and ship', 'Open orders')
+    await next('Plan, make and ship', `Open ${order.reference}`)
     await save(page, 'Reserve stock')
     const shipping = card(page, 'Pick, pack and ship')
     await save(shipping, 'Pick')

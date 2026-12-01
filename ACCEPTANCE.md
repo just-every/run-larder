@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -282,15 +282,15 @@ Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-6, D-8
 
 #### US-003 — Guided real-order setup
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-6, D-8
 
 **Requirement.** Setup guides the owner through units, locations, suppliers, BOMs, calendars, costing and a real order to shipment, showing missing prerequisites and understandable migration diagnostics. It starts empty, and progress resumes without a consulting-only configuration path.
 
 **Acceptance.**
 1. In an empty installation complete setup using an actual workshop order; interrupt after BOM setup, resume and reach a feasible plan, production, shipment and reconciled ledger entry.
 
-**Evidence.** None.
-**Gap.** Guided real-order setup workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/browser/first-order.spec.ts` — “US-003 an empty workshop resumes after its BOM and reconciles its first manufactured order”
+**Gap.** Today and Setup derive the next step from saved workshop records, link to Odoo preview diagnostics and guide the first order through finite planning, production, shipment and accountant handoff. The browser journey uses a synthetic order and ledger acknowledgement. An actual workshop order and ledger receipt remain unverified.
 
 ### Product engineering
 

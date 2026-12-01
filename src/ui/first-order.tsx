@@ -1,4 +1,4 @@
-import { activeBom } from '../larder/bom'
+import { activeBom } from '../larder/bom-effectivity'
 import { rows, type LarderState, type Rec } from './api'
 import { Card, Chip } from './controls'
 
@@ -6,8 +6,8 @@ type Action = { href: string; label: string }
 type Step = { title: string; done: boolean; detail: string; action: Action; alternate?: Action }
 
 function shipmentHandoff(s: LarderState, order: Rec | undefined) {
-  if (!order) return { done: false }
-  const shipments = new Set(rows(s, 'shipments').filter(sh => sh.orderId === order?.id && sh.status === 'shipped').map(sh => sh.id))
+  if (order?.status !== 'shipped') return { done: false }
+  const shipments = new Set(rows(s, 'shipments').filter(sh => sh.orderId === order.id && sh.status === 'shipped').map(sh => sh.id))
   const movements = rows(s, 'movements').filter(m => m.documentKind === 'shipments' && shipments.has(m.documentId))
   const lines = new Map<string, { batch: Rec; matched: boolean }>()
   for (const batch of rows(s, 'handoffs')) {
@@ -18,7 +18,7 @@ function shipmentHandoff(s: LarderState, order: Rec | undefined) {
   }
   const waiting = movements.find(m => !lines.get(m.id)?.matched)
   return {
-    done: order?.status === 'shipped' && movements.length > 0 && !waiting,
+    done: movements.length > 0 && !waiting,
     batch: movements.every(m => lines.has(m.id)) && waiting ? lines.get(waiting.id)?.batch : undefined,
   }
 }
@@ -64,9 +64,12 @@ export function FirstOrderGuide({ s, showComplete = false }: { s: LarderState; s
   const policy = rows(s, 'costPolicies')
   const customer = parties.some(p => p.kind !== 'supplier')
   const shipped = order?.status === 'shipped'
-  const work = order && rows(s, 'workOrders').find(w => ['draft', 'released'].includes(w.status)
-    && (w.configurationSource?.orderId === order.id || w.demandSources?.some((source: Rec) => source.documentId === order.id)))
+  const jobs = order ? rows(s, 'workOrders').filter(w => w.configurationSource?.orderId === order.id ||
+    w.demandSources?.some((source: Rec) => source.documentKind === 'salesOrders' && source.documentId === order.id)) : []
+  const work = jobs.find(w => ['draft', 'released'].includes(w.status))
   const orderHref = order ? `#orders/${order.id}` : '#orders'
+  const openOrder = { href: orderHref, label: order ? `Open ${order.reference}` : 'Open orders' }
+  const centres = missingMachine?.eligibleCentres?.length ? missingMachine.eligibleCentres : [missingMachine?.workCentre]
 
   const steps: Step[] = [
     { title: 'Units', done: !!(order ? items.length : made.length),
@@ -85,7 +88,7 @@ export function FirstOrderGuide({ s, showComplete = false }: { s: LarderState; s
         : 'Save a current recipe with its component quantities and routing.',
       action: { href: '#make/boms', label: 'Open bills of materials' } },
     { title: 'Calendars', done: order && !madeForOrder.length ? true : routing.length > 0 && !missingMachine && !missingLabor,
-      detail: missingMachine ? `Add a machine calendar for a work center eligible for ${missingMachine.name}. Include any required tools in its sequence settings.`
+      detail: missingMachine ? `For ${missingMachine.name}, add a machine calendar named ${centres.join(' or ')}. Include any required tools in its sequence settings.`
         : missingLabor ? `Add a labor calendar with an available person qualified for ${missingLabor.name}.`
         : 'Set working hours in Machine calendar settings and Labor calendar settings. Run the finite plan once a job is drafted.',
       action: { href: '#schedule/calendars', label: 'Set machine and labor calendars' } },
@@ -97,15 +100,17 @@ export function FirstOrderGuide({ s, showComplete = false }: { s: LarderState; s
       detail: order ? `Confirm ${order.reference} to reserve available stock and see the remaining shortage.` : customer
         ? 'Save a quote for your customer with quantities, prices and the promise date.'
         : 'Add the customer for your first order, then enter their quote in Orders.',
-      action: order || customer ? { href: orderHref, label: order ? `Open ${order.reference}` : 'Create a quote' }
+      action: order ? openOrder : customer ? { href: orderHref, label: 'Create a quote' }
         : { href: '#settings/setup/contacts', label: 'Add a customer' } },
     { title: 'Plan, make and ship', done: shipped,
       detail: work?.status === 'draft' ? `Check ${work.reference} in the finite plan for material and capacity timing, then release it to reserve materials.`
         : work?.status === 'released' ? `Cover any missing materials, then issue materials, record output and close ${work.reference}. Return to the order to reserve and ship the goods.`
+        : jobs.some(w => w.status === 'closed') ? 'Reserve the finished stock on the order, then pick, pack and ship it. Check the order for any remaining shortage.'
         : 'Draft supply for any shortage shown on the confirmed order. Record counted stock or receive purchases as needed, then reserve, pick, pack and ship the order.',
       action: work?.status === 'draft' ? { href: '#schedule/finite', label: 'Check the finite plan' }
-        : work ? { href: `#make/wo/${work.id}`, label: `Open ${work.reference}` } : { href: orderHref, label: 'Open orders' },
+        : work ? { href: `#make/wo/${work.id}`, label: `Open ${work.reference}` } : openOrder,
       alternate: work?.status === 'draft' ? { href: `#make/wo/${work.id}`, label: `Open ${work.reference}` }
+        : work?.shortages?.length ? { href: '#make/plan', label: 'Review shortages' }
         : { href: '#stock', label: 'Record opening stock' } },
     { title: 'Reconcile shipment', done: false,
       detail: handoff.batch ? 'Record the ledger reference and amount returned by your accountant for each shipment line.'
