@@ -9,6 +9,7 @@ import { serialPlace } from './serials'
 import { decimal } from './decimal'
 import { fail } from './problem'
 import { get, oneOf, type Row, type State } from './model'
+import { printedCode } from './print-codes'
 
 export const scanUses = ['receipt', 'issue', 'pick', 'transfer', 'output'] as const
 type Use = 'receipt' | 'issue' | 'pick'
@@ -52,9 +53,20 @@ function usable(s: State, lot: Row, today: string, action: string) {
 export function resolveScan(s: State, raw: unknown, use: unknown, documentId: unknown, today: string) {
   const code = typeof raw === 'string' ? raw.replace(/[\r\n]+$/, '') : ''
   if (!code.trim() || code.length > 200) fail('SCAN_UNKNOWN', 'Scan or type a code.', { field: 'code' })
-  const gs1: Gs1 | null = isGs1(code) ? parseGs1(code, today) : null
+  const printed = printedCode(code)
+  const gs1: Gs1 | null = !printed && isGs1(code) ? parseGs1(code, today) : null
   let item: Row | undefined, lot: Row | undefined
-  if (gs1) {
+  if (printed?.kind === 'traveler') {
+    const w = s.workOrders.find(w => w.id === printed.id) ?? fail('SCAN_UNKNOWN', 'No work order matches this traveler.')
+    const document = { id: w.id, reference: w.reference, status: w.status }
+    if (!use) return { code, kind: 'workOrder', document }
+    if (use !== 'output' || documentId !== w.id) fail('SCAN_WRONG_ITEM', 'This traveler does not identify the job or stock needed here.')
+    item = get(s, 'items', w.itemId, 'item')
+  } else if (printed?.kind === 'lot') {
+    lot = s.lots.find(l => l.id === printed.id && !l.serial) ?? fail('SCAN_UNKNOWN', 'No lot matches this Zebra label.')
+    if (use === 'receipt' || use === 'output') fail('SCAN_WRONG_ITEM', 'This label identifies existing stock. Scan the new delivery or output label.')
+    item = get(s, 'items', lot.itemId, 'item')
+  } else if (gs1) {
     if (!gs1.gtin) fail('SCAN_UNKNOWN', 'This GS1 code names no product (01).', { code })
     item = s.items.find(i => !i.archived && gtin14(i.barcode) === gs1.gtin) ?? fail('SCAN_UNKNOWN', `No item has GTIN ${gs1.gtin}; record it as the item's barcode.`, { gtin: gs1.gtin })
     const named = gs1.serial ?? gs1.lot

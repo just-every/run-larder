@@ -1,8 +1,10 @@
+import { useState, type ChangeEvent } from 'react'
 import { WarehouseLogistics } from './warehouse-logistics'
 import { LotTrace } from './lot-trace'
 import { SerialNumbers } from './serials'
 import { ScanPanel } from './scan'
 import { Certificates } from './certificates'
+import { PrintDocument } from './print-document'
 import { can, itemName, locationName, personName, rows, sku, type LarderState } from './api'
 import type { Larder } from './app'
 import { CountSessions } from './counts'
@@ -23,6 +25,8 @@ export function Stock({ larder }: { larder: Larder }) {
   const locs = options(rows(s, 'locations').filter(l => !l.archived), r => r.name), items = options(rows(s, 'items').filter(i => !i.archived), r => `${r.name} · ${r.sku}`)
   const quarantine = s.positions.filter((p: any) => p.status === 'quarantine')
   const lot = (id: string) => rows(s, 'lots').find(l => l.id === id)?.code
+  const lots = rows(s, 'lots').filter(l => Object.hasOwn(s.printDocuments?.lot ?? {}, l.id))
+  const [labelLotId, setLabelLotId] = useState('')
   return <div className="page">
     <header className="page-head"><p className="eyebrow">Stock</p><h1>Stock on hand</h1><p className="meta">Every quantity is the sum of its recorded movements. Reserved stock cannot be moved or sold twice.</p></header>
     <WarehouseLogistics larder={larder} />
@@ -37,6 +41,13 @@ export function Stock({ larder }: { larder: Larder }) {
     <Card title="By location">{s.positions.length === 0 ? <Empty>No stock recorded yet. Record an opening count below.</Empty> :
       <Table head={['Location', 'Item', 'Lot', 'Status', 'Quantity']} numeric={[4]}>{s.positions.map((p: any, i: number) => <tr key={i}><td>{locationName(s, p.locationId)}</td><td>{itemName(s, p.itemId)}</td><td>{lot(p.lotId) ?? '—'}</td><td><Chip tone={p.status === 'quarantine' ? 'warn' : 'good'}>{words(p.status)}</Chip></td><td className="num">{qty(p.quantity)}</td></tr>)}</Table>}
     </Card>
+    {lots.length > 0 && <Card title="Lot labels">
+      <p className="muted">Zebra ZPL · 4 × 2 in · 203 dpi</p>
+      <PrintDocument larder={larder} kind="lot" record={lots.find(l => l.id === labelLotId)}>
+        <Choose label="Lot to label" name="lotId" value={labelLotId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setLabelLotId(e.currentTarget.value)}
+          options={options(lots, l => `${l.code} · ${sku(s, l.itemId)}`)} />
+      </PrintDocument>
+    </Card>}
     {wh && quarantine.length > 0 && <Card title="Quality decisions">{quarantine.map((p: any, i: number) => <Form key={i} title={`${qty(p.quantity)} ${itemName(s, p.itemId)} at ${locationName(s, p.locationId)}${p.lotId ? `, lot ${lot(p.lotId)}` : ''}`} submit="Record decision" busy={busy} onSubmit={async d => {
       const file = d.get('evidence') as File | null
       return run('quarantine.decide', { itemId: p.itemId, locationId: p.locationId, lotId: p.lotId || undefined, quantity: text(d, 'quantity'), decision: text(d, 'decision'), reason: text(d, 'reason'), evidence: file?.size ? { name: file.name, contentType: file.type || 'application/octet-stream', base64: await fileBase64(file) } : undefined })

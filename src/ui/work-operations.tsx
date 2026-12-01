@@ -5,6 +5,7 @@ import { transferredTo } from '../larder/operation-dependencies'
 import { operationStartGates } from '../larder/operations'
 import { WorkDowntime } from './work-downtime'
 import { WorkLedgerControls } from './work-ledger'
+import { PrintDocument } from './print-document'
 import { TimeClock, TimeLocks } from './time-clock'
 import { can, personName, rows, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
@@ -31,10 +32,12 @@ export function operationReadiness(s: LarderState, w: Rec, step: any) {
 export function WorkOperations({ larder, w, sequence: onlySequence }: { larder: Larder; w: Rec; sequence?: number }) {
   const s = larder.state!, actor = s.actor, operate = can(s, ['manager', 'production', 'operator']), released = w.status === 'released'
   const states: any[] = w.operationStates ?? []
-  if (!w.routing?.length) return null
+  const traveler = Object.hasOwn(s.printDocuments?.traveler ?? {}, w.id) ? <PrintDocument larder={larder} kind="traveler" record={w} /> : null
+  if (!w.routing?.length) return traveler
   return <section aria-label="Pinned operation tasks">
     <h3>Operation tasks · BOM revision {w.bomRevision}</h3>
     <p className="muted">Instructions and drawings are pinned to this released job.</p>
+    {traveler}
     {released && onlySequence === undefined && <TimeLocks larder={larder} />}
     {w.routing.filter((step: any) => onlySequence === undefined || step.sequence === onlySequence).map((step: any, index: number) => {
       const sequence = step.sequence ?? index + 1, task = states.find(task => task.sequence === sequence) ?? { sequence, status: 'pending', acknowledgments: [] }

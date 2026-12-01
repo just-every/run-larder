@@ -11,11 +11,16 @@ import { promisify } from 'node:util'
 import { randomUUID, randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
 
+const bundleOptions = {
+  entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral',
+  mainFields: ['browser', 'module', 'main'], target: 'es2022',
+  external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
+}
 let bundle
 async function script(now, beforeCommit = false) {
   if (now !== undefined || beforeCommit) {
     if (now !== undefined) assert.equal(new Date(now).toISOString(), now, 'Use an explicit fixed command clock')
-    const fixed = await build({ entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022', external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
+    const fixed = await build({ ...bundleOptions,
       plugins: [{ name: 'fixed-command-clock', setup(builder) {
         if (now !== undefined) builder.onLoad({ filter: /[/\\]larder[/\\]clock\.ts$/ }, () => ({ contents: `export const commandTime = () => ${JSON.stringify(now)}`, loader: 'ts' }))
         // Delegated booking guards must check grant/window expiry against the
@@ -43,7 +48,7 @@ async function script(now, beforeCommit = false) {
       } }] })
     return fixed.outputFiles[0].text
   }
-  bundle ??= build({ entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022', external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' } }).then(b => b.outputFiles[0].text)
+  bundle ??= build(bundleOptions).then(b => b.outputFiles[0].text)
   return bundle
 }
 
@@ -67,6 +72,9 @@ async function commandInstallation(root) {
   delete env.RER_LOCAL_OPERATION
   delete env.RER_ONBOARDING_PROCESS_OWNER
   for (const key of Object.keys(env)) if (/^(?:GH_TOKEN|GITHUB_TOKEN|RER_CLOUD_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|SESSION_SECRET|INSTALLATION_KEY|SETUP_TOKEN|OWNER_EMAIL|AUTH_|MAIL_)/.test(key)) delete env[key]
+  // The disposable installation owns its CLI operation, even under rer verify.
+  delete env.RER_LOCAL_OPERATION
+  delete env.RER_ONBOARDING_PROCESS_OWNER
   const run = async (program, args) => {
     try { return { code: 0, ...await promisify(execFile)(program, args, { cwd: checkout, env, timeout: 120000, maxBuffer: 2 * 1024 * 1024 }) } }
     catch (error) {
