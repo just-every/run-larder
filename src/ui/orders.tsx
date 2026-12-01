@@ -22,6 +22,7 @@ const externalChannels = [{ value: 'shopify', label: 'Shopify' }, { value: 'amaz
 const channels = [{ value: 'wholesale', label: 'Wholesale' }, ...externalChannels]
 const channelOf = (order: Rec) => order.channelImport ? order.channel : 'wholesale'
 const channelLabel = (order: Rec) => channels.find(channel => channel.value === channelOf(order))?.label
+const externalReference = (order: Rec) => order.channelImport?.reference || order.customerReference
 
 export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   const s = larder.state!
@@ -39,7 +40,7 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
       {statuses.controls}
       {list.length === 0 ? <Empty>{orders.length ? 'No orders match these filters.' : 'No orders yet. Save a quote or import open orders.'}</Empty> :
         <Table head={['Order', 'Channel', 'Customer', 'Promised', 'Status', 'Materials / production', 'Remaining to ship', 'Value']} numeric={[7]}>{list.map(o => <tr key={o.id}>
-          <td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.channelImport && <small>{o.channelImport.reference}</small>}{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td>
+          <td><a href={`#orders/${o.id}`}>{o.reference}</a>{externalReference(o) && <small>{externalReference(o)}</small>}{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td>
           <td>{channelLabel(o)}</td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td>
           <td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
           <td><RemainingToShip s={s} order={o} /></td>

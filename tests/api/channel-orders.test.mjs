@@ -51,7 +51,7 @@ test('DEMAND-008 channel orders requiring margin approval remain unreserved quot
   const item = await h.command('item.save', { sku: 'HINGE-2', name: 'Hinge', kind: 'buy', baseUnit: 'each', standardCost: '8' })
   const location = await h.command('location.save', { name: 'Hinge rack' })
   await h.command('opening.record', { locationId: location.id, countedOn: new Date().toISOString().slice(0, 10), countedBy: 'Olive', valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: item.id, quantity: '4', unitCost: '8' }] })
-  await h.command('approval.policy', { category: 'margin', threshold: '30', signatures: 1, expiryMinutes: 120 })
+  await h.command('approval.policy', { category: 'margin', thresholdPercent: '30', signatures: 1, expiryMinutes: 120, reason: 'Review orders below a 30% margin' })
   const sales = await h.person('commercial@example.test', 'sales')
   const imported = await sales.run('so.importChannel', { channel: 'shopify', customerId: customer.id, content: JSON.stringify({
     currency: 'USD', orders: [{ sourceId: 'H2', reference: '#H2', promiseDate: '2030-02-01', fulfillment: 'merchant', lines: [{ sku: item.sku, quantity: '3', unitPrice: '8' }] }],
@@ -63,7 +63,8 @@ test('DEMAND-008 channel orders requiring margin approval remain unreserved quot
   assert.equal(order.status, 'quote')
   assert.deepEqual(quoted.reservations, [])
   await sales.run('so.confirm', { orderId: order.id, version: order.version }, { error: 'FORBIDDEN' })
-  const confirmed = await h.command('so.confirm', { orderId: order.id, version: order.version })
+  const manager = await h.person('approval@example.test', 'manager')
+  const confirmed = await manager.run('so.confirm', { orderId: order.id, version: order.version })
   assert.equal(confirmed.status, 'confirmed')
   assert.equal((await h.invariant()).reservations[0].quantity, '3')
 })

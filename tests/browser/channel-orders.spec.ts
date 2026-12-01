@@ -37,7 +37,8 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   const customer = await command(page, 'party.save', { name: 'Fixture buyer ' + suffix, kind: 'customer' })
   const evidence = { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Verified opening count for the shipping shelf').toString('base64') }
   await command(page, 'opening.record', { locationId: location.id, countedOn: date(0), countedBy: 'Olive', valuationBasis: 'supplier-invoice', evidence, lines: [{ itemId: item.id, quantity: '11', unitCost: '5' }] })
-  let wholesale = await command(page, 'so.quote', { customerId: customer.id, promiseDate: date(5), lines: [{ itemId: item.id, quantity: '3', unitPrice: '12' }] })
+  const wholesaleReference = 'PO-' + suffix
+  let wholesale = await command(page, 'so.quote', { customerId: customer.id, customerReference: wholesaleReference, promiseDate: date(5), lines: [{ itemId: item.id, quantity: '3', unitPrice: '12' }] })
   wholesale = await command(page, 'so.confirm', { orderId: wholesale.id, version: wholesale.version })
 
   const fixtures = [
@@ -67,7 +68,7 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   }
 
   const orders = [
-    { order: wholesale, channel: 'wholesale', label: 'Wholesale', promiseDate: date(5), initial: '3', pick: '1', reserved: '2' },
+    { order: wholesale, channel: 'wholesale', label: 'Wholesale', externalReference: wholesaleReference, promiseDate: date(5), initial: '3', pick: '1', reserved: '2' },
     { ...fixtures[0], externalReference: fixtures[0].reference, order: shopify, initial: '4', pick: '2', reserved: '2' },
     { ...fixtures[1], externalReference: fixtures[1].reference, order: amazon, initial: '5', pick: '3', reserved: '1' },
   ]
@@ -80,7 +81,7 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
       await expect(row).toHaveCount(1)
       await expect(row.getByText(record.label, { exact: true })).toBeVisible()
       await expect(row.getByText(displayDate(record.promiseDate), { exact: true })).toBeVisible()
-      if ('externalReference' in record) await expect(row.getByText(record.externalReference!, { exact: true })).toBeVisible()
+      await expect(row.getByText(record.externalReference, { exact: true })).toBeVisible()
       const shortage = record.channel === 'amazon'
       await expect(row.getByText(shortage ? 'Not available' : 'In stock', { exact: true }).first()).toBeVisible()
       await expect(row.getByText(shortage ? 'Blocked' : 'Ready to ship', { exact: true }).first()).toBeVisible()
@@ -106,10 +107,16 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
     const picking = page.getByRole('heading', { name: 'Pick reserved stock', exact: true }).locator('..')
     await picking.getByLabel(/Cabinet foot .* at Shipping shelf /).fill(record.pick)
     const picked = await act(page, () => picking.getByRole('button', { name: 'Pick', exact: true }).click())
-    await act(page, () => page.getByRole('button', { name: 'Mark packed' }).click())
+    const packed = await act(page, () => page.getByRole('button', { name: 'Mark packed' }).click())
+    expect(packed.status).toBe('packed')
     await page.getByLabel('Carrier', { exact: true }).fill('Fixture carrier')
     await page.getByLabel('Tracking', { exact: true }).fill('TRACK-' + record.channel)
-    await act(page, () => page.getByRole('button', { name: 'Ship', exact: true }).click())
+    const shipRequest = page.waitForRequest(r => r.url() === origin + '/api/larder/commands' && r.method() === 'POST')
+    const shipped = await act(page, () => page.getByRole('button', { name: 'Ship', exact: true }).click())
+    expect(shipped.status).toBe('shipped')
+    const retry = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: (await shipRequest).postDataJSON() })
+    expect(retry.ok()).toBe(true)
+    expect((await retry.json()).result).toEqual(shipped)
     const current = await state(page)
     const movements = current.movements.filter((m: any) => m.kind === 'shipment' && m.documentId === picked.id)
     expect(movements.map((m: any) => m.quantity)).toEqual(['-' + record.pick])

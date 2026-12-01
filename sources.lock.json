@@ -4997,7 +4997,7 @@
       "executable": false
     },
     "src/ui/orders.tsx": {
-      "sha256": "e45648cfd09242f285681c1a2b4c1969e7cf0a92bf5ccb2633089e916e8bf93d",
+      "sha256": "8d123c839b8a836886fd941b928583da6dbfd045ba40be83e509bcde7b6e4191",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5229,7 +5229,7 @@
       "executable": false
     },
     "tests/api/channel-orders.test.mjs": {
-      "sha256": "c1b31eac594b6eeb019efa32605fddb7f3dfa58eb0c516a1461dd7d9151efb0b",
+      "sha256": "1f43c29cf6872e6bb38e2554da2e5c7c6eb5a6e0615a00f0c1a47940056ed808",
       "executable": false
     },
     "tests/api/counts.test.mjs": {
@@ -5385,7 +5385,7 @@
       "executable": false
     },
     "tests/browser/channel-orders.spec.ts": {
-      "sha256": "1063cb7a89a33946f701777e48ae5db22a6379bf703c12d3d4e1674e42986dd3",
+      "sha256": "bf84d350904d91b890bb424133e04db858231cf3d1d584fcb7893b40bb9cb070",
       "executable": false
     },
     "tests/browser/counts.spec.ts": {
