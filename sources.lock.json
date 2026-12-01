@@ -5429,7 +5429,7 @@
       "executable": false
     },
     "tests/browser/journal-approval.spec.ts": {
-      "sha256": "d05a3472b32e49afe094ad9b4fdb88b23773abbe3dd91c02e43c7b332983f8cb",
+      "sha256": "08d755e44818cdb90d0eb074959a0878f802796d56dc9028f8c904cdcfbab494",
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
