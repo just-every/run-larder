@@ -5237,7 +5237,7 @@
       "executable": false
     },
     "tests/api/downtime.test.mjs": {
-      "sha256": "3abe8b9daf05ea05b25fdda5367050061439f01a1533361220e0ad25eea576bb",
+      "sha256": "d117a458955e1627eeca8706e92122318b078397a20eba7b0b6316589baf37cc",
       "executable": false
     },
     "tests/api/engineering.test.mjs": {
@@ -5265,7 +5265,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "592521bd95272c038c1b473b204ba4415ed07f62e3812fe37de85a6cfc8430a7",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {

@@ -95,7 +95,8 @@ test('FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop 
   const labor = await h.command('capacity.labor', { name: 'Drill crew', timeZone: 'America/New_York', effectiveFrom: '2026-01-01', effectiveTo: '2027-12-31', shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 0, end: 1440, breaks: [] }], closedDates: [], usHolidays: false, exceptions: [], capacity: 1, efficiency: 100, reason: 'Crew calendar', operatorIds: [operator.id, crew.id], skills: [] })
   await h.command('capacity.rate', { laborId: labor.id, hourlyRate: '40', burdenRate: '10', reason: 'Crew wage for costing' })
   const clock = (who, type, payload, opts) => who.run(type, payload, opts)
-  const at = hours => new Date(Date.now() + hours * 3600000).toISOString()
+  const clockBase = Date.now()
+  const at = hours => new Date(clockBase + hours * 3600000).toISOString()
   // The operator clocks setup; a second tap, a second phase and an unassigned operator add nothing.
   const setup = await clock(operator, 'time.start', { workOrderId: work.id, sequence: 1, phase: 'setup' })
   await clock(operator, 'time.start', { workOrderId: work.id, sequence: 1, phase: 'setup' }, { error: 'DUPLICATE' })
@@ -118,7 +119,7 @@ test('FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop 
   await clock(operator, 'time.correct', span(-30, -33), { error: 'IMPOSSIBLE' })
   await clock(operator, 'time.correct', span(-1, 2), { error: 'IMPOSSIBLE' })
   await clock(operator, 'time.correct', span(-20, 0), { error: 'IMPOSSIBLE' })
-  await clock(operator, 'time.correct', { ...span(-30, -28), startedAt: new Date(Date.parse(setup.startedAt) - 1800000).toISOString(), stoppedAt: at(0) }, { error: 'OVERLAP' })
+  await clock(operator, 'time.correct', { ...span(-30, -28), startedAt: new Date(Date.parse(setup.startedAt) - 1800000).toISOString(), stoppedAt: run.startedAt }, { error: 'OVERLAP' })
   await clock(crew, 'time.correct', span(-30, -28), { error: 'FORBIDDEN' })
   const asked = await clock(operator, 'time.correct', span(-30, -28))
   const request = asked.corrections[0]
