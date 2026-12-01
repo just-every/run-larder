@@ -130,7 +130,11 @@ test('FLOOR-002 clock a setup and run, pause for a breakdown, correct a missed s
   work = await command(page, 'wo.release', { workOrderId: work.id, version: work.version })
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 })
-    await page.goto(origin + `/app#make/wo/${work.id}`); await page.reload(); await settled(page)
+    await page.goto(origin + '/app'); await settled(page)
+    await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: 'Make & buy', exact: true }).click()
+    await page.getByRole('navigation', { name: 'Make and buy', exact: true }).getByRole('link', { name: 'Work orders', exact: true }).click()
+    await page.getByRole('link', { name: work.reference, exact: true }).click()
+    await expect(page).toHaveURL(origin + `/app#make/wo/${work.id}`)
     const clock = page.getByRole('region', { name: 'Step 1 time clock' })
     await clock.getByRole('button', { name: 'Clock setup on step 1', exact: true }).click(); await settled(page)
     await clock.getByLabel('Step 1 pause reason', { exact: true }).selectOption('breakdown')
