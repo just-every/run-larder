@@ -77,7 +77,7 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, supplyMailEdge } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
@@ -93,7 +93,9 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     outboundRequests++
     if (['https://api.anthropic.com/v1/messages', 'https://openrouter.ai/api/v1/chat/completions'].includes(request.url) && modelEdge) return modelEdge(request)
     if (request.url !== 'https://api.resend.com/emails') return new Response('Unexpected outbound request', { status: 599 })
-    mails.push(await request.json())
+    const message = await request.json(), deliveryId = request.headers.get('Idempotency-Key')
+    if (supplyMailEdge && deliveryId?.startsWith('larder-supply-change-')) return supplyMailEdge(message, deliveryId)
+    mails.push(message)
     return Response.json({ id: `test-${mails.length}` })
   }
   const sessionSecret = randomBytes(32).toString('hex'), devKey = randomBytes(32).toString('hex')

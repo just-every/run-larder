@@ -21,6 +21,7 @@ import { exceptionRows } from './exceptions'
 import { followUpView } from './follow-up-state'
 import { commandTime } from './clock'
 import { shortages } from './planning'
+import { currentSupplyChange } from './supply-changes'
 import { positions } from './stock'
 import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
@@ -61,6 +62,12 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
+  const purchases = new Map(s.purchaseOrders.map(po => [po.id, po]))
+  records.approvals = s.approvals.map(a => {
+    const po = purchases.get(a.subjectId)
+    return a.category === 'supply-change' && a.decision === 'approved' && po
+      ? { ...a, canSend: !a.delivery && Boolean(currentSupplyChange(po, a)) } : a
+  })
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, ...order }) => order)
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).
   records.reworkOrders = s.reworkOrders.map(r => readsWages(actor, r) ? r : withoutWages(r))

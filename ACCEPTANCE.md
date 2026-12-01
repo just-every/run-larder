@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 28 | 37 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 41 | 37 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -598,15 +598,15 @@ Core · target · **done** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D
 
 #### MRP-005 — Supply-change act leg
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** An authorized supply-change decision updates the requested PO line date or quantity and reaches the supplier by mail or portal, retaining the decision and supplier-confirmed result. BUY-001 supplies terms, MRP-007 the exact decision and BUY-007 the communications door. The native decision follows RL-5.
 
 **Acceptance.**
-1. Approve one expedite and one cancellation; read the PO line's new promised date and quantity and the supplier's recorded email or portal message carrying the decision.
+1. Approve and send one expedite and one cancellation from their POs. Read the requested date, revised ordered quantity and exact supplier message with its delivery outcome. Retry each send and see a single message for each approval. Record the supplier's confirmation and read its date beside the requested date.
 
-**Evidence.** None.
-**Gap.** Updating the PO line's promised date or quantity from an approved supply change and reaching the supplier by email or portal is not implemented; it depends on BUY-001 and BUY-007.
+**Evidence.** `tests/api/supply-changes.test.mjs` — “MRP-005 sends the exact approved expedite and cancellation once each, and only supplier confirmation changes the confirmed date” and “MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes”; `tests/browser/receiving.spec.ts` — “Receiving a short delivery allocates accepted stock and sends an approved expedite from the PO at 1440/390”
+**Gap.** Buyers can send approved changes and read the exact email and delivery outcome beside the requested and supplier-confirmed dates. The journey verifies local capture and provider submission at the test boundary. Live mailbox receipt and supplier acknowledgment of cancelled quantities remain unverified.
 
 ### Capacity planning
 
@@ -800,15 +800,15 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 
 #### BUY-007 — Supplier and customer communications
 
-Core · target · **missing** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** Larder sends approved POs, acknowledgments, RFQs, supplier ETA chases, customer quotes, sales-order confirmations, packing slips, invoices and promise notices by Base mail through Microsoft 365/Gmail or the configured delivery provider, each as the branded COST-007 document attached to the record. Threaded inbound replies and attachments are untrusted evidence, with delivery/failure/unknown outcomes and visible follow-up.
 
 **Acceptance.**
 1. Approve/send a PO, receive an ETA reply, preview its plan impact and approve an updated promise notice; email a quote, the order confirmation and a packing slip to the customer and read them on the order; a timeout remains uncertain and never becomes a false confirmation.
 
-**Evidence.** None.
-**Gap.** Supplier and customer communications workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/supply-changes.test.mjs` — “MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes”
+**Gap.** Approved PO line changes use Base outbound mail and retain exact content and outcomes. The broader branded document, threaded reply and customer communications journey remains open.
 
 #### BUY-008 — Allocation of accepted receipts to make-path demand
 

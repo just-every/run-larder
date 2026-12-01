@@ -46,6 +46,7 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   const payload = { poId: po.id, approvalId: expedite.id }
   await agent.run('supply.change.send', payload, { error: 'FORBIDDEN' })
   await buyer.run('supply.change.send', { ...payload, poId: excess.id }, { error: 'STATE' })
+  await buyer.run('supply.change.send', { ...payload, recipient: 'old@example.test' }, { error: 'STALE' })
   const commandId = 'supply-send-expedite'
   const [first, concurrent] = await Promise.all([
     buyer.run('supply.change.send', payload, { commandId }),
@@ -82,6 +83,47 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   assert.equal(current.version, confirmed.version + 1)
   await buyer.run('po.confirm', { poId: po.id, version: current.version, confirmedDate: date(9), source: 'email', supplierReference: 'supplier-reply' })
   assert.deepEqual(await terms(), [date(8), date(9), date(9)])
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await installation(); t.after(() => restored.close())
+  const reply = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(reply.status, 200)
+  assert.equal(restored.outboundCount(), 0)
+  assert.deepEqual((await restored.state()).approvals.filter(a => a.delivery).map(a => a.delivery.message).sort((a, b) => a.subject.localeCompare(b.subject)), exact)
+  assert.deepEqual(await createD1DevelopmentOutbox({ db: restored.db }).list(), [])
+})
+
+test('MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes', async t => {
+  const submitted = []
+  const h = await installation({ supplyMailEdge(message, deliveryId) {
+    submitted.push({ message, deliveryId })
+    if (message.to[0] === 'uncertain@example.test') return new Response(null, { status: 503 })
+    if (message.to[0] === 'rejected@example.test') return new Response(null, { status: 422 })
+    return Response.json({ id: 'provider-deferral' })
+  } }); t.after(() => h.close())
+  const customer = await h.command('party.save', { name: 'Deferral customer', kind: 'customer' })
+  for (const status of ['accepted', 'rejected', 'uncertain']) {
+    const item = await h.command('item.save', { sku: `synthetic-deferral-${status}`, name: `Deferral ${status}`, kind: 'buy', baseUnit: 'each' })
+    const supplier = await h.command('party.save', { name: `Supplier ${status}`, kind: 'supplier', email: `${status}@example.test` })
+    const draft = await h.command('po.draft', { supplierId: supplier.id, expectedDate: date(2), reason: 'Order parts', lines: [{ itemId: item.id, quantity: '5', unitPrice: '2' }] })
+    const po = await h.command('po.approve', { poId: draft.id, version: draft.version })
+    const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: date(30), lines: [{ itemId: item.id, quantity: '5', unitPrice: '10' }] })
+    await h.command('so.confirm', { orderId: quote.id, version: quote.version, reserve: false })
+    const plan = await (await h.request('/api/larder/planning/supply-changes')).json()
+    const defer = plan.recommendations.find(r => r.poId === po.id && r.kind === 'defer')
+    const approval = await h.command('supply.change.approve', { key: defer.key, version: plan.version, asOf: plan.asOf, reason: 'Cash timing' })
+    const payload = { poId: po.id, approvalId: approval.id }, options = { commandId: `supply-send-${status}` }
+    const result = await h.command('supply.change.send', payload, options)
+    assert.deepEqual(await h.command('supply.change.send', payload, options), result)
+    const state = await h.state()
+    const delivery = state.approvals.find(a => a.id === approval.id).delivery
+    assert.deepEqual([delivery.status, delivery.provider, delivery.providerMessageId], [status, 'resend', status === 'accepted' ? 'provider-deferral' : null])
+    const line = state.purchaseOrders.find(p => p.id === po.id).lines[0]
+    assert.deepEqual([line.requestedDate, line.confirmedDate, line.expectedDate], [date(30), undefined, date(2)])
+    assert.equal(submitted.at(-1).deliveryId, delivery.message.deliveryId)
+    assert.ok(submitted.at(-1).message.text.includes(`Defer 5 each to ${date(30)}.`))
+    await h.command('supply.change.send', payload)
+  }
+  assert.deepEqual(submitted.map(x => x.message.to[0]), ['accepted@example.test', 'rejected@example.test', 'uncertain@example.test'])
 })
 
 test('MRP-007 a delayed component PO recommends an expedite naming the orders it hurts, cancelling a demand turns surplus into a cancel only a manager approves, and no reservation is orphaned', async t => {

@@ -68,18 +68,32 @@ every read and carry no state.
 
 | Command | Payload | Who |
 | --- | --- | --- |
-| `supply.change.approve` | `{key, version, asOf, reason}` from a current read | manager, buyer; a `cancel` manager only; never an agent |
+| `supply.change.approve` | `{key, version, asOf, inputsDigest?, reason}` from a current read | owner, manager, buyer; a `cancel` owner or manager |
 | `supply.change.reject` | `{key, version, asOf, reason}` | manager, buyer; never an agent |
+| `supply.change.send` | `{poId, approvalId, recipient?}` | owner, manager, buyer |
 
 A stale `version` or `asOf` (the UTC day) answers `STALE`, an unknown `key`
-`NOT_FOUND`. An approved expedite or deferral records a `supplyRequest` on the
-line and in the order history; the supplier's date changes only through
-`po.revise`, nothing is sent and no stock or reservation changes. An approved
+`NOT_FOUND`. An approved expedite or deferral records a `supplyRequest` and
+`requestedDate` on the line and in the order history. Approval leaves the
+supplier-confirmed date, stock and reservations unchanged. An approved
 cancel trims only the outstanding unallocated quantity from the line (recorded as
 `cancelled`; the order becomes `cancelled` when every line is zero) and updates its
 exposure; received stock and reservations are untouched. Every decision writes an
 approval record (`category: supply-change`) with the recommendation and reason,
 and the usual audit entries.
+
+Send from **Approved supply changes** on the PO, including a fully cancelled PO.
+The command binds an approved change on that PO to the supplier's current email
+and refuses superseded terms. When supplied, `recipient` must match the current
+supplier email. The command returns the approval and PO IDs.
+`GET /api/larder/state` shows the approval's exact `delivery.message` and its
+status: `local`, `accepted`, `rejected`, `rate_limited` or `uncertain`.
+Development mail is captured in the local D1 outbox. With a configured
+provider, `accepted` records provider acceptance. An uncertain outcome calls
+for checking with the supplier. A replay or a new command for the same approval
+keeps the original attempt. The business archive retains the message and
+outcome. Record a supplier's date separately with `po.confirm`, including for
+outstanding lines on a partially received PO.
 
 ## Planning result provenance
 

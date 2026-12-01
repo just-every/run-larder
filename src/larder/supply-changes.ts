@@ -73,8 +73,8 @@ export function supplyChanges(s: State) {
     return asked && asked.kind === r.kind && asked.requestedDate === r.requestedDate ? { by: asked.by, at: asked.at, reason: asked.reason } : null
   }
   return { version: s.version, asOf: today, recommendations: recommendations.map(r => ({ ...r, requested: requested(r), inputsDigest: inputsDigest(s.version, today, r) })),
-    scope: 'recommendations on open approved purchase lines from the dated material allocation; a decision records a request or trims excess and sends nothing',
-    limitations: ['An expedite or deferral is a recorded request: the supplier’s date changes only through po.revise.', 'A cancellation trims only the unallocated outstanding quantity; received stock and reservations are untouched.', 'Late candidates and shared pools are recomputed on every read, so a recommendation expires when planning inputs or the UTC day change.'] }
+    scope: 'recommendations on open approved purchase lines from the dated material allocation; sending is a separate action after approval',
+    limitations: ['An expedite or deferral sets the requested date. The supplier-confirmed date is set by po.confirm.', 'A cancellation trims only the unallocated outstanding quantity; received stock and reservations are untouched.', 'Late candidates and shared pools are recomputed on every read, so a recommendation expires when planning inputs or the UTC day change.'] }
 }
 
 export function supplyChange(c: Context, type: string, p: any): Row | undefined {

@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf8dde198045854162e7bb1b28b3a30db53d8cfd2cc27f96528fcbc56dbc7169",
+      "sha256": "7dc1a17a42653644d09a97a3de98c002e59c6b50722d111bc6e8015c0a72d25e",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "eb3e4ae69714b81681145b6c250795173aef9d3431ae3bbb9f298d4646ce4d9d",
+      "sha256": "3d30719a3623d4dc64af307d7833ad5c7f65331e57a7c3c5d9d1b0ac351213b7",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "19245fede43f3dc14e9c738065327b3c262de59c9cd0ba99ef22695a134836a8",
+      "sha256": "b19a6d95708e732a603843878ccc7b85e4f1ad3ef91e8929223f9282df3a57d8",
       "executable": false
     },
     "DEMO.md": {
@@ -253,7 +253,7 @@
       "executable": false
     },
     "docs/contract/OPERATING-DETAILS.md": {
-      "sha256": "17553c13373f6b4fbfadece6b7c7d382624c4c4e5b23914aa29c5a23030b56d1",
+      "sha256": "8676f3ac8822480d23d74d5decf92731b75805e63363ed729deb47aa0b9a37dd",
       "executable": false
     },
     "docs/contract/SOURCE-FORMATS.md": {
@@ -2205,7 +2205,7 @@
       "executable": false
     },
     "src/larder/purchasing.ts": {
-      "sha256": "e13c5b6780cbdf27798a1a0fb19668b30ca5fbff9b2dac402f1467bee4a72e86",
+      "sha256": "9ab0ca7d844346fd583bf0518dfde921d812603253ddf73299367a95f23d7f0a",
       "executable": false
     },
     "src/larder/quality-holds.ts": {
@@ -2389,11 +2389,11 @@
       "executable": false
     },
     "src/larder/supply-change-mail.ts": {
-      "sha256": "7947c1836d28bcb189080c01eb427a69eac400f86ca1460e5d5f7431d10efdea",
+      "sha256": "f547bed1b9fbb980b7ad6f4a31a59ced846d2d2dd9794cdc55d290c84ebc7250",
       "executable": false
     },
     "src/larder/supply-changes.ts": {
-      "sha256": "c99971ae5fcbcdc0da591984e00ac2d32005b621ae67974e63094c51f3e3d438",
+      "sha256": "07069a562721dfefdc1986cc7efd857a13bc67ee2375a272836db5d60d218181",
       "executable": false
     },
     "src/larder/time-entries.ts": {
@@ -2413,7 +2413,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "833f9f52d8838bdeb1b795e0d329f5c51334652a67ae8898102984e3fd96a893",
+      "sha256": "27fdd8ac13846d5b355c0b0e202f14fe1533b6990b2d65c464dbd3710f2db3a5",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -4965,7 +4965,7 @@
       "executable": false
     },
     "src/ui/make.tsx": {
-      "sha256": "5f4186d623753cf3f0735edaeb8229552ecb1f4d522828b0bfbb38036b3602d4",
+      "sha256": "ea7552e04ffea73c7478d817867371240be4262098298a7c5295fee73aa5f19e",
       "executable": false
     },
     "src/ui/more.tsx": {
@@ -5149,7 +5149,7 @@
       "executable": false
     },
     "src/ui/supply-changes.tsx": {
-      "sha256": "737a927b306b7169cd12c1699f4a72894ba272d851e6a63c08ad08a070d072a7",
+      "sha256": "c9b71c072e3cbf40db549641a7b6feabe5875605053afa92b447e4390ce8a856",
       "executable": false
     },
     "src/ui/supply.ts": {
@@ -5269,7 +5269,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "4db1c8595171767781d7bcedffa31846e753c028c52e7fded5162039df5a0664",
+      "sha256": "1f6fc7d711bf6e3617dda87be95a17eb079dfd94659e38cef7d3d798b2c8bdcc",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5341,7 +5341,7 @@
       "executable": false
     },
     "tests/api/supply-changes.test.mjs": {
-      "sha256": "b90bab259dd63cd3e37067fc999436ec018f67591353a3da0ddc40847afb135d",
+      "sha256": "3fbb2986d9298838c5ea381e78e39a6f4219b5f8b8a36f478e2843c087cc9e1d",
       "executable": false
     },
     "tests/api/trace-proof.mjs": {
@@ -5457,7 +5457,7 @@
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {
-      "sha256": "f25bf7266515d6d6304785144bab0c9537235aae20f1a7ecf38eaa73f1d03d02",
+      "sha256": "8695fc742aa52622025667fc25e1212dd899d529e397fcc738267cca3073806d",
       "executable": false
     },
     "tests/browser/resource-proof.ts": {

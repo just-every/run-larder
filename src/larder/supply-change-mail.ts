@@ -29,7 +29,7 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&a
 type Dispatch = { sender: MailSender; message: MailMessage; approvalId: string; provider: string }
 
 export async function prepareSupplyChangeMail(env: Bindings, c: Context, p: any) {
-  if (Object.keys(p).some(k => !['poId', 'approvalId'].includes(k))) fail('INPUT', 'Choose the purchase order and its approved change.')
+  if (Object.keys(p).some(k => !['poId', 'approvalId', 'recipient'].includes(k))) fail('INPUT', 'Choose the purchase order and its approved change.')
   scopeSupplyChangeSend(c.s, c.actor, p)
   const po = get(c.s, 'purchaseOrders', p.poId, 'purchase order')
   const approval = get(c.s, 'approvals', p.approvalId, 'supply-change approval')
@@ -48,6 +48,8 @@ export async function prepareSupplyChangeMail(env: Bindings, c: Context, p: any)
     if (!sender) return fail('MAIL_UNAVAILABLE', 'Configure a mail provider before sending.')
 
     const supplier = get(c.s, 'parties', po.supplierId, 'supplier')
+    if (supplier.kind === 'customer') fail('STATE', 'Restore the purchase order contact as a supplier before sending.')
+    if (p.recipient !== undefined && p.recipient !== supplier.email) fail('STALE', 'The supplier email changed. Review the current recipient.')
     const lineIndex = po.lines.findIndex((l: any) => l.id === rec.lineId)
     const line = po.lines[lineIndex], item = get(c.s, 'items', line.itemId, 'item')
     const sku = approval.supplierTerms?.sku ?? item.sku, unit = approval.supplierTerms?.unit ?? item.baseUnit
