@@ -33,6 +33,13 @@ export function LarderApp() {
   const [route, setRoute] = useState<{ view: string; rest: string[] }>({ view: '', rest: [] })
   const [mode, setMode] = useState<Mode>('week')
   useEffect(() => { const update = () => { setRoute(readHash()); larder.setNotice('') }; update(); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update) }, [])
+  const loaded = !!state
+  useEffect(() => {
+    if (!loaded || !route.rest.length) return
+    const destination = document.getElementById(window.location.hash.slice(1))
+    destination?.focus()
+    destination?.scrollIntoView({ block: 'start' })
+  }, [loaded, route])
   // The shop starts on its schedule once there is work to schedule; a new installation starts on Today's first steps.
   const view = state?.blindCounting ? 'stock' : route.view || (state && rows(state, 'workOrders').length ? 'schedule' : 'today')
   return <div className="larder">

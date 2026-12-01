@@ -7,19 +7,7 @@ import { Icon } from './icons'
 import { day, money, qty, words } from './format'
 import { stories } from './supply'
 import { schedule } from './schedule/plan'
-
-function Checklist({ s }: { s: LarderState }) {
-  const steps = [
-    { done: rows(s, 'locations').length > 0 && rows(s, 'items').length > 0, label: 'Add your locations and items, or move them in from Odoo', href: '#more/move-in' },
-    { done: rows(s, 'movements').length > 0, label: 'Record counted opening stock with its evidence', href: '#stock' },
-    { done: rows(s, 'boms').length > 0, label: 'Give each made item a bill of materials', href: '#make/boms' },
-    { done: rows(s, 'salesOrders').some(o => o.status !== 'quote'), label: 'Confirm your first order and reserve its stock', href: '#orders' },
-    { done: rows(s, 'operators').length > 1 || s.actor.role !== 'owner', label: 'Invite your team and give each person a role', href: '#more/people' },
-  ]
-  if (steps.every(x => x.done)) return null
-  const step = (x: typeof steps[number], i: number) => <><span className="disc" aria-hidden="true">{i + 1}</span><span className="label">{x.label}</span>{x.done ? <Chip tone="good">Done</Chip> : <Icon name="chevron" />}</>
-  return <Card title="Getting started" className="checklist"><div className="steps"><ol>{steps.map((x, i) => <li key={x.label} className={x.done ? 'done' : undefined}>{x.done ? <span>{step(x, i)}</span> : <a href={x.href}>{step(x, i)}</a>}</li>)}</ol></div></Card>
-}
+import { FirstOrderGuide } from './first-order'
 
 // Where each kind of exception is dealt with.
 const route = (x: any) => ({ plan: 'make/plan', purchase: `make/po/${x.id}`, make: `make/wo/${x.id}`, 'move-in': 'more/move-in', handoff: `handoff/${x.id}` } as Record<string, string>)[x.view] ?? x.view
@@ -48,7 +36,7 @@ export function Today({ larder }: { larder: Larder }) {
   const waiting = proposals.length + drafts.length + counts.length
   return <div className="page today">
     <header className="page-head"><p className="eyebrow">Today</p><h1>What needs attention</h1></header>
-    <Checklist s={s} /><DowntimeNotices larder={larder} />
+    <FirstOrderGuide s={s} /><DowntimeNotices larder={larder} />
     <div className="split">
       <Card title="Exceptions" aside={<Chip tone={others.length ? 'warn' : 'good'}>{others.length} open</Chip>}>
         {others.length === 0 ? <Empty>Nothing is short, late, quarantined or unreconciled.</Empty> : <ul className="queue">{others.map((x: any) => <li key={x.key}>

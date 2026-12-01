@@ -19,8 +19,8 @@ export function Form({ title, submit, onSubmit, busy, children, note, quiet }: {
   return <form className="form" onSubmit={handle}>{title && <h3>{title}</h3>}{note && <p className="muted">{note}</p>}<div className="form-grid">{children}</div><div className="form-actions"><button type="submit" className={quiet ? 'button' : 'button primary'} disabled={busy}>{submit}</button></div></form>
 }
 
-export function Card({ title, aside, children, className = '' }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {
-  return <section className={`card ${className}`}>{(title || aside) && <header className="card-head">{title && <h2>{title}</h2>}{aside}</header>}{children}</section>
+export function Card({ title, aside, children, className = '', id }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string; id?: string }) {
+  return <section className={`card ${className}`} id={id} tabIndex={id ? -1 : undefined}>{(title || aside) && <header className="card-head">{title && <h2>{title}</h2>}{aside}</header>}{children}</section>
 }
 
 // On a phone a table of more than two columns becomes labelled stacks: each cell carries its column's name.

@@ -35,15 +35,11 @@
 .needs .button { white-space: nowrap; }
 .enquiry { margin: 8px 0; padding: 8px 14px; border-left: 3px solid var(--red); background: var(--paper); color: var(--muted); white-space: pre-wrap; }
 .checklist ol { list-style: none; margin: 0; padding: 0; }
-.checklist li { border-bottom: 1px solid var(--rule); }
+.checklist li { border-bottom: 1px solid var(--rule); padding: 8px 0; }
 .checklist li:last-child { border-bottom: 0; }
-.checklist li > :is(a, span) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 48px; padding: 6px 0; font-size: 15px; }
-.checklist li > a { text-decoration: none; }
-.checklist li > a:hover .label { text-decoration: underline; }
-.checklist li .icon { width: 18px; height: 18px; color: var(--muted); }
-.checklist li.done .label { color: var(--muted); }
-.disc { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: var(--rer-accent-text); font-size: 13px; font-weight: 700; }
-.checklist li.done .disc { background: var(--tint); color: var(--muted); }
+.guide-step { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 28px; }
+.checklist li.current { background: var(--tint); padding: 12px; }
+.checklist li.current p { margin: 6px 0; }
 
 /* Make & buy tabs; More tiles; locations. */
 .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 14px; padding: 3px; width: fit-content; max-width: 100%; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--card); }
@@ -102,7 +98,6 @@
   .queue-row { grid-template-columns: minmax(0, 1fr) 18px; gap: 6px 10px; }
   .queue-row .chip { grid-column: 1 / -1; }
   .actions .button, .stack .button { flex: 1 1 140px; min-width: 0; }
-  .checklist li > :is(a, span) { gap: 10px; font-size: 14.5px; }
   .tabs { width: 100%; }
   .tabs a { flex: 1 1 auto; text-align: center; }
   .lines-card table thead { display: none; }

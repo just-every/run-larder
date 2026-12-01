@@ -501,7 +501,7 @@ function CostControls({ larder }: { larder: Larder }) {
     jobs = rows(s, 'workOrders').filter((w) => w.status !== 'draft')
   return (
     <>
-      <Card title="Versioned allocation policy">
+      <Card title="Versioned allocation policy" id="handoff/variances/policy">
         <Form
           submit="Prepare costing policy"
           busy={larder.busy}

@@ -17,7 +17,7 @@ function CalendarEditor({ larder, kind }: { larder: Larder; kind: 'machine' | 'l
   const first = selected?.shifts[0], label = kind === 'machine' ? 'Machine' : 'Labor'
   const [outage, setOutage] = useState('')
   const target = calendars.find(r => r.id === outage)
-  return <Card title={`${label} calendars`}>
+  return <Card title={`${label} calendars`} id={kind === 'machine' ? 'schedule/calendars' : undefined}>
     <p className="muted">{kind === 'machine' ? 'Define named work centers and parallel machines.' : 'Each person belongs to one availability calendar. Team members share its shifts, skills and task limit.'} Changes retain the previous definition and reason.</p>
     {calendars.length > 0 && <Table head={['Calendar', 'Availability', 'Capacity', 'Exceptions']}>
       {calendars.map(r => <tr key={r.id}><td><strong>{r.name}</strong><br />{r.timeZone}<br />{r.effectiveFrom} – {r.effectiveTo}</td><td>{r.shifts.map((shift: any, i: number) => <div key={i}>{shift.weekdays.map((d: number) => weekdays[d]).join(', ')} {clock(shift.start)}–{clock(shift.end)}{shift.end > 1440 ? ' next day' : ''}{shift.breaks.map((b: any) => `; break ${clock(b.start)}–${clock(b.end)}`).join('')}</div>)}{r.usHolidays && <div>US federal holidays closed</div>}{kind === 'labor' && <div>{r.operatorIds.map((id: string) => personName(s, id)).join(', ')} · Skills: {r.skills.join(', ') || 'none recorded'}</div>}</td><td>{r.capacity} {kind === 'machine' ? `parallel · ${r.efficiency}% efficiency` : 'tasks per person'}</td><td>{r.closedDates.join(', ') || 'No date closures'}{r.exceptions.map((e: any, i: number) => <p key={i}><time>{e.startsAt}</time> – <time>{e.endsAt}</time><br />{e.reason}</p>)}</td></tr>)}
@@ -67,7 +67,7 @@ export function Capacity({ larder }: { larder: Larder }) {
   }, [s.version, start, days])
   const jobs = (plan?.jobs ?? []).filter((j: any) => filter === 'all' || (filter === 'late' ? j.late : j.unscheduled))
   return <section className="capacity" aria-label="Finite capacity planning">
-    <Card title="Finite capacity plan">
+    <Card title="Finite capacity plan" id="schedule/finite">
       <p>Named machines and qualified people, inside their saved calendars. Unconfigured or infeasible work stays unscheduled. This projection changes no customer promise, execution assignment or resource booking.</p>
       <Form title="Planning window" submit="Run finite scheduling" onSubmit={d => { setStart(new Date(text(d, 'start')).toISOString()); setDays(Number(text(d, 'days'))); return false }}>
         <Field label="Finite plan starts (local time)" name="start" type="datetime-local" defaultValue={local(start)} />
