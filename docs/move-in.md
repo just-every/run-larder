@@ -1,6 +1,26 @@
-# Move in from Odoo or Katana
+# Move into Larder
 
-Preview your export, review the rejected rows, commit the batch and undo it before other work uses it.
+Preview your local exports, review rejected rows and stock values, and commit the approved batch.
+
+## Katana CSV files
+
+In **Settings → Move in**, select **Katana** under **Source system**. Export products and materials with their item-card units, recipes from Items, batches from Stock, and open sales orders from Sell. Save any Excel exports as UTF-8 CSV. Use the filenames and column headings below, renaming or adding columns where necessary. One upload can include any subset of these files. Include item cards for SKUs that have yet to move in.
+
+| File | Required columns | Optional columns |
+| --- | --- | --- |
+| `products.csv` | `Variant code / SKU`, `Name`, `Unit of measure` | `Type` (Make or Buy), `Archived` (Yes or No), `Sales price`, `Standard cost` |
+| `materials.csv` | `Variant code / SKU`, `Name`, `Unit of measure` | `Archived` (Yes or No), `Standard cost` |
+| `recipes.csv` | `Product variant code / SKU`, `Ingredient variant code / SKU`, `Quantity` per finished unit | `Notes` |
+| `batches.csv` | `Variant code / SKU`, `Location`, `Batch number`, `Quantity`, `Unit cost`, `Stock value` | `Expiration date` |
+| `sales-orders.csv` | `Order number`, `Customer`, `Delivery date`, `Status`, `Variant code / SKU`, `Quantity`, `Unit price` | `Delivered quantity` (required on every line of a partially delivered or partially shipped order) |
+
+In the batch file, include one row per SKU, location and batch number. Supply the unit cost and extended stock value from the same dated source valuation. Enter dates as YYYY-MM-DD and supply a recorded USD exchange rate for another currency. For open orders, include one row per order line and use Open, Not delivered, Not shipped, Partially delivered or Partially shipped. Use a consistent customer name, delivery date and status across the order's lines.
+
+Fill in the count date, counted by and valuation basis when uploading batches. **Preview move-in** shows the source total, proposed opening total and difference, along with rejected rows and unread columns. If a recipe or order contains a rejected line, the remaining lines appear under skipped rows. Fully delivered lines are also listed there. The order keeps its Katana status for reference and enters Larder confirmed and unreserved. An owner or manager with company-wide access can commit the reviewed batch. Reserve the remaining quantities before picking, packing and shipping a migrated order. Repeat imports skip records already brought in. If the original item-card SKU or unit differs from the one in Larder, correct it before moving in dependent rows. Use the stock count workflow if you need to change a previously imported balance.
+
+This workflow covers the CSV tables above. XLSX and API captures, open purchase and manufacturing orders, source reservations, archived items and historical attachments need separate handling.
+
+## Odoo CSV files
 
 ## 1. Export from Odoo
 
@@ -19,7 +39,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-On **Settings → Move in**, give the Odoo move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
+In **Settings → Move in**, choose **Odoo**, give the move-in a label, and select the files. When `stock.quant.csv` is included, enter the count date, who counted and the valuation basis. **Preview move-in** shows the counts and rejected rows, with their file, line, External ID and reason. Live records stay untouched.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 

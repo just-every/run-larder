@@ -2,7 +2,7 @@
 // cost or wage field. Nothing about a restricted value is echoed back.
 import { forbidden } from './problem'
 import type { Actor } from './model'
-import { scopeOf } from './scope'
+import { isScoped, scopeOf } from './scope'
 import { costDoors, offersCost } from './scope-cost'
 
 export function gateCommand(actor: Actor, type: string, payload: unknown) {
@@ -15,4 +15,5 @@ export function gateCommand(actor: Actor, type: string, payload: unknown) {
     const permitted = type === 'import.preview' ? ['owner', 'manager', 'agent'] : ['owner', 'manager']
     if (scope.locations !== null || !permitted.includes(actor.role)) forbidden('Move-in needs a permitted role and access to all locations.')
   }
+  if (type.startsWith('cutover.') && isScoped(actor)) forbidden('Cutover compares the full company inventory and its costs.')
 }

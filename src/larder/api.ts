@@ -53,7 +53,7 @@ import { catalogue } from './catalogue'
 import { configurations, resolveFor } from './configurations'
 import { kits } from './kits'
 import { timeEntries, timeCosts } from './time-entries'
-import { batchReview, importFileMetadata, imports, katanaReview, publishImport, requireKatanaReview } from './odoo/imports'
+import { batchReview, importFileMetadata, imports, isKatanaCatalogue, katanaReview, publishImport, requireKatanaReview } from './odoo/imports'
 import { handoff, handoffCsv } from './handoff'
 import { forecasts } from './forecast'
 import { inventory, inventoryBacktestRoles } from './inventory'
@@ -97,7 +97,7 @@ import { orderChanges } from './order-changes'
 import { warehouse } from './warehouse'
 import { Problem, fail, forbidden } from './problem'
 import { roleCommand } from './roles'
-import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped, names, scopeOf } from './scope'
+import { canReadKatanaImports, effectiveScope, enforcePayload, enforceScope, hiddenLocations, isKatanaImport, isScoped, names, scopeOf } from './scope'
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
 import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
@@ -203,6 +203,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const respondSaved = async (previous: { result: unknown }) => {
     if (type === 'print.document') return replayPrint(previous)
     // A recorded outcome stays within the caller's current role and location reach.
+    const outcome = previous.result as Row | undefined
     const scope = scopeOf(actor)
     if (type.startsWith('inventory.backtest.')) {
       if (actor.role !== 'owner' && !inventoryBacktestRoles.some(role => role === actor.role)) forbidden()
@@ -215,10 +216,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       if (type.startsWith('inventory.')) refuseHidden(previous.result, visibleState(state, scope).hidden)
       else if (names(previous.result, hiddenLocations(state, scope))) forbidden('This outcome involves a location outside your location scope.')
     }
-    if (type.startsWith('import.') && (previous.result as Row | undefined)?.kit === 'katana') {
+    if (type.startsWith('import.') && outcome?.kit === 'katana') {
       requireKatanaReview(actor)
-      if ((previous.result as Row).plan) return respond({ ...previous, result: katanaReview(previous.result as Row) })
+      if (isKatanaCatalogue(outcome) && outcome.plan) return respond({ ...previous, result: katanaReview(outcome) })
     }
+    if (!canReadKatanaImports(actor) && type.startsWith('exception.') && outcome?.source?.kind === 'import' &&
+        isKatanaImport(await load(env.DB), outcome.source.id)) forbidden()
     return respond(previous)
   }
   const previous = await saved(env.DB, commandId, digest, actor)
@@ -289,7 +292,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       return respond((await saved(env.DB, commandId, digest, actor)) ?? fail('IMPORT_PUBLICATION', 'The import did not finish. Send the same command again to resume it.'))
     }
     try {
-      const response = type === 'import.preview' && result!.kit === 'katana' ? katanaReview(result!) : result
+      const response = type === 'import.preview' && isKatanaCatalogue(result!) ? katanaReview(result!) : result
       const recorded = await commit(env.DB, c, before, type, digest, response, audit, erasure)
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
@@ -465,7 +468,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (originalCsv) {
       if (!['owner', 'manager'].includes(actor.role)) forbidden('Only an owner or manager can download the original move-in CSV.')
       const batch = get(await load(env.DB), 'imports', originalCsv[1], 'move-in')
-      if (batch.kit !== 'katana') throw new Problem('NOT_FOUND', 'No Katana CSV was found for this move-in.', null, 404)
+      if (!isKatanaCatalogue(batch)) throw new Problem('NOT_FOUND', 'No Katana Inventory list CSV was found for this move-in.', null, 404)
       const { content, name } = batch.files[0]
       return new Response(content, { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${name.replace(/[^\w.\- ]/g, '_')}"` } })
     }

@@ -10,6 +10,8 @@ export type Scope = { locations: string[] | null; costs: boolean; removed: strin
 export const unscoped: Scope = { locations: null, costs: false, removed: [], version: 0, customId: '', customVersion: 0 }
 export const scopeOf = (a: Pick<Actor, 'scope'>): Scope => a.scope ?? unscoped
 export const isScoped = (a: Pick<Actor, 'scope'>) => scopeOf(a).locations !== null || scopeOf(a).costs
+export const canReadKatanaImports = (a: Actor) => !isScoped(a) && ['owner', 'manager', 'agent'].includes(a.role)
+export const isKatanaImport = (s: State, id: unknown) => s.imports.some(b => b.id === id && b.kit === 'katana')
 
 // What a member holds: the role row, narrowed by an owner-named custom role. Narrowing only: lists intersect, a
 // restriction on either side applies, and removed doors are a deny list so they stay removed when the base role changes.

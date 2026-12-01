@@ -14,6 +14,6 @@ export function Valuation({ v }: { v: any }) {
       <div><dt>Rows to review</dt><dd>{v.reviewCount}</dd></div>
     </dl>
     {v.exceptions.length > 0 && <Table head={['Line', 'External ID', 'Kind', 'Source value (USD)', 'Why']}>{v.exceptions.map((e: any, i: number) => <tr key={i}><td>{e.line}</td><td className="mono">{e.sourceId}</td><td>{words(e.kind)}</td><td>{e.sourceValueUsd === null ? 'Unknown' : money(e.sourceValueUsd)}</td><td>{e.reason}</td></tr>)}</Table>}
-    {v.stockValues.length > 0 && <details><summary>{v.stockValues.length} opening values as of {v.asOf}{v.lots.length ? `, ${v.lots.length} lots` : ''}</summary><ul>{v.stockValues.map((x: any, i: number) => <li key={i}>{x.sku} at {x.location}: {x.quantity} × {x.unitCostUsd} = {usd(x.valueUsd)}</li>)}</ul></details>}
+    {v.stockValues.length > 0 && <details><summary>{v.stockValues.length} opening values as of {v.asOf}{v.lots.length ? `, ${v.lots.length} lot positions` : ''}</summary><ul>{v.stockValues.map((x: any, i: number) => <li key={i}>{x.sku}{x.lot ? ` · lot ${x.lot}` : ''} at {x.location}: {x.quantity} × {x.unitCostUsd} = {usd(x.valueUsd)}</li>)}</ul></details>}
   </section>
 }

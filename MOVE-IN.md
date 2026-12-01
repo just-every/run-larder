@@ -10,6 +10,14 @@ Use Larder's counted-opening workflow for physical stock and valuation. This cat
 
 [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
 
+## Katana stock, recipes and open orders
+
+In **Settings → Move in**, choose **Katana** as the source. Upload local CSVs using the filenames and columns in the [move-in guide](docs/move-in.md#katana-csv-files). The files in `fixtures/katana/` are synthetic examples of the supported schema.
+
+Katana recipes use the ingredient unit from its item card. Batches retain their lot code, location, optional expiry and supplied USD value or original currency. Open sales orders group their lines by order number and arrive confirmed and unreserved, with only their undelivered quantities. Missing dependencies and unread columns appear in the review. The stock report compares the source's supplied value with the opening ledger value before approval, including the value of rejected stock when readable. The import kit retains the original local files and their digests.
+
+Use the shared rehearsal and cutover workflow below to compare results before putting live orders through Larder.
+
 ## Odoo import-compatible CSV
 
 Larder's first move-in kit reads Odoo 17/18 CSV exports made with **“I want to update data (import-compatible export)”** ticked: technical field names, the External ID in the `id` column, relations as `field/id`, and one2many lines (order lines, BOM lines, operations) on continuation rows whose parent cells are blank. Name each file after its model. Columns other than those below are listed as “not read”.
@@ -49,7 +57,7 @@ Review the new catalogue items, rejected rows, skipped rows and unread columns. 
 
 ## Valuation, rehearsal and cutover (MOVE-007)
 
-Every preview with a `stock.quant.csv` shows two stock-value totals and their exact USD difference. The **source total** values every on-hand row at an internal location at the product's Odoo `standard_price`; the **Larder total** is what the proposed opening would post. Rows that did not move across (rejected products, unreadable quantities) or that round differently are listed as exceptions with a **review count**; locations that hold no company stock are listed as excluded. The preview says **Matched to the cent** only when the difference is zero.
+Stock previews show two totals and their exact USD difference. The **source total** comes from Katana's supplied `Stock value` column or, for Odoo, from the internal on-hand rows at each product's `standard_price`. The **Larder total** is what the proposed opening would post. The preview lists rows that could not move, unreadable values and rows with a different value, along with a **review count**. The preview says **Matched to the cent** only when the difference is zero.
 
 A source that is not in USD names its currency code and the rate to USD with the date and where it came from. Larder converts item costs, sale prices and order prices at that rate and keeps the original amount, the currency and the rate on each moved-in record.
 

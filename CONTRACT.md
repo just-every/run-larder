@@ -1193,6 +1193,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 **Acceptance.**
 1. Preview real Katana XLSX/API captures, reconcile items/BOMs/lot balances and open sales/PO/MO quantities, approve cutover and run one migrated job to shipment; rerun without duplicating stock.
+2. Through the move-in page and authenticated command route, preview a synthetic Katana CSV bundle with items, recipes, lot stock and open sales orders. See row errors and the source-to-opening valuation difference before approval. Preview leaves live records unchanged, committed opening value matches to the cent, a migrated sales order ships, and reimporting leaves records and movements unchanged.
 
 #### MOVE-002 — MRPeasy move-in
 
@@ -1952,7 +1953,7 @@ Actual vendor, physical-device and human-review receipts are field proof. Standa
 | 58 | "Quoted 42.0% → actual 41.6%", "Variance +$103.20" | `COST-003`, `COST-004` |
 | 59 | "Explained by the planning agent · 2 sources" | `AGENT-003` |
 | 60 | "Bring your shop from Katana." (Katana import preview) | `MOVE-001` |
-| 61 | "Items, BOMs, lots, open orders and stock values come across" | `LARDER-016`, `MOVE-004`, `MOVE-007` |
+| 61 | "Items, BOMs, lots, open orders and stock values come across" | `LARDER-016`, `MOVE-001`, `MOVE-004`, `MOVE-007` |
 | 62 | "MRPeasy, Fishbowl, Odoo, Fulcrum and DOSS too" | `MOVE-002`, `MOVE-003`, `MOVE-004`, `MOVE-005`, `MOVE-006` |
 | 63 | "Stock value $86,412.50 · matched to the cent", "2 rows to review" | `LARDER-016`, `MOVE-007` |
 | 64 | `npx -y @runeditrun/rer dev just-every/run-larder` starts Larder on your computer | `OPEN-001` |
@@ -2087,7 +2088,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `AUTO-001` | Owned exception follow-up | target | done | `tests/api/follow-up.test.mjs` — “AUTO-001 and LARDER-013 owned cases survive restart and close only after accepted material, completed work, shipment and exact ledger reconciliation”; `tests/api/flows.test.mjs` — “LARDER-013 LARDER-020 and AUTO-001 notes retain ongoing exceptions and the complete archive restores into an empty installation”; `tests/browser/follow-up.spec.ts` — “AUTO-001 LARDER-013 assign, evidence, in-app escalation and source-cleared history at 1440/390” |  |
 | `AUTO-002` | Scheduled alerts and action policies | target | missing |  | Scheduled alerts and action policies workflow and its acceptance journey are not implemented. |
 | `AUTO-003` | Integration repair queue | target | missing |  | Integration repair queue workflow and its acceptance journey are not implemented. |
-| `MOVE-001` | Katana move-in | target | partial | `tests/api/katana-move-in.test.mjs`; `tests/browser/katana.spec.ts`; `MOVE-IN.md` | The Inventory list CSV maps catalogue items using Katana's published export headers. Opening stock, recipes, lots, orders, XLSX/API captures and the live customer-export acceptance journey remain open. |
+| `MOVE-001` | Katana move-in | target | partial | `tests/browser/katana.spec.ts`; `tests/api/katana-move-in.test.mjs` — “MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport”; `tests/browser/katana-move-in.spec.ts` — “MOVE-001 Katana file upload shows rejected lines and the valuation before approval” | Local CSV items, recipes, dated lot stock and open sales orders are tested with synthetic data. Later uploads check the units from the original item cards. Real XLSX/API captures, purchase and manufacturing orders, committed stock allocations, archived records and complete source provenance remain open. |
 | `MOVE-002` | MRPeasy move-in | target | partial | `tests/api/mrpeasy-move-in.test.mjs` — “MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and skips repeat imports per installation” | Stock → Items CSV brings in the catalogue. Remaining CSV tables, REST captures, source history, the partly finished manufacturing-order journey and live-source evidence remain open. |
 | `MOVE-003` | Fishbowl Manufacturing move-in | target | partial | `tests/api/fishbowl-move-in.test.mjs`; `tests/browser/fishbowl-move-in.spec.ts` — stocked Part CSV preview and commit, tracking diagnostics, source version, archive retention and restore, repeated imports, undo and installation isolation. | Live export field proof, product records, stock balances, BOMs, orders, open work, history and the full cutover journey remain open. |
 | `MOVE-004` | Complete Odoo Manufacturing move-in | target | partial | `src/larder/odoo/map.ts`; `src/larder/odoo/imports.ts`; `MOVE-IN.md`; `tests/api/move-in.test.mjs` | Basic Odoo CSV kit is tested; manufacturing state, work centers, QC, expiry, actual time and full WIP migration are absent. |

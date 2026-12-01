@@ -9,20 +9,22 @@ import { saveItem } from '../catalogue'
 import { decimal, format } from '../decimal'
 import { applyFishbowlParts, FISHBOWL_PARTS_MAPPING, mapFishbowlParts } from '../fishbowl/parts'
 import { mapMrpeasyItems, MRPEASY_ITEMS_MAPPING, mrpeasyDefaults } from '../mrpeasy/items'
-import { applyKatana, KATANA_MAPPING, mapKatana, type KatanaOptions } from '../katana'
+import { applyKatana, KATANA_MAPPING, mapKatana as mapKatanaCatalogue, type KatanaOptions } from '../katana'
 import { fail, forbidden } from '../problem'
+import { calendarDay, mapKatana } from '../katana/map'
 import { allow, approver } from '../roles'
 import { isScoped } from '../scope'
 import { authority, load } from '../storage'
 import { valuationBases } from '../warehouse'
 import { collections, bump, date, fresh, get, list, oneOf, optionalText, row, text, type Actor, type Context, type Row, type State } from '../model'
 import { applyPlan } from './apply'
-import { mapOdoo, usdCurrency, type Currency, type OdooFile } from './map'
-import { valuate } from './valuation'
+import { mapOdoo, usdCurrency, type Currency, type ImportPlan, type MoveInFile } from './map'
+import { valuate, type Valuation } from './valuation'
 
 export const MAPPING = 'odoo-import-compatible-1'
+const mappings = { odoo: MAPPING, katana: 'katana-csv-1' }
+type Kit = keyof typeof mappings
 const LIMIT = 1536 * 1024
-
 function checkMrpeasyBatchSize(batch: Row) {
   // D1 caps statement bindings at 2 MB. Publication binds this record as a
   // JSON string inside a JSON array and adds the UUID and version of each
@@ -33,19 +35,38 @@ function checkMrpeasyBatchSize(batch: Row) {
   }
 }
 
-const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed' && (i.kit ?? 'odoo') === 'odoo').map(i => i.plan.units))
-const counts = (plan: any) => ({ contacts: plan.parties.length, products: plan.items.length, locations: plan.locations.length, boms: plan.boms.length, openingLines: plan.openings.reduce((n: number, o: any) => n + o.lines.length, 0), salesOrders: plan.salesOrders.length, purchaseOrders: plan.purchaseOrders.length })
+const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed' && (!i.kit || i.kit === 'odoo')).map(i => i.plan.units))
+const counts = (plan: ImportPlan) => ({ contacts: plan.parties.length, products: plan.items.length, locations: plan.locations.length, boms: plan.boms.length, openingLines: plan.openings.reduce((n, o) => n + o.lines.length, 0), salesOrders: plan.salesOrders.length, purchaseOrders: plan.purchaseOrders.length })
+
+// Keep Katana identities out of Odoo's External ID lookups while still checking
+// native SKU, location and contact collisions across both sources.
+function odooState(s: State): State {
+  const odooRows = (rows: Row[]) => rows.map(r => r.sourceSystem === 'katana' ? { ...r, sourceId: null } : r)
+  return { ...s, items: odooRows(s.items), parties: odooRows(s.parties), locations: odooRows(s.locations), boms: odooRows(s.boms), salesOrders: odooRows(s.salesOrders) }
+}
+
+function mapSource(c: Context, kit: Kit, files: MoveInFile[], currency: Currency) {
+  if (kit === 'katana') return mapKatana(c, files, currency)
+  const s = c.s
+  const state = odooState(s), plan = mapOdoo(state, files, unitsBefore(s), currency)
+  return { plan, valuation: (asOf: string) => valuate(state, files, plan, currency, asOf), itemVersions: [] }
+}
+
+function previewFingerprint(plan: ImportPlan, valuation: Valuation | null, itemVersions: [string, number][]) {
+  return sha256(canonicalJson({ plan, valuation, ...(itemVersions.length ? { itemVersions } : {}) }))
+}
 
 // A non-USD source records its currency and the rate to USD it was converted at, with when and from where.
-function sourceCurrency(input: any): Currency {
+function sourceCurrency(input: any, day: (value: unknown, label: string) => string): Currency {
   if (input === undefined || input === null || input.code === undefined || input.code === 'USD') return usdCurrency
   const code = typeof input.code === 'string' && /^[A-Z]{3}$/.test(input.code) ? input.code : fail('INPUT', 'Name the source currency as a three-letter code such as AUD.', { field: 'currency.code' })
-  return { code, rateToUsd: format(decimal(input.rateToUsd, 'conversion rate to USD', { positive: true })), recordedOn: date(input.recordedOn, 'rate date'), source: text(input.source, 'rate source', 200) }
+  return { code, rateToUsd: format(decimal(input.rateToUsd, 'conversion rate to USD', { positive: true })), recordedOn: day(input.recordedOn, 'rate date'), source: text(input.source, 'rate source', 200) }
 }
 
 function preview(c: Context, p: any) {
   const kit = oneOf(p.kit === undefined ? 'odoo' : p.kit, ['odoo', 'katana', 'mrpeasy', 'fishbowl'] as const, 'kit')
-  const files: OdooFile[] = list(p.files, 'files', kit === 'odoo' ? 8 : 1).map((f: any) => ({ name: text(f?.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
+  const files: MoveInFile[] = list(p.files, 'files', kit === 'odoo' || kit === 'katana' ? 8 : 1).map((f: any) => ({ name: text(f?.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
+  if (new Set(files.map(f => f.name)).size !== files.length) fail('KIT_FILE', 'Each uploaded file needs a unique name.')
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
   if (kit === 'mrpeasy') {
@@ -58,7 +79,11 @@ function preview(c: Context, p: any) {
     return batch
   }
   const label = text(p.label, 'label', 200)
-  if (kit === 'katana') {
+  if (kit === 'katana') requireKatanaReview(c.actor)
+  const catalogue = kit === 'katana' && (p.katana !== undefined ||
+    (files.length === 1 && !/^(products|materials|recipes|batches|sales-orders)\.csv$/i.test(files[0].name)))
+  if (catalogue) {
+    if (files.length !== 1) fail('KIT_FILE', 'Choose one Katana Inventory list CSV.')
     requireKatanaReview(c.actor)
     const asOf = p.katana?.asOf === undefined || p.katana.asOf === '' ? null : date(p.katana.asOf, 'Katana inventory date')
     if (asOf && new Date(asOf + 'T00:00:00Z').toISOString().slice(0, 10) !== asOf) fail('INPUT', 'Enter a valid Katana inventory date (YYYY-MM-DD).')
@@ -69,7 +94,7 @@ function preview(c: Context, p: any) {
     }
     const { plan, valuation, fingerprint } = stageKatana(c.s, files[0], katana)
     return row(c, 'imports', {
-      label, kit, katana, mappingVersion: KATANA_MAPPING, files: describeFiles(files, plan.files), opening: null, currency: null,
+      label, kit: 'katana', katana, mappingVersion: KATANA_MAPPING, files: describeFiles(files, plan.files), opening: null, currency: null,
       valuation, plan, fingerprint, counts: { products: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped,
       unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id,
     })
@@ -82,23 +107,27 @@ function preview(c: Context, p: any) {
     const sourceVersion = optionalText(p.sourceVersion, 'Fishbowl version', 80) || null
     return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan.files), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
   }
-  const currency = sourceCurrency(p.currency)
-  const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
-  const opening = plan.openings.length ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
-  const valuation = opening ? valuate(c.s, files, plan, currency, opening.countedOn) : null
-  return row(c, 'imports', { label, kit, mappingVersion: MAPPING, files: describeFiles(files, plan.files), opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+  const day = kit === 'katana' ? calendarDay : date
+  const currency = sourceCurrency(p.currency, day)
+  const { plan, valuation: valueStock, itemVersions } = mapSource(c, kit, files, currency)
+  const hasStock = kit === 'katana' && plan.files.some(f => f.model === 'batches')
+  const opening = plan.openings.length || hasStock ? { countedOn: day(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
+  const described = describeFiles(files, plan.files)
+  const valuation = opening ? valueStock(opening.countedOn) : null
+  return row(c, 'imports', { label, kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: previewFingerprint(plan, valuation, itemVersions), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+
 }
 
-function describeFiles(files: OdooFile[], metadata: { name: string; model: string; rows: number }[]) {
+function describeFiles(files: MoveInFile[], metadata: { name: string; model: string; rows: number }[]) {
   return files.map(f => {
     const bytes = new TextEncoder().encode(f.content), meta = metadata.find(row => row.name === f.name)!
     return { ...meta, sha256: sha256(bytes), size: bytes.length, content: f.content }
   })
 }
 
-function stageKatana(s: State, file: OdooFile, options: KatanaOptions) {
-  const plan = mapKatana(s, file, options)
-  return { kit: 'katana' as const, plan, valuation: null, fingerprint: sha256(canonicalJson({ plan, valuation: null })) }
+function stageKatana(s: State, file: MoveInFile, options: KatanaOptions) {
+  const plan = mapKatanaCatalogue(s, file, options)
+  return { kit: 'katana-catalogue' as const, plan, valuation: null, fingerprint: sha256(canonicalJson({ plan, valuation: null })) }
 }
 
 function fishbowlFingerprint(plan: ReturnType<typeof mapFishbowlParts>, sourceVersion: string | null) {
@@ -106,20 +135,23 @@ function fishbowlFingerprint(plan: ReturnType<typeof mapFishbowlParts>, sourceVe
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
-export function stagePlan(s: State, batch: Row) {
+export function stagePlan(c: Context, batch: Row) {
+  const s = c.s
   if (batch.kit === 'mrpeasy') {
     const plan = mapMrpeasyItems(s, batch.files[0], batch.defaults), valuation = null
     return { kit: 'mrpeasy' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
   }
-  if (batch.kit === 'katana') return stageKatana(s, batch.files[0], batch.katana)
+  if (isKatanaCatalogue(batch)) return stageKatana(s, batch.files[0], batch.katana)
   if (batch.kit === 'fishbowl') {
     if (batch.mappingVersion !== FISHBOWL_PARTS_MAPPING) fail('STALE', 'The Fishbowl mapping changed. Preview the original file again before committing or rehearsing.')
     const plan = mapFishbowlParts(s, batch.files[0], batch.kind)
     return { kit: 'fishbowl' as const, plan, valuation: null, fingerprint: fishbowlFingerprint(plan, batch.sourceVersion) }
   }
-  const currency: Currency = batch.currency ?? usdCurrency, plan = mapOdoo(s, batch.files.map((f: any) => ({ name: f.name, model: f.model, content: f.content })), unitsBefore(s), currency)
-  const valuation = batch.opening ? valuate(s, batch.files, plan, currency, batch.opening.countedOn) : null
-  return { kit: 'odoo' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
+  const currency: Currency = batch.currency ?? usdCurrency
+  const kit: Kit = batch.kit === 'katana' ? 'katana' : 'odoo'
+  const { plan, valuation: valueStock, itemVersions } = mapSource(c, kit, batch.files, currency)
+  const valuation = batch.opening ? valueStock(batch.opening.countedOn) : null
+  return { kit, plan, valuation, fingerprint: previewFingerprint(plan, valuation, itemVersions) }
 }
 
 function snapshot(before: State, after: State, importId: string) {
@@ -157,14 +189,14 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       fresh(batch, p.version)
       if (batch.status !== 'previewed') fail('STATE', 'Only a previewed move-in can be committed.')
       if (batch.rejected.length && p.acceptRejected !== batch.rejected.length) fail('REVIEW_REJECTED', `${batch.rejected.length} rows were rejected. Review them and confirm they stay out of this move-in.`, { rejected: batch.rejected.length })
-      const staged = stagePlan(c.s, batch)
+      const staged = stagePlan(c, batch)
       if (staged.fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
       const before = structuredClone(c.s)
       if (staged.kit === 'mrpeasy') {
         if (!staged.plan.items.length) fail('INPUT', 'There are no new MRPeasy items to commit.')
         checkMrpeasyBatchSize(batch)
         for (const item of staged.plan.items) saveItem(c, item, batch.id)
-      } else if (staged.kit === 'katana') {
+      } else if (staged.kit === 'katana-catalogue') {
         if (!staged.plan.items.length) fail('NO_CHANGES', 'This Katana preview has no new items to commit.')
         applyKatana(c, batch.id, staged.plan)
       } else if (staged.kit === 'fishbowl') applyFishbowlParts(c, batch, staged.plan)
@@ -196,8 +228,12 @@ export function requireKatanaReview(actor: Actor) {
   if (!canReviewKatana(actor)) forbidden('Katana move-in review requires an unscoped owner, manager or agent.')
 }
 
+export function isKatanaCatalogue(b: Row) {
+  return b.kit === 'katana' && b.mappingVersion === KATANA_MAPPING
+}
+
 export function batchReview(b: Row) {
-  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, ...(b.kit === 'fishbowl' ? { sourceVersion: b.sourceVersion ?? null } : {}), status: b.status, files: importFileMetadata(b), counts: b.counts, ...(b.kit === 'katana' ? { katana: b.katana, items: b.plan.items } : {}), currency: b.kit === 'katana' ? null : b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, ...(b.kit === 'fishbowl' ? { sourceVersion: b.sourceVersion ?? null } : {}), status: b.status, files: importFileMetadata(b), counts: b.counts, ...(isKatanaCatalogue(b) ? { katana: b.katana, items: b.plan.items } : {}), currency: isKatanaCatalogue(b) ? null : b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
 }
 
 export function katanaReview(b: Row) {
@@ -232,7 +268,7 @@ function writeSql(before: State, after: State): D1Sql[] {
 
 export async function publishImport(env: Bindings, c: Context, before: State, type: string, digest: string, batch: Row, audit: AuditEntry[]) {
   const db = env.DB, undo = type === 'import.undo', a = authority(c.actor)
-  const response = { ok: true, result: batch.kit === 'katana' ? katanaReview(batch) : batch, version: before.version + 1 }
+  const response = { ok: true, result: isKatanaCatalogue(batch) ? katanaReview(batch) : batch, version: before.version + 1 }
   const bookkeeping = () => [
     ...audit.map(e => sql(auditInsertSql, ...auditParams(e))),
     sql('UPDATE larder_meta SET version=version+1 WHERE id=1'),
@@ -292,7 +328,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     if (done.state !== 'completed') fail('IMPORT_PUBLICATION', 'The move-in did not finish. Send the same command again.')
     return
   }
-  const descriptor = batch.kit === 'katana'
+  const descriptor = isKatanaCatalogue(batch)
     ? { importId: batch.id, fingerprint: batch.fingerprint }
     : { importId: batch.id, created: batch.created, movementIds: batch.movementIds, commandId: c.commandId }
   // One source entry per original file keeps the bytes, digests and row counts in

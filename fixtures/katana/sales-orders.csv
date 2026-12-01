@@ -1,0 +1,5 @@
+Order number,Customer,Delivery date,Status,Variant code / SKU,Quantity,Unit price,Delivered quantity
+KSO-108,Trail Supply,2036-06-10,Partially delivered,K-CADDY,3,35.50,1
+KSO-108,Trail Supply,2036-06-10,Partially delivered,K-STRAP,1,7.25,0
+KSO-109,Trail Supply,2036-06-10,Open,UNKNOWN,1,7.25,0
+KSO-109,Trail Supply,2036-06-10,Open,K-STRAP,1,7.25,0

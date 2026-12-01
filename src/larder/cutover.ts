@@ -47,8 +47,8 @@ export function cutover(c: Context, type: string, p: any): Row | undefined {
         const batch = get(c.s, 'imports', id, 'move-in')
         if (batch.kit === 'katana') requireKatanaReview(c.actor)
         if (batch.status === 'committed') return { importId: id, committed: true, fingerprint: batch.fingerprint }
-        const staged = stagePlan(c.s, batch)
-        return { importId: id, committed: false, fingerprint: staged.fingerprint, stagedFingerprint: batch.fingerprint, counts: Object.fromEntries(Object.entries(staged.plan).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).length])), rejected: staged.plan.rejected.length, differenceUsd: staged.valuation?.differenceUsd ?? (staged.kit !== 'odoo' ? null : '0.00'), reviewCount: staged.valuation?.reviewCount ?? (staged.kit === 'katana' ? staged.plan.rejected.length : 0) }
+        const staged = stagePlan(c, batch)
+        return { importId: id, committed: false, fingerprint: staged.fingerprint, stagedFingerprint: batch.fingerprint, counts: Object.fromEntries(Object.entries(staged.plan).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).length])), rejected: staged.plan.rejected.length, differenceUsd: staged.valuation?.differenceUsd ?? (['katana-catalogue', 'mrpeasy', 'fishbowl'].includes(staged.kit) ? null : '0.00'), reviewCount: staged.valuation?.reviewCount ?? (staged.kit === 'katana-catalogue' ? staged.plan.rejected.length : 0) }
       })
       const previous = plan.rehearsals.at(-1), key = (r: any[]) => JSON.stringify(r.map(x => [x.importId, x.fingerprint]).sort())
       const identical = previous ? key(previous.results) === key(results) : null
