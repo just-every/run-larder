@@ -177,12 +177,15 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
-  const previous = await saved(env.DB, commandId, digest, actor)
-  if (previous) {
+  const recover = async () => {
+    const previous = await saved(env.DB, commandId, digest, actor)
+    if (!previous) return null
     // A recorded outcome that names a location the member has since lost stays closed to them.
     if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     return respond(previous)
   }
+  const previous = await recover()
+  if (previous) return previous
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
     const custody=await env.DB.prepare(`SELECT CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END AS empty`).first<{empty:number}>()
     if(custody?.empty!==1)fail('AGENT_CUSTODY','Retained agent decisions, approvals or outcomes require a client-scoped custody/redaction mapping before erasure can complete.')
@@ -211,6 +214,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   // A command that loses a concurrent write is recomputed against the new state.
   for (let attempt = 0; attempt < 8; attempt++) {
     const before = await load(env.DB), s = structuredClone(before)
+    // A timed-out request can commit between the first replay lookup and this snapshot.
+    // Recover that report before its own work version or time interval can appear to conflict.
+    if (type === 'time.record' || type === 'wo.operation.report') {
+      const replay = await recover()
+      if (replay) return replay
+    }
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
     if (blindSessions(s, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
     const c: Context = { s, actor, commandId, type, now: commandTime(), attachments: [], reportAuthority, automaticReport, ...((type === 'proposal.prepare' || type === 'proposal.approve' || type === 'proposal.reject' || type.startsWith('approval.') || ['po.approve', 'count.approve', 'count.reject', 'so.confirm', 'so.changeApprove', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.reject', 'lot.dispose', 'nonconformance.deviation.approve', 'supply.change.approve', 'po.tolerance'].includes(type) || type.startsWith('schedule.') || type === 'nest.import' || type === 'so.review' || type.startsWith('replenishment.') || ['maintenance.create','maintenance.update','maintenance.release','wo.operation.pause','wo.operation.resume','wo.operation.progress','wo.operation.complete','po.revise','po.confirm','order.rank','work.expected'].includes(type)) ? { people: (await people(env, actor)).people as any } : {}) }

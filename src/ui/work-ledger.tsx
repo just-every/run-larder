@@ -1,4 +1,6 @@
 // FLOOR-003: WIP quantities and costs by operation, scoped holds and dated backorders.
+import { useState } from 'react'
+import { decimal } from '../larder/decimal'
 import { can, personName, rows, unitOf, type Rec } from './api'
 import type { Larder } from './app'
 import { Choose, Field, Form, Table, text } from './controls'
@@ -34,6 +36,7 @@ export function WorkLedger({ larder, w }: { larder: Larder; w: Rec }) {
 
 export function WorkLedgerControls({ larder, w, task, sequence, queueReport }: { larder: Larder; w: Rec; task: any; sequence: number; queueReport?: QueueReport }) {
   const s = larder.state!, ledger = s.operationLedgers?.[w.id]?.steps.find((x: any) => x.sequence === sequence), supervisor = can(s, ['manager'])
+  const [reportError, setReportError] = useState('')
   if (!ledger || !can(s, ['manager', 'production', 'operator'])) return null
   const mine = supervisor || task.startedBy === s.actor.id && task.assignment?.operatorId === s.actor.id
   const payload = { workOrderId: w.id, version: w.version, sequence }, unit = unitOf(s, w.itemId)
@@ -42,14 +45,27 @@ export function WorkLedgerControls({ larder, w, task, sequence, queueReport }: {
     <h4>Quantities and holds</h4>
     {(task.reports ?? []).length > 0 && <details><summary>Step {sequence} quantity reports</summary><ul className="history">{task.reports.map((r: any) => <li key={r.id}>{qty(r.good)} good · {qty(r.scrap)} scrap{r.scrapReason ? ` (${r.scrapReason})` : ''} · {personName(s, r.by)} · {when(r.at)} · {r.reason}</li>)}</ul></details>}
     {(task.holds ?? []).length > 0 && <ul className="history">{task.holds.map((h: any) => <li key={h.id}>Hold {qty(h.quantity)} {unit} · {words(h.status)}{h.disposition ? ` (${h.disposition})` : ''} · {personName(s, h.by)} {when(h.at)}: {h.reason}{h.releasedAt ? ` · released by ${personName(s, h.releasedBy)} ${when(h.releasedAt)}: ${h.releaseReason}` : ''}</li>)}</ul>}
+    {reportError && <p className="warn-text" role="alert">{reportError}</p>}
     {task.status === 'running' && mine && <Form title={`Step ${sequence} actual quantities`} submit={`Record step ${sequence} quantities`} busy={larder.busy} note="Record additional good and scrapped units for this step." onSubmit={data => {
       const report = { ...payload, good: text(data, 'good') || '0', scrap: text(data, 'scrap') || '0', scrapReason: text(data, 'scrapReason'), reason: text(data, 'reason') }
-      return queueReport ? queueReport({ reference: w.reference, type: 'wo.operation.report', payload: report }) : larder.run('wo.operation.report', report)
+      if (!queueReport) return larder.run('wo.operation.report', report)
+      let error = ''
+      try {
+        const good = decimal(report.good, 'Good quantity'), scrap = decimal(report.scrap, 'Scrap quantity')
+        if (good + scrap === 0n) error = 'Enter a good or scrap quantity.'
+        else if (scrap > 0n && !report.scrapReason) error = 'Enter the reason for the scrapped units.'
+        else if (!report.reason) error = 'Enter a reason for the quantity report.'
+      } catch (e) {
+        error = e instanceof Error ? e.message : 'Enter valid quantities.'
+      }
+      setReportError(error)
+      if (error) return false
+      return queueReport({ reference: w.reference, type: 'wo.operation.report', payload: report })
     }}>
       <Field label={`Step ${sequence} good units completed`} name="good" required={false} inputMode="decimal" hint={`Additional units in ${unit}.`} />
       <Field label={`Step ${sequence} scrap units`} name="scrap" required={false} inputMode="decimal" />
-      <Field label={`Step ${sequence} scrap reason`} name="scrapReason" required={false} />
-      <Field label={`Step ${sequence} quantity reason`} name="reason" />
+      <Field label={`Step ${sequence} scrap reason`} name="scrapReason" required={false} maxLength={queueReport ? 400 : undefined} />
+      <Field label={`Step ${sequence} quantity reason`} name="reason" maxLength={queueReport ? 2000 : undefined} />
     </Form>}
     {['running', 'done'].includes(task.status) && mine && <Form title={`Step ${sequence} hold`} submit={`Hold step ${sequence} units`} busy={larder.busy} onSubmit={data => larder.run('wo.operation.hold', { ...payload, quantity: text(data, 'quantity'), reason: text(data, 'reason') })}>
       <Field label={`Step ${sequence} hold quantity`} name="quantity" inputMode="decimal" />

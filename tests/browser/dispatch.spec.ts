@@ -288,6 +288,7 @@ test('MOB-002 tablet Dispatch keeps offline time and quantities pending, resolve
     const changed = await command(page, 'order.rank', { kind: 'work', orderId: work.id, version: started.version, rank: 3 })
     await tablet.setOffline(false)
     await expect(queue.getByText('Conflict', { exact: true })).toHaveCount(2)
+    await expect(queue.getByText('Pending', { exact: true })).toHaveCount(2)
     await expect(quantities).toContainText(`Current version ${changed.version}`)
     expect((await state(page)).timeEntries.filter((e: any) => e.workOrderId === work.id)).toHaveLength(0)
     expect((await state(page)).workOrders.find((w: any) => w.id === work.id).operationStates[0].reports ?? []).toHaveLength(0)
@@ -325,5 +326,19 @@ test('MOB-002 tablet Dispatch keeps offline time and quantities pending, resolve
     expect(entry[0]).toMatchObject({ operatorId: operator.id, status: 'closed', phase: 'run', recordReason: 'Worked during outage' })
     expect(afterLoss.operationStates[0].reports[0]).toMatchObject({ good: '3', scrap: '1', by: operator.id, scrapReason: 'Torn edge' })
     expect(afterLoss).toMatchObject({ output: '0', scrap: '0' })
+
+    // Two reports on the same unchanged job can drain without a false conflict
+    // when the first acknowledged report advances the job version.
+    await tablet.setOffline(true)
+    for (const reason of ['Next sanded unit', 'Final sanded unit']) {
+      await card.getByLabel('Step 1 good units completed', { exact: true }).fill('1')
+      await card.getByLabel('Step 1 quantity reason', { exact: true }).fill(reason)
+      await card.getByRole('button', { name: 'Record step 1 quantities', exact: true }).click()
+      await expect(queue.getByRole('listitem').filter({ hasText: reason })).toContainText('Pending')
+    }
+    await tablet.setOffline(false)
+    await expect(queue).toHaveCount(0)
+    const end = (await state(page)).workOrders.find((w: any) => w.id === work.id)
+    expect(end.operationStates[0].reports.map((r: any) => r.good)).toEqual(['3', '1', '1'])
   } finally { await tablet.close() }
 })

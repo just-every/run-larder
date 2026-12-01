@@ -142,8 +142,9 @@ export function useDispatchReports(larder: Larder) {
 export function DispatchReports({ larder, reports }: { larder: Larder; reports: ReturnType<typeof useDispatchReports> }) {
   const { entries, online, sending, status, send, retry, remove } = reports
   const s = larder.state!
+  const pending = entries.length ? `${entries.length} ${entries.length === 1 ? 'report' : 'reports'} pending.` : ''
   return <Card title="Report sync" aside={entries.some(entry => !entry.problem) && <button className="button" type="button" disabled={!online || sending} onClick={() => void send()}>Send pending reports</button>}>
-    <p role="status">{[online ? '' : 'Offline. Keep Dispatch open to record reports on this tablet.', sending ? 'Sending pending reports…' : status].filter(Boolean).join(' ')}</p>
+    <p role="status">{[online ? '' : 'Offline. Keep Dispatch open to record reports on this tablet.', pending, sending ? 'Sending pending reports…' : status].filter(Boolean).join(' ')}</p>
     {entries.length === 0 && <p className="muted">Time and quantity reports stay on this tablet until the server accepts them.</p>}
     {entries.length > 0 && <ul className="history" aria-label="Local reports">{entries.map(entry => {
       const { commandId, payload, problem } = entry
@@ -154,7 +155,7 @@ export function DispatchReports({ larder, reports }: { larder: Larder; reports: 
       const canResend = work?.status === 'released' && work.version > payload.version &&
         (entry.type === 'time.record' ? assigned && task.status !== 'done' : task?.status === 'running' && (assigned || can(s, ['manager'])))
       return <li key={commandId}>
-        <p><Chip tone={stale ? 'bad' : 'warn'}>{stale ? 'Conflict' : problem ? 'Needs attention' : 'Pending'}</Chip> {entry.reference} · Step {payload.sequence} · {entry.type === 'time.record'
+        <p><Chip tone="warn">Pending</Chip>{problem && <> <Chip tone="bad">{stale ? 'Conflict' : 'Needs attention'}</Chip></>} {entry.reference} · Step {payload.sequence} · {entry.type === 'time.record'
           ? `${words(entry.payload.phase)} time, ${when(entry.payload.startedAt)} to ${when(entry.payload.stoppedAt)}`
           : `${entry.payload.good} good · ${entry.payload.scrap} scrap`}</p>
         <p>{payload.reason}{entry.type === 'wo.operation.report' && entry.payload.scrapReason && ` · ${entry.payload.scrapReason}`}</p>
