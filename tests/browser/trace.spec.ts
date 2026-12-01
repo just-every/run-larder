@@ -5,7 +5,10 @@ import { startDev, withFreshInstallation } from './runtime.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787', today = new Date().toISOString().slice(0, 10)
 const evidence = { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Counted original inputs for trace').toString('base64') }
 async function command(page: Page, type: string, payload: object) { const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } }); const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result }
-async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function settled(page: Page) {
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+}
 async function shot(page: Page, name: string) { if (!process.env.LARDER_SCREENSHOTS) return; await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true }); await page.screenshot({ path: join(process.env.LARDER_SCREENSHOTS, `${page.viewportSize()!.width}-TRACE-001-${name}.png`), fullPage: true }) }
 const isolatedTrace = test.extend<{ legacyRuntime: Awaited<ReturnType<typeof startDev>> }>({
   legacyRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],

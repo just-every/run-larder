@@ -5769,7 +5769,7 @@
       "executable": false
     },
     "tests/browser/trace.spec.ts": {
-      "sha256": "dc8297ca3868d2e58bd6cc825bde4973016d2ec3fa4edc748de1f7c9b1c44abe",
+      "sha256": "441bc7676be3b5aab8b441d49e9f6396eba6e6ab8b72215bbc8d0e9a898dfa4e",
       "executable": false
     },
     "tests/browser/wip.spec.ts": {
