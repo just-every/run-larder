@@ -1,36 +1,67 @@
 # Backup and restore
 
-Keep a copy of your business records, and bring them back into an empty installation.
+| Copy | Use it for | What comes back |
+| --- | --- | --- |
+| **Business archive** | Keep a portable copy of your records or carry them to an independently owned installation. | Larder records, movements, reservations, approvals, command outcomes, attachment bytes and original actor labels. Set up people and permissions again on the destination. |
+| **Installation backup** | Recover a local installation including its native team. | Larder records and native account records, including the owner, teammates and their Larder roles. Sign in again after restore. |
 
-Larder has two kinds of copy. The **business archive** is made in the app and holds your Larder records. The **installation backup** is made with `rer` and holds the whole installation, including your team's sign-in accounts.
+Keep your adapted source revision and setup inputs separately. Both copies
+contain business data. Restrict their access and store them outside the machine
+running Larder. The installation backup excludes sessions, private runtime
+settings and dependency keys. Keep the private settings securely if you need
+to recover the same configuration.
 
-## The business archive
+## Take your business records with you
 
-On **More → Business archive**, the owner or a manager presses **Download archive**. The file holds every record, the full movement ledger, reservations, approvals, attachments such as count sheets, and every recorded action, with a checksum.
+As the owner or an unrestricted manager, open **Settings → Business archive**.
+**Download archive** produces JSON for restore. **Download archive CSV** has the
+same data in a tabular interchange format. Individual original attachments
+are also available through their source records. The archive formats and the
+attachment route are in [the move-in reference](https://github.com/just-every/run-larder/blob/main/MOVE-IN.md#portable-business-export).
 
-To restore, the owner opens **Restore** in an empty installation and chooses the file. Larder checks the checksum first and writes nothing if the file was changed, and checks that every stock position matches the archive. Restore only works into an empty installation, so it can never mix two sets of records.
+Start Larder in a separate checkout and finish first-run setup as its owner.
+Before adding any Larder data or assigning any Larder role there, open
+**Settings → Business archive → Restore** and select the JSON. Larder checks
+its checksum and reconciles stock positions before committing. A failed check
+or an occupied destination leaves the destination unchanged.
 
-## The installation backup
+Re-export and compare the item counts and identifiers, exact stock positions,
+and attachment digests. Restore preserves historical actor labels. Roles for
+people absent from the destination become inert historical records. Reinvite
+staff and assign their current roles in **Settings → People and roles**.
+Schedules and delegated authority that need renewed approval are inactive
+after business restore.
 
-From the Larder folder, stop the app and export:
+## Recover a local installation
+
+From the adapted checkout, stop both local servers and export:
 
 ```sh
 rer dev --stop
+rer preview --stop
 rer export --output exports/installation.rer
 ```
 
-To restore it, for example on a new computer or after starting over, import it into an empty installation:
+Use a fresh checkout of the same source revision, including any local
+migrations and branding. Use an absolute path to the private copy of the
+backup. Import before setup so setup can reuse the restored owner:
 
 ```sh
-rer reset --yes
-rer import --input exports/installation.rer --yes
+rer install
+rer import --input /absolute/path/to/installation.rer --yes
+rer setup --owner-email owner@example.test
 rer dev
 ```
 
-When Larder opens on the restored records, confirm the owner on **Finish setup** once more; every record, movement and team member is back.
+Use the source installation's owner mailbox in the setup command. Re-enter
+the private configuration appropriate to the destination. If **Finish setup**
+appears, confirm it. Sign in again as the owner and as a teammate, and verify
+their records and role. Check the restored movements and attachments against
+the business archive you exported before the move.
 
-`rer reset --yes` deletes this computer's Larder data, so export first. `rer import` refuses an installation that already has records, and checks the whole file before it writes anything. Private settings such as the session secret stay in this folder's private settings file and are not in the backup.
+For recovery in the same checkout, `rer reset --yes` can empty the destination
+after you have checked the backup in a fresh checkout. Reset removes local
+data and private settings. The import also refuses an occupied destination.
+Remote installation transfer is unsupported.
 
-## How often
-
-Export after each move-in, before you change computers, and on a regular day each week. Keep the files somewhere other than the computer Larder runs on.
+Export after each move-in, before an upgrade, and on a regular schedule.

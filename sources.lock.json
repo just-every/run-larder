@@ -229,7 +229,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "9e2298138f25687a8b360f56631352c6821268ae50016756d2333c877305f73f",
+      "sha256": "7a9853018db5f7975f21e57c50669e839646620b66cdb0ae465461d2c862a8e7",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -281,7 +281,7 @@
       "executable": false
     },
     "docs/people-and-roles.md": {
-      "sha256": "8d4d8415769bfb4012ef399d8d67ccbd1bbc58b031a197313184598681ab0a7f",
+      "sha256": "a68988df15f86653fa123c59fbcc231f7002b4a9b3b419f93efaadbc044bf26d",
       "executable": false
     },
     "docs/site.json": {
@@ -729,7 +729,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "cf4e2f80d66f71dec23050befea8a062e5389510fab1fc092296ca8da2d4ca12",
+      "sha256": "ec75eafac2a8cc13c112ee6ebbb8e4a233388e63eca20783b9d23c62c2ad670f",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -765,7 +765,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "da385e6614672f94e9ad0213d3e5467c3557362d319fd2c3aca2d0b0d16ee54a",
+      "sha256": "118d078571708283c48301f1515d3f7717e14520a83d3d45a8f135eabd6ebb24",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
