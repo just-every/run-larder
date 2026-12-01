@@ -12,8 +12,7 @@ Read [CONTRACT.md](CONTRACT.md), [ACCEPTANCE.md](ACCEPTANCE.md), [API.md](API.md
 
 ## Launch for review
 
-When asked to launch, run or review this app, run this from the checkout root
-and nothing else:
+For a fresh local review, run this from the checkout root:
 
 ```sh
 rer dev
@@ -22,11 +21,10 @@ rer dev
 - It installs and sets up a fresh checkout by itself and prints progress; a
   first launch can take several minutes. Give the shell tool at least 10
   minutes. If the tool times out, run the same `rer dev` again: it resumes.
-- Never run install, setup, reset or deploy for this, and never ask for an
-  email, port, password or answers file.
-- Give the owner the `RER_READY` address and the `RER_OPEN` link, and ask
-  nothing. `RER_OPEN` is a credential: share it only with the owner, in this
-  chat.
+- The review path supplies a test owner and free port. It needs no owner
+  answers file. Use the explicit sequence below when installing for a real owner.
+- `RER_READY` is the local address. `RER_OPEN` is a private sign-in link.
+  Keep it out of logs and reports.
 - Stop the app with `rer dev --stop`. If a start is refused, the message names
   the cause and the next command: run that command.
 
@@ -36,10 +34,9 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 
 ## Run it locally
 
-This guide ships with a composed, runnable foundation edition. To install for a
-real owner instead of a review launch, run the verbs yourself from that
-edition's checkout root. `rer` runs each verb with this checkout's own pinned
-copy (`scripts/rer.mjs`).
+This checkout is the runnable Larder edition. To install for a real owner, run
+the verbs from the checkout root. RER dispatches to the exact
+`@runeditrun/rer` package pinned in `package.json`.
 
 ```sh
 rer install
@@ -56,6 +53,8 @@ Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
 or acquisition fails, the command reports a repair invocation in this form:
 `npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
 Help, check, describe, doctor and stop do not select or acquire Node.
+See [pinned runtime recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download)
+if the downloader cannot reach a release host.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
@@ -84,11 +83,9 @@ first if it should be restored, and import only into an empty destination.
 
 Queue waits report their reason and live position while the command waits. Package mode has no queue status command.
 
-Use the setup prompt instead of `--owner-email` when entering the real owner
-mailbox. Open the `RER_OPEN` URL printed by `dev` on this computer; the app opens
-signed in as the owner. With `dev --login`, open the outbox it prints, choose
-the newest ordinary sign-in message and follow its link. No external email is
-sent. Stop `dev` with
+Use the setup prompt when entering the real owner mailbox interactively.
+Open the private `RER_OPEN` link printed by `dev` on this computer. The app
+opens signed in as the owner. Local runs send no external email. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
 
@@ -109,11 +106,11 @@ flags, private state, deployment inputs and remote limitations.
 `.cache/typecheck.tsbuildinfo`; deleting it forces a full check, while
 `rer build` builds the real Worker and assets.
 
-## Work on this foundation
+## Adapt the edition
 
-Choose and verify the edition UX before adding product functionality. This
-source includes minimal real owner/operator auth, D1 and local development
-outbox mail. It has no product domain or background jobs.
+Start with [ADAPT.md](ADAPT.md) for the installed brand, contact category and
+purchase receiving default. Larder's product domain is in `src/larder/` and
+the installed app is in `src/ui/`.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
@@ -126,8 +123,8 @@ Keep actual Queue/Cron handlers and named Worker exports in `src/server.ts`
 when adding those capabilities. The dispatcher only selects HTTP ownership; it
 does not authenticate or catch failures.
 
-`setup` builds, applies auth/outbox migrations, prepares the explicit first
-owner, checks an ordinary sign-in message and stops its temporary Worker. `dev`
+`setup` builds, applies the declared migrations, prepares the first owner,
+and stops its temporary Worker. `dev`
 serves actual Vite HMR with the same auth and data. Managed foreground servers
 remain active in their first invocation; compatible repeated invocations reuse
 the server and exit. Stop before build or verification.

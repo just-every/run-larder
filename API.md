@@ -126,7 +126,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | --- | --- | --- |
 | `item.save` | `{id?, version?, sku, name, kind: make\|buy, baseUnit, conversions?: [{unit, factor}], template?, attributes?: {name: value}, standardCost?, salePrice?, archived?}` | manager, buyer |
 | `location.save` | `{id?, version?, name, note?, archived?, siteId?, binCode?, binSequence?}` | manager, warehouse |
-| `party.save` | `{id?, version?, name, kind: customer\|supplier\|both, email?, abn?, terms?, minShelfLifeDays?}` | manager, buyer, sales |
+| `party.save` | `{id?, version?, name, kind: customer\|supplier\|both, email?, abn?, terms?, minShelfLifeDays?, contactCategory?}` | manager, buyer, sales |
 | `partyItem.save` | `{id?, version?, partyId, itemId, partyCode, unit?, price?, leadDays?, preferred?}` | manager, buyer, sales |
 | `opening.record` | `{locationId, countedOn, valuationBasis: supplier-invoice\|last-purchase\|standard-cost\|owner-estimate, countedBy, evidence: {name, contentType, base64}, lines: [{itemId, quantity, unit?, unitCost, lot?, dates?}]}` | manager, warehouse |
 | `bom.revise` | `{itemId, components: [{itemId, quantity, unit?, supply?: make\|buy\|phantom}], yield?: <fraction>, routing?: [{name, workCentre?, minutes?, runMinutes?, setupMinutes?, queueMinutes?, dependsOn?, eligibleCentres?, requiredSkills?, transferBatch?, allowOverlap?, requireMaterials?, instructions?, drawings?}], note?, effectiveOn?}` | manager, production |
@@ -184,6 +184,12 @@ provides no overtime, purchasing or customer-commitment authority.
 | `import.commit` | `{importId, version, acceptRejected?: <number of rejected rows>}` | manager |
 | `import.undo` | `{importId, version, reason}` | manager |
 | `role.set` | `{operatorId, role: manager\|sales\|planner\|buyer\|engineer\|production\|operator\|warehouse\|quality\|accounts\|agent\|viewer}` | owner |
+
+For `party.save`, `contactCategory` is an optional code configured in
+`src/larder/customization.json`. Omit it on an update to keep the saved value,
+or send `null` to clear it. A new or changed value must be a configured code.
+The authenticated state and both business archive formats return the saved
+code on the contact. See [ADAPT.md](ADAPT.md) for the configuration format.
 
 ## Agent proposals
 

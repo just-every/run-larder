@@ -93,6 +93,20 @@ pnpm --version
 Repeat the original command in this shell, for example `rer dev`. It resumes
 the checkout's existing setup.
 
+### Run inside a Linux container
+
+If setup reports `Your application is running locally failed (Error)` after
+claiming the owner and an exited `workerd` remains as a zombie under PID 1,
+the container needs an init process that reaps orphaned children. Start the
+container with an init process or use Tini as a subreaper in this shell:
+
+```sh
+tini -s -- rer dev --foreground
+```
+
+Use the same wrapper for `rer verify` and the browser runner on that container.
+The foreground process keeps its init alive until you stop the server.
+
 ### Finish first-run setup
 
 After `RER_READY`, a seed with dev identity prints `RER_SIGNED_IN EMAIL`

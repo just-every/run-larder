@@ -19,6 +19,12 @@ Larder is being built into the manufacturing ERP and MRP a US maker of 5–50 pe
 
 Tests: `pnpm run test:larder` (API flows) and `node tests/browser/run.mjs` (browser journeys). `rer verify` runs both with the build, typecheck and runtime checks.
 
+## Adapt it to your business
+
+Use the [adoption guide](ADAPT.md) to change the installed brand, add a contact
+category and set a receiving default. The [Kettle & Crumb example](examples/kettle-and-crumb/README.md)
+works through all three with an Auckland wholesale bakery.
+
 ## Run it locally
 
 One line, as on [run-larder.com/run](https://run-larder.com/run), installs `rer` and starts Larder:
@@ -28,8 +34,8 @@ curl -fsSL https://runeditrun.com/install.sh | sh -s -- dev just-every/run-larde
 ```
 
 Git is required; rer brings Node and pnpm. Already have Node 22 or later? `npx -y @runeditrun/rer dev just-every/run-larder` does the same. To start it again later, run `cd run-larder && rer dev`.
-This edition is runnable after composition. From the composed edition's
-checkout root, `rer dev` alone launches it for review: it installs pinned
+This checkout is ready to run. From its root, `rer dev` alone launches it
+for review: it installs pinned
 dependencies, sets up a local owner on a free port, starts the real app and
 prints `RER_READY` and a sign-in link. To install for a real owner, run the
 verbs yourself:
@@ -45,6 +51,8 @@ missing, run `npx -y @runeditrun/rer cli install` and
 `export PATH="$HOME/.local/bin:$PATH"`. If automatic pnpm or Node downloads
 fail, use the [pinned runtime recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download)
 and retry the original command.
+For a container that leaves exited Workers behind, see
+[Run inside a Linux container](RUN-LOCALLY.md#run-inside-a-linux-container).
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
@@ -101,9 +109,9 @@ rer deploy
 rer describe
 ```
 
-`verify` ends by loading each public page of the production build in Chromium to
-prove its sections hydrate as separate units (`src/base/hydration/README.md`); run
-`pnpm exec playwright install chromium` once on a new machine.
+Run `pnpm exec playwright install chromium` once on a new machine. The browser
+journey runner uses Corepack to install dependencies in its disposable checkout.
+The full verification runs the build, typecheck, API, runtime and browser checks.
 
 Reset is destructive local cleanup. Import requires an empty destination and
 explicit confirmation. Use `rer describe` to inspect the
@@ -128,9 +136,9 @@ ownership.
 
 The edition has two homepages. An installed instance's `/` is the Lobby, served
 by `src/server.ts` from `src/base/lobby.ts` with `GET /setup/state`: Sign in, or
-Finish setup until the owner confirms first-run setup. `src/identity.ts` holds
-its edition identity (the name from `src/branding.json`, its purpose, tagline,
-sign-in route and run site origin). The run site (`src/site/pages.tsx`; the
+Finish setup until the owner confirms first-run setup. Its name and accent come
+from `src/branding.json` through `src/installation-brand.ts`. The run site's
+identity lives in `src/identity.ts`. The run site (`src/site/pages.tsx`; the
 landing in `src/site/landing/`, the guides rendered from `docs/*.md` and
 `docs/site.json`, every Run page string in `src/site/run.json`, the domain in
 `deploy-site.json`) is the landing whose action is Run <name>, `/run`, `/docs`

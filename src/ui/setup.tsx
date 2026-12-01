@@ -4,12 +4,15 @@ import { can, itemName, partyName, rows } from './api'
 import type { Larder } from './app'
 import { Card, Choose, Empty, Field, Form, Table, options, text } from './controls'
 import { isZero, money, words } from './format'
+import { contactCategoryLabel, customization } from '../larder/customization'
 
 const conversions = (raw: string) => raw.split(',').map(x => x.trim()).filter(Boolean).map(x => { const [unit, factor] = x.split('=').map(y => y.trim()); return { unit, factor } })
 const attributes = (raw: string) => Object.fromEntries(raw.split(',').map(x => x.trim()).filter(Boolean).map(x => { const at = x.indexOf(':'); return [x.slice(0, at).trim(), x.slice(at + 1).trim()] }))
 
 export function Setup({ larder }: { larder: Larder }) {
   const s = larder.state!, run = larder.run, busy = larder.busy
+  const contacts = rows(s, 'parties'), category = customization.contactCategory
+  const showCategory = category !== null || contacts.some(p => p.contactCategory)
   return <>
     <BinRules larder={larder} />
     <CatalogBulk larder={larder} />
@@ -23,9 +26,16 @@ export function Setup({ larder }: { larder: Larder }) {
       </Form>}
     </Card>
     <div className="split">
-      <Card title="Customers and suppliers">{rows(s, 'parties').length === 0 ? <Empty>No contacts yet.</Empty> :
-        <Table head={['Name', 'Kind', 'EIN', 'Legacy tax identity', 'Email', 'Min shelf life']}>{rows(s, 'parties').map(p => <tr key={p.id}><td>{p.name}</td><td>{words(p.kind)}</td><td>{p.ein || '—'}</td><td>{p.abn || '—'}</td><td>{p.email || '—'}</td><td>{p.minShelfLifeDays === undefined ? '—' : `${p.minShelfLifeDays} days`}</td></tr>)}</Table>}
-        {can(s, ['manager', 'buyer', 'sales']) && <Form title="Add a contact" submit="Add contact" busy={busy} onSubmit={d => run('party.save', { name: text(d, 'name'), kind: text(d, 'kind'), email: text(d, 'email'), ein: text(d, 'ein'), minShelfLifeDays: text(d, 'minShelfLifeDays') ? Number(text(d, 'minShelfLifeDays')) : undefined })}>
+      <Card title="Customers and suppliers">{contacts.length === 0 ? <Empty>No contacts yet.</Empty> :
+        <Table head={['Name', 'Kind', 'EIN', 'Legacy tax identity', 'Email', 'Min shelf life', ...(showCategory ? [category?.label ?? 'Contact category'] : [])]}>
+          {contacts.map(p => <tr key={p.id}><td>{p.name}</td><td>{words(p.kind)}</td><td>{p.ein || '—'}</td><td>{p.abn || '—'}</td><td>{p.email || '—'}</td><td>{p.minShelfLifeDays === undefined ? '—' : `${p.minShelfLifeDays} days`}</td>{showCategory && <td>{p.contactCategory ? contactCategoryLabel(p.contactCategory) : '—'}</td>}</tr>)}
+        </Table>}
+        {can(s, ['manager', 'buyer', 'sales']) && <Form title="Add a contact" submit="Add contact" busy={busy} onSubmit={d => run('party.save', {
+          name: text(d, 'name'), kind: text(d, 'kind'), email: text(d, 'email'), ein: text(d, 'ein'),
+          minShelfLifeDays: text(d, 'minShelfLifeDays') ? Number(text(d, 'minShelfLifeDays')) : undefined,
+          ...(category ? { contactCategory: text(d, 'contactCategory') || undefined } : {}),
+        })}>
+          {category && <Choose label={category.label} name="contactCategory" required={false} options={category.options} />}
           <Field label="Name" name="name" /><Choose label="Kind" name="kind" options={[{ value: 'customer', label: 'Customer' }, { value: 'supplier', label: 'Supplier' }, { value: 'both', label: 'Both' }]} /><Field label="Email" name="email" type="email" required={false} /><Field label="EIN" name="ein" required={false} /><Field label="Minimum shelf life on arrival (days)" name="minShelfLifeDays" type="number" min="0" required={false} /></Form>}
       </Card>
       <Card title="Their codes for your items">{rows(s, 'partyItems').length === 0 ? <Empty>No supplier or customer codes yet.</Empty> :
