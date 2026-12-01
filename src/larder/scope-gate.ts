@@ -15,6 +15,7 @@ export function gateCommand(actor: Actor, type: string, payload: unknown) {
     if (!canReadSupplierReplies(actor)) forbidden('Only a buyer or manager with company-wide access may review supplier replies.')
     if (type === 'po.reply.approve' && scope.removed.includes('po.confirm')) forbidden('Your custom role does not allow supplier confirmation.')
   }
+  if (type === 'so.importChannel' && (!['owner', 'manager', 'sales'].includes(actor.role) || scope.locations !== null || scope.removed.includes('so.confirm'))) forbidden('Importing channel orders requires company-wide sales confirmation authority.')
   if (scope.removed.includes(type)) forbidden('Your custom role does not include this approval.')
   if (scope.costs && (costDoors.test(type) || offersCost(payload))) forbidden('This door needs cost or wage fields your account is restricted from.')
   if (type.startsWith('import.')) {

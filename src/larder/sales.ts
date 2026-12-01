@@ -1,4 +1,5 @@
 import { averageCost } from './stock'
+import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { saleCurrency } from './sales-money'
 import { invoiceSales } from './sales-invoicing'
 // Quotes, confirmed orders, atomic reservation, pick/pack/ship and cancellation.
@@ -13,12 +14,12 @@ import { SCALE, decimal, format, max } from './decimal'
 import { isSerial, stockSerials } from './serials'
 import { fail } from './problem'
 import { allow } from './roles'
-import { gate } from './approval-policy'
+import { gate, policyFor } from './approval-policy'
 import { orderMargin } from './margin'
 import { resolveFor } from './configurations'
 import { consume, release, reserve, reservedQuantity, withdraw } from './stock'
 import { dated, pickLots, shipBlock } from './lot-dates'
-import { bump, date, fresh, get, list, newId, nextReference, optionalText, row, text, type Context, type Row } from './model'
+import { bump, date, fresh, get, list, newId, nextReference, oneOf, optionalText, row, text, type Context, type Row } from './model'
 
 export function quoteLines(c: Context, lines: unknown) {
   return list(lines).map((line: any) => {
@@ -46,9 +47,81 @@ function reserveOrder(c: Context, order: Row, locationId?: string) {
   })
 }
 
+function confirmOrder(c: Context, order: Row, reserveStock: boolean) {
+  bump(order, { status: 'confirmed', confirmedBy: c.actor.id, confirmedAt: c.now })
+  if (reserveStock) order.reservation = reserveOrder(c, order)
+  return order
+}
+
+function channelObject(value: unknown, fields: string[], label: string) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('INPUT', `${label} must be an object.`)
+  const unsupported = Object.keys(value as object).filter(key => !fields.includes(key))
+  if (unsupported.length) {
+    const names = unsupported.slice(0, 5).map(key => JSON.stringify(key.slice(0, 80)))
+    const remaining = unsupported.length - names.length
+    fail('INPUT', `${label} has unsupported fields (${names.join(', ')}${remaining ? ` and ${remaining} more` : ''}). Nothing was imported.`)
+  }
+  return value as Record<string, unknown>
+}
+
+function importChannelOrders(c: Context, p: { channel: unknown; customerId: unknown; content: unknown }) {
+  const channel = oneOf(p.channel, ['shopify', 'amazon'] as const, 'sales channel')
+  const customer = get(c.s, 'parties', p.customerId, 'customer')
+  const content = text(p.content, 'order file', 100_000)
+  let data: unknown
+  try {
+    data = JSON.parse(content)
+  } catch {
+    return fail('INPUT', 'Choose a valid JSON order file.')
+  }
+  const file = channelObject(data, ['currency', 'orders'], 'The order file')
+  oneOf(file.currency, ['USD'], 'order file currency')
+  const existing = new Map<string, Row>(c.s.salesOrders.filter(order => order.channel === channel && order.channelImport)
+    .map(order => [order.channelImport.sourceId, order]))
+  const items = new Map(c.s.items.map(item => [item.sku.toLowerCase(), item]))
+  const orders = list<unknown>(file.orders, 'orders', 25).map((value, orderIndex) => {
+    const label = `Order ${orderIndex + 1}`
+    const source = channelObject(value, ['sourceId', 'reference', 'promiseDate', 'fulfillment', 'lines'], label)
+    const sourceId = text(source.sourceId, 'source order ID', 200)
+    const reference = text(source.reference, 'external order reference', 120)
+    const promiseDate = date(source.promiseDate, 'promise date')
+    if (new Date(`${promiseDate}T00:00:00Z`).toISOString().slice(0, 10) !== promiseDate) fail('INPUT', 'Use a real calendar date for the promise date.')
+    if (source.fulfillment !== 'merchant') fail('INPUT', 'Only merchant-fulfilled customer orders can be imported.')
+    const lines = list<unknown>(source.lines, 'order lines', 50).map((value, lineIndex) => {
+      const line = channelObject(value, ['sku', 'quantity', 'unitPrice'], `${label}, line ${lineIndex + 1}`)
+      return {
+        sku: text(line.sku, 'SKU', 64),
+        quantity: format(decimal(line.quantity, 'quantity', { positive: true })),
+        unitPrice: format(decimal(line.unitPrice, 'unit price')),
+      }
+    })
+    // Keep the digest compatible with previously imported orders and independent of the current catalog.
+    const normalizedLines = lines.map(line => ({ ...line, sku: line.sku.toLowerCase() }))
+    const termsDigest = sha256(canonicalJson({ customerId: customer.id, reference, promiseDate, lines: normalizedLines }))
+    const seen = existing.get(sourceId)
+    if (seen) {
+      if (seen.channelImport.termsDigest !== termsDigest) fail('IDEMPOTENCY', 'This source order ID already has different terms. Review the existing order before making an amendment.', { sourceId, reference: seen.reference })
+      return { id: seen.id, reference: seen.reference, outcome: 'replayed' }
+    }
+    const order = createQuote(c, { customerId: customer.id, channel, customerReference: reference, promiseDate, lines: normalizedLines.map(line => {
+      const item = items.get(line.sku) ?? fail('INPUT', `Order ${reference} has an unknown SKU: ${line.sku}.`)
+      return { itemId: item.id, quantity: line.quantity, unitPrice: line.unitPrice }
+    }) })
+    order.channelImport = { sourceId, reference, termsDigest, original: { currency: file.currency, fulfillment: source.fulfillment, promiseDate, lines } }
+    existing.set(sourceId, order)
+    if (policyFor(c, 'margin', () => orderMargin(c.s, order.lines, '1'))) return { id: order.id, reference: order.reference, outcome: 'needs approval' }
+    confirmOrder(c, order, true)
+    return { id: order.id, reference: order.reference, outcome: 'imported' }
+  })
+  return { id: c.commandId, version: 1, orders }
+}
 
 export function sales(c: Context, type: string, p: any): Row | undefined {
   switch (type) {
+    case 'so.importChannel': {
+      allow(c, ['manager', 'sales'])
+      return importChannelOrders(c, p)
+    }
     case 'so.quote': {
       allow(c, ['manager', 'sales'])
       if (!p.orderId) return createQuote(c, p)
@@ -66,9 +139,7 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       const signed = gate(c, { category: 'margin', subjectKind: 'salesOrders', subject: order, measure: () => orderMargin(c.s, order.lines, order.usdRate ?? '1'), permitted: ['manager'], preparedBy: order.preparedBy, p })
       if (signed && 'pending' in signed) return signed.pending
       if (signed) signed.consume(row(c, 'approvals', { subjectKind: 'salesOrders', subjectId: order.id, subjectVersion: order.version, decision: 'approved', role: c.actor.role, category: 'margin', signatureIds: signed.signatureIds, override: signed.override }).id)
-      bump(order, { status: 'confirmed', confirmedBy: c.actor.id, confirmedAt: c.now })
-      if (p.reserve !== false) order.reservation = reserveOrder(c, order)
-      return order
+      return confirmOrder(c, order, p.reserve !== false)
     }
     case 'so.invoice': {
       allow(c, ['manager', 'accounts'])

@@ -138,6 +138,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `work.expected` | `{workOrderId, version, expectedOn}` — declared MO completion ETA | manager, production, planner |
 | `so.quote` | `{orderId?, version?, customerId, promiseDate, customerReference?, note?, lines: [{itemId, quantity, unit?, unitPrice?}]}` | manager, sales |
 | `so.confirm` | `{orderId, version, reserve?: true}` | manager, sales |
+| `so.importChannel` | `{channel: shopify\|amazon, customerId, content}` — import a local order JSON file (see below) | manager, sales (unrestricted) |
 | `so.reserve` | `{orderId, locationId?}` | manager, sales, warehouse |
 | `so.cancelLine` | `{orderId, version, lineId, quantity, unit?, customerApproval, reason?}` | manager, sales |
 | `shipment.pick` | `{orderId, lines: [{lineId, locationId, quantity, unit?, lotId?, serials?}]}` | manager, warehouse |
@@ -267,6 +268,29 @@ Lower explicit ranks consume scarce free supply first; equal ranks resolve by du
 Made sales lines consume finished stock and open MO supply once. MO-covered sales quantity inherits that MO's component coverage through `supplyingWork`, including its actual PO sources; uncovered sales quantity gets effective single-level BOM ingredient demand in `ingredients`. The existing multilevel/phantom extension remains ENG-001 work. All physical and future pools are shared across demand for that read; a supplying MO's components are not allocated again for its sales consumers. `available` is physically allocated quantity, `missing` is quantity without a declared source; a blocked supplying MO can therefore still have a declared product source while its nested ingredients expose the shortage.
 
 Receipts, ETA changes, rank edits, reservations, cancellations and production reports require no MRP refresh: the next state read recomputes everything. Ranking changes indicative free-supply coverage only, preserves hard reservations and never changes promises. The reviewed displacement and recovery workflow remains DEMAND-005 work.
+
+## Local channel orders (DEMAND-008)
+
+`so.importChannel` accepts the contents of the USD order file described in the
+[Orders guide](docs/orders.md). Choose an existing customer from this installation
+for the batch. Quantities use the catalog SKU's base unit and prices are in USD.
+Send at most 25 orders, with up to 50 lines per order and 100,000 characters per
+file. A malformed order, unknown SKU on a new order, unsupported field or
+changed replay rejects the whole batch. Unsupported fields are reported with
+their names and order and line numbers where applicable.
+
+Each result in `orders` has the native order `id`, native `reference` and
+`outcome` (`imported`, `replayed` or `needs approval`). New orders reserve
+available stock on confirmation. Orders requiring margin approval stay as
+quotes with no reservation until confirmed through `so.confirm`. The state
+door retains the order's `channel`, `channelImport.sourceId` and
+`channelImport.reference`. New imports also keep currency, fulfillment type,
+promise date and the original SKUs, quantities and prices under
+`channelImport.original`, including in the business archive. Costs remain
+subject to the caller's scope. Identical source terms replay by channel and
+source ID within an installation across command IDs, including after shipment
+or archive restore. Changes to an imported order go through the existing order
+editing or amendment workflow.
 
 ## Dated material projection (MRP-001, partial)
 

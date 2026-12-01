@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 32 | 33 | 151 |
+| Core | 86 | 33 | 32 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 45 | 33 | 164 |
+| Full target | 86 | 46 | 32 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -492,7 +492,7 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 
 #### DEMAND-008 — One fulfillment list across sales channels
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** Warehouse staff see wholesale, Shopify and Amazon merchant-fulfilled orders in one shipping list, with source channel, order reference, promise date, material/production readiness and remaining shipment quantity. Filtering by channel preserves one demand record per external order. All channels use the same reservation, pick, pack and partial-ship workflow, and route labels/tracking back through their mapped connections; FBA replenishment bookings remain explicitly identified as factory-to-Amazon transfers.
 
@@ -501,8 +501,8 @@ Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 2. Replay channel events and verify exactly one demand record per order, one physical stock consumption per shipped quantity and the remaining commitments.
 3. Read provider-confirmed tracking on each connected order and distinguish an FBA replenishment transfer from a customer shipment.
 
-**Evidence.** None.
-**Gap.** The common wholesale/Shopify/Amazon fulfillment list, channel identity, channel import and connected shipment journeys are not implemented.
+**Evidence.** `tests/browser/channel-orders.spec.ts` — “DEMAND-008 import and replay channel orders and partially ship all three channels at 1440/390” (local fixtures for acceptance 1–2); `tests/api/channel-orders.test.mjs` — channel import authorization, atomic refusal of unsupported fields, idempotent source IDs, retained source terms after archive restore, and unreserved quotes pending margin approval. Both ran at commit ff9554dab261b4ec63ca3e718f7cc87794ab2314.
+**Gap.** Local import requires Larder JSON prepared from order records. Connection-backed import and event replay, provider-confirmed label and tracking readback, and separate FBA replenishment bookings remain open.
 
 #### DEMAND-009 — Foreign-currency allocation to the cent: handoff, margin and invoiced amounts agree exactly across partial shipments, reversals, reshipments and partial-return corrections
 

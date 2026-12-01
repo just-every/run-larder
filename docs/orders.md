@@ -8,6 +8,42 @@ On **Orders**, fill in **New quote**: the customer, the promise date, their refe
 
 A quote holds no stock. Nothing is short until the order is confirmed.
 
+### Import Shopify or Amazon merchant-fulfilled orders
+
+On **Orders**, open **Import channel orders**, choose the channel and an
+existing customer, and upload a local JSON file. Prepare it from your order
+records using the Larder format below. Use one customer per file and match
+each line to an existing catalog SKU.
+
+```json
+{
+  "currency": "USD",
+  "orders": [{
+    "sourceId": "1001",
+    "reference": "#SHOP-1001",
+    "promiseDate": "2027-01-15",
+    "fulfillment": "merchant",
+    "lines": [{ "sku": "CABINET-FOOT", "quantity": "4", "unitPrice": "12.00" }]
+  }]
+}
+```
+
+Use the source system's stable order ID, a real promised date and decimal
+strings for base-unit quantities and USD prices. The import accepts up to 25
+orders per file. Keep the original provider export for fields outside this
+format, such as shipping addresses, discounts and taxes. The importer reports
+unsupported fields and rejects the entire file so you can review what to map.
+Use the same file again to look up orders already imported. If the terms
+changed, open the existing order and prepare an amendment. Newly imported
+orders retain their original channel terms in the business archive.
+
+New orders reserve available stock immediately. When the company's margin
+policy requires approval, the imported order stays a quote until confirmed.
+Use **Sales channel** to see Shopify, Amazon merchant-fulfilled or wholesale
+orders in the same list. Each row shows the customer or channel reference,
+promise date, material and production readiness, and remaining quantities by
+SKU. Tracking entered at dispatch is stored in Larder.
+
 ## 2. Confirm and reserve
 
 On the order, **Confirm order and reserve stock** confirms it and reserves whatever free stock covers it. Reserving only ever takes stock that is free: two orders can never claim the same boards, even when two people press the button at the same moment.

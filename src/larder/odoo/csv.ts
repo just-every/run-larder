@@ -5,7 +5,6 @@ type CsvOptions = { separator?: ',' | ';'; keepEmptyRecords?: boolean; onRow?: (
 
 export function parseCsv(input: string, file: string, { separator = ',', keepEmptyRecords, onRow }: CsvOptions = {}): string[][] {
   const rows: string[][] = []
-  let line = 1, start = 1
   let row: string[] = [], cell = '', quoted = false, closed = false
   let line = 1, rowLine = 1
   function finishRow() {
