@@ -19,6 +19,15 @@ test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals 
   const preview = await h.command('import.preview', { label: 'Odoo October cutover', files, opening })
   assert.equal(preview.status, 'previewed')
   assert.deepEqual(preview.counts, { contacts: 4, products: 4, locations: 2, boms: 1, openingLines: 3, salesOrders: 2, purchaseOrders: 2 })
+  const unread = [
+    { file: 'mrp.bom.csv', columns: ['code'] },
+    { file: 'res.partner.csv', columns: ['is_company'] },
+    { file: 'stock.quant.csv', columns: ['inventory_date'] },
+  ]
+  assert.deepEqual(preview.unsupported, unread)
+  const downloaded = await h.request(`/api/larder/imports/${preview.id}.json`)
+  assert.equal(downloaded.status, 200)
+  assert.deepEqual((await downloaded.json()).unsupported, unread)
   const reasons = preview.rejected.map(r => `${r.file}:${r.line}:${r.sourceId}`)
   for (const expected of ['uom.uom.csv:5:__export__.uom_uom_32_bb02', 'uom.uom.csv:6:__export__.uom_uom_33_cc03', 'product.product.csv:7:__export__.product_product_106_ebfc', 'product.product.csv:8:__export__.product_product_101_e1f2', 'product.product.csv:9:__export__.product_product_107_edfe', 'mrp.bom.csv:4:__export__.mrp_bom_12_b002', 'sale.order.csv:6:__export__.sale_order_304_c004'])
     assert.ok(reasons.includes(expected), `missing rejection ${expected} in ${reasons.join(' | ')}`)

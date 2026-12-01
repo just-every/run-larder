@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 
+const fleetCap = 200
 const { cap, count, suites } = JSON.parse(readFileSync(new URL('../test-budget.json', import.meta.url), 'utf8'))
 const counts = [suites.api, suites.browser, suites.runtime]
+if (cap > fleetCap) throw new Error(`Test budget cap ${cap} exceeds the fleet limit of ${fleetCap}.`)
 if (![cap, count, ...counts].every(value => Number.isSafeInteger(value) && value > 0)
   || suites.runtime !== 1 || counts.reduce((sum, value) => sum + value, 0) !== count || count > cap) {
   throw new Error('Invalid test-budget.json. The suite counts must add up to the recorded total within the cap.')

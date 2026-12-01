@@ -12,6 +12,9 @@ coverage has twelve minutes.
 | Monday and Thursday at 03:35 UTC | Four nightly partitions, or qualified nightly reuse |
 | Manual or reusable Verify | The selected `push`, `nightly`, or `all` tier |
 
+For release-tag coverage, dispatch Verify on the tag. A tag dispatch runs all
+distinct partitions without reuse.
+
 The schedule is Base's deterministic seed-name transformation for `larder`:
 one static Monday and Thursday minute between 02:00 and 07:59 UTC. Main's
 concurrency key contains its run ID, so main runs cannot replace one another.
@@ -38,7 +41,8 @@ names for identical coverage.
 
 Verify checks `test-budget.json` against the Node TAP total and the full
 Playwright discovery total. The count includes skipped cases and one
-emitted-Worker runtime journey. Update the recorded counts when cases change.
+emitted-Worker runtime journey. The fleet ceiling is 200. Update the recorded
+suite counts when cases change.
 
 Only GitHub CI may select `LARDER_VERIFY_PART=foundation`. Unknown partitions
 or local use are refused by the adapter. Ordinary local `rer verify` retains
