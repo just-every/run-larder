@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -9,6 +9,18 @@ async function command(page: Page, type: string, payload: object) {
   const body = await res.json(); expect(body.ok, JSON.stringify(body.error)).toBe(true); return body.result
 }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function submit(page: Page, button: Locator, type: string) {
+  const [saved, refreshed] = await Promise.all([
+    page.waitForResponse(response => response.url() === origin + '/api/larder/commands' && response.request().postDataJSON()?.type === type),
+    page.waitForResponse(response => response.url() === origin + '/api/larder/state' && response.request().method() === 'GET'),
+    button.click(),
+  ])
+  const body = await saved.json()
+  expect(body.ok, JSON.stringify(body.error)).toBe(true)
+  expect(refreshed.ok()).toBe(true)
+  expect(await refreshed.finished()).toBeNull()
+  await settled(page)
+}
 async function shot(page: Page, name: string) {
   if (!process.env.LARDER_SCREENSHOTS) return
   await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })
@@ -91,7 +103,7 @@ test('TRACE-004 define and approve a fill-weight plan, record passing and failin
     const release = form(page, `Release hold Fill weight ${tag}`)
     await release.getByLabel('Release reason', { exact: true }).fill('Refilled and retested')
     await release.locator('input[type=file]').setInputFiles({ name: `retest-${tag}.txt`, mimeType: 'text/plain', buffer: Buffer.from('Retest passed') })
-    await release.getByRole('button', { name: 'Release after passing retest', exact: true }).click(); await settled(page)
+    await submit(page, release.getByRole('button', { name: 'Release after passing retest', exact: true }), 'quality.release')
     await expect(card(page, 'Quality checks')).toContainText(`after a passing retest: Refilled and retested · evidence retest-${tag}.txt`)
     await expect(card(page, 'Quality checks')).toContainText(`lot BX-${tag} (Released)`)
     await expect(badResults.locator('tr')).toHaveCount(3)
@@ -133,7 +145,8 @@ test('TRACE-005 contain part of a lot, record CAPA and supplier action, release 
     await create.getByLabel('Case due date', { exact: true }).fill(today)
     await create.locator('input[type=file]').setInputFiles({ name: 'nc-evidence.txt', mimeType: 'text/plain', buffer: Buffer.from('Complaint photographs') })
     await screen('opening-form', create)
-    await create.getByRole('button', { name: 'Contain affected units', exact: true }).click(); await expect(card(page, 'Nonconformances')).toContainText(`Rough edges ${tag}`); await settled(page)
+    await submit(page, create.getByRole('button', { name: 'Contain affected units', exact: true }), 'nonconformance.open')
+    await expect(card(page, 'Nonconformances')).toContainText(`Rough edges ${tag}`)
     const state = await (await page.request.get(origin + '/api/larder/state')).json(), n = state.nonconformances.find((x: any) => x.lotId === receipt.lines[0].lotId)
     expect(n).toBeTruthy()
     const region = page.getByRole('region', { name: `Nonconformance ${n.reference}`, exact: true })
@@ -281,8 +294,8 @@ test('TRACE-008 owner proposes a deviation; an independent quality-role holder a
     await expect(qaRegion).toContainText('Approved; not yet released'); await settled(qa)
     await expect(qaRegion).toContainText('(quality)')
     expect(await snapshot()).toEqual(before)
-    await form(qa, `Release under deviation ${d.reference}`).getByRole('button', { name: 'Release under deviation', exact: true }).click()
-    await expect(qaRegion.getByRole('heading', { name: `${d.reference} · Released under deviation`, exact: true })).toBeVisible(); await settled(qa)
+    await submit(qa, form(qa, `Release under deviation ${d.reference}`).getByRole('button', { name: 'Release under deviation', exact: true }), 'nonconformance.deviation.execute')
+    await expect(qaRegion.getByRole('heading', { name: `${d.reference} · Released under deviation`, exact: true })).toBeVisible()
     const label = 'released under deviation; failed results retained, not passed'
     for (const text of [`1.25 units ${label}.`, 'Approved by', 'Executed by']) await expect(qaRegion).toContainText(text)
     await expect(qaCase).toContainText('affected 4 · still held 2.75')

@@ -29,15 +29,15 @@ async function submit(page: Page, name: string, type: string) {
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); return body.result
 }
 
-async function quoteOperator(page: Page, browser: Browser, suffix: string) {
+async function quoteOperator(page: Page, browser: Browser, suffix: string, base: string) {
   const email = `quote-operator-${suffix}@example.test`, name = `Quote operator ${suffix}`
-  expect((await page.request.post(origin + '/auth/invite', { headers: { Origin: origin }, data: { email, displayName: name, role: 'member' } })).status()).toBe(202)
+  expect((await page.request.post(base + '/auth/invite', { headers: { Origin: base }, data: { email, displayName: name, role: 'member' } })).status()).toBe(202)
   const context = await browser.newContext({ storageState: await page.context().storageState() })
   try {
     const operator = await context.newPage()
-    await operator.goto(origin + '/auth/dev/enter?as=' + encodeURIComponent(email)); await operator.waitForURL(url => url.pathname === '/app')
-    const id = (await (await operator.request.get(origin + '/auth/session')).json()).operator.id
-    await command(page, 'role.set', { operatorId: id, role: 'operator' })
+    await operator.goto(base + '/auth/dev/enter?as=' + encodeURIComponent(email)); await operator.waitForURL(url => url.pathname === '/app')
+    const id = (await (await operator.request.get(base + '/auth/session')).json()).operator.id
+    await command(page, 'role.set', { operatorId: id, role: 'operator' }, base)
     return { id, name }
   } finally { await context.close() }
 }
@@ -391,28 +391,29 @@ isolatedQuote('Costed quote review shows reconciled CAD terms and USD estimates 
 
 })
 
-test('DEMAND-001 accept a reviewed ship date and read its booked work and resources at desktop and phone widths', async ({ page, browser }) => {
-  if (!process.env.LARDER_OPEN) throw new Error('A private local owner entry is required.')
-  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname))
+isolatedQuote('DEMAND-001 accept a reviewed ship date and read its booked work and resources at desktop and phone widths', async ({ page, browser, quoteRuntime: { origin, entry } }) => {
+  const call = (type: string, payload: object) => command(page, type, payload, origin)
+  await page.goto(entry); await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(url => url.pathname === '/app') }
   const suffix = crypto.randomUUID().slice(0, 6)
-  const raw = await command(page, 'item.save', { sku: `BOOK-RAW-${suffix}`, name: 'Stock for booked quote', kind: 'buy', baseUnit: 'each' })
-  const made = await command(page, 'item.save', { sku: `BOOK-MADE-${suffix}`, name: 'Product for booked quote', kind: 'make', baseUnit: 'each' })
-  const location = await command(page, 'location.save', { name: `Ship date rack ${suffix}` })
-  const customer = await command(page, 'party.save', { name: `Ship date customer ${suffix}`, kind: 'customer' })
+  const raw = await call('item.save', { sku: `BOOK-RAW-${suffix}`, name: 'Stock for booked quote', kind: 'buy', baseUnit: 'each' })
+  const made = await call('item.save', { sku: `BOOK-MADE-${suffix}`, name: 'Product for booked quote', kind: 'make', baseUnit: 'each' })
+  const location = await call('location.save', { name: `Ship date rack ${suffix}` })
+  const customer = await call('party.save', { name: `Ship date customer ${suffix}`, kind: 'customer' })
   const machine = `Ship date mill ${suffix}`
-  await command(page, 'bom.revise', { itemId: made.id, components: [{ itemId: raw.id, quantity: '2' }], routing: [{ name: 'Finish quoted batch', workCentre: machine, minutes: 60, requiredSkills: ['quote-milling'] }] })
-  await command(page, 'opening.record', { locationId: location.id, countedOn: date(0), countedBy: 'Olive', valuationBasis: 'standard-cost', evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Counted four units').toString('base64') }, lines: [{ itemId: raw.id, quantity: '4', unitCost: '4' }] })
+  await call('bom.revise', { itemId: made.id, components: [{ itemId: raw.id, quantity: '2' }], routing: [{ name: 'Finish quoted batch', workCentre: machine, minutes: 60, requiredSkills: ['quote-milling'] }] })
+  await call('opening.record', { locationId: location.id, countedOn: date(0), countedBy: 'Olive', valuationBasis: 'standard-cost', evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Counted four units').toString('base64') }, lines: [{ itemId: raw.id, quantity: '4', unitCost: '4' }] })
   const state = async () => (await page.request.get(origin + '/api/larder/state')).json()
-  const operator = await quoteOperator(page, browser, suffix)
+  const operator = await quoteOperator(page, browser, suffix, origin)
   const calendar = { timeZone: 'UTC', effectiveFrom: date(0), effectiveTo: date(60), shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Ordinary hours' }
-  await command(page, 'capacity.machine', { ...calendar, name: machine })
-  await command(page, 'capacity.labor', { ...calendar, name: `Ship date shift ${suffix}`, operatorIds: [operator.id], skills: ['quote-milling'] })
-  const quote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: date(30), lines: [{ itemId: made.id, quantity: '2', unitPrice: '100' }] })
-  await open(page, `orders/${quote.id}`)
+  await call('capacity.machine', { ...calendar, name: machine })
+  await call('capacity.labor', { ...calendar, name: `Ship date shift ${suffix}`, operatorIds: [operator.id], skills: ['quote-milling'] })
+  const quote = await call('so.quote', { customerId: customer.id, promiseDate: date(30), lines: [{ itemId: made.id, quantity: '2', unitPrice: '100' }] })
+  await open(page, `orders/${quote.id}`, origin)
   await page.getByLabel('Planning start UTC', { exact: true }).fill(date(25) + 'T00:00')
   const prepared = await submit(page, 'Prepare costed options', 'so.review')
   const option = prepared.quoteReview.options.find((option: any) => option.kind === 'full-batch')
+  expect(option, JSON.stringify(prepared.quoteReview.rejected)).toBeDefined()
   expect(option.bookingBlock).toBeNull()
   await page.setViewportSize({ width: 390, height: 1000 })
   const accepted = await submit(page, 'Accept earliest full batch', 'so.confirm')

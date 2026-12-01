@@ -5705,7 +5705,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "09ff5b572177d9c1c54ef4cef1c4e99d21807788a1f1bf4d54f13182521c1ff4",
+      "sha256": "b1c6d4ebdd3929220ae4ef45ba904403fb4c1f1015b080237a58c6ec26aa9961",
       "executable": false
     },
     "tests/browser/order-mail.spec.ts": {
@@ -5713,7 +5713,7 @@
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
-      "sha256": "d04ea1e05e114aae703fc78faf27ea1adf386c44283c8d00366f1fcc4f536581",
+      "sha256": "69fdff52f9fa5573490b95cb58bb79549117c38658de479dbb773eb91072e327",
       "executable": false
     },
     "tests/browser/playwright.config.ts": {
@@ -5721,7 +5721,7 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "38f4fed1e07bde6b69e711de04748b4a33541cee2c22c4582a7c96d01db64fba",
+      "sha256": "7a98c512a41aa101ff35342c6eed5f1c7822bb50c1a04617184cb71501f2f44e",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {

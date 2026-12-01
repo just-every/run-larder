@@ -21,6 +21,8 @@ async function act(page: Page, click: () => Promise<unknown>) {
 }
 
 test('DEMAND-006 both ranked lists update material and production status after receipt, ETA and re-rank at 1440/390', async ({ page }) => {
+  // Each change reloads both lists at both widths in the shared installation.
+  test.setTimeout(360_000)
   const entry = process.env.LARDER_OPEN
   if (!entry) throw new Error('A private local entry is required.')
   try { await page.goto(entry); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname)) } catch { throw new Error('Local owner entry failed.') }
