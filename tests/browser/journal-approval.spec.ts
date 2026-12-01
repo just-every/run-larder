@@ -46,6 +46,7 @@ test('GOV-010 Accounts prepares and revises a journal and reviewers release the 
 
     await accounts.setViewportSize({ width: 1440, height: 1000 })
     await accounts.goto(`${origin}/app#handoff/${batch.id}`)
+    await accounts.reload()
     await accounts.getByLabel('Source line', { exact: true }).selectOption(batch.lines.find((line: any) => line.itemSku === item.sku).id)
     await accounts.getByLabel('Journal date').fill(date)
     await accounts.getByLabel('Reason', { exact: true }).fill('Reclassify material into variance')
@@ -59,6 +60,7 @@ test('GOV-010 Accounts prepares and revises a journal and reviewers release the 
     await expect(accounts.getByRole('link', { name: 'Download journal CSV' })).toHaveCount(0)
     const journalUrl = accounts.url(), journalId = journalUrl.split('/').at(-1)
     await manager.goto(journalUrl)
+    await manager.reload()
     await manager.getByRole('button', { name: 'Approve journal revision' }).click()
     await expect(manager.getByText('1 of 2 approvals for revision 1', { exact: false })).toBeVisible()
     await accounts.reload()
@@ -69,6 +71,7 @@ test('GOV-010 Accounts prepares and revises a journal and reviewers release the 
 
     await page.setViewportSize({ width: 390, height: 1000 })
     await page.goto(journalUrl)
+    await page.reload()
     await expect(page.getByRole('cell', { name: '5101 Materials variance' })).toBeVisible()
     expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     await page.getByRole('button', { name: 'Approve journal revision' }).click()

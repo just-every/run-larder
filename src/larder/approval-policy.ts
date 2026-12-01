@@ -144,16 +144,21 @@ export function gate(c: Context, o: Decision): Gate | null {
     if (!named) fail('INPUT', 'Name the accountable owner or manager for this override.', { field: 'override.accountableId' })
     override = { reason: text(o.p.override?.reason, 'override reason', 400), accountableId: named!.id, accountableName: named!.name, overriddenAt: c.now }
   }
-  if (live.some(x => [x.signerId, x.seat].some(id => id === c.actor.id || id === who.seat))) fail('DUPLICATE_SIGNATURE', 'You, or the person you stand in for, already signed these exact inputs. A different person must sign next.')
+  const duplicate = live.find(x => [x.signerId, x.seat].some(id => id === c.actor.id || id === who.seat))
+  if (duplicate && (!override || duplicate.signerId !== c.actor.id)) fail('DUPLICATE_SIGNATURE', 'You, or the person you stand in for, already signed these exact inputs. A different person must sign next.')
   const needed = override ? 1 : policy.signatures
-  const signature = row(c, 'approvalSignatures', {
+  // An owner who already signed can record an override on that signature.
+  const signature = duplicate ?? row(c, 'approvalSignatures', {
     category: o.category, policyId: policy.id, policyVersion: policy.version, signaturesRequired: policy.signatures, expiryMinutes: policy.expiryMinutes, subjectKind: o.subjectKind, subjectId: o.subject.id, subjectVersion: o.subject.version, inputsDigest: digestOf(c.s, o.subjectKind, o.subject, terms, c.people), terms, permitted: o.permitted, door: c.type,
     ...(floors.includes(o.category) ? { marginPercent: value === null ? null : format(value) } : o.category === 'schedule' ? { delayMinutes: format(value!) } : { valueUsd: format(value!) }),
     signerId: c.actor.id, signerName: c.actor.name, signerRole: c.actor.role, seat: who.seat, onBehalfOf: who.deputy ? who.seat : null, delegationId: who.deputy?.id ?? null,
     note: optionalText(o.p.note, 'note', 400), signedAt: c.now, expiresAt: new Date(Date.parse(c.now) + policy.expiryMinutes * 60000).toISOString(), override, remainingAtSigning: Math.max(0, needed - live.length - 1),
   })
-  if (live.length + 1 < needed) return { pending: signature }
-  return { signatureIds: [...live.map(x => x.id), signature.id], override, seat: who.seat, consume: byId => { for (const x of [...live, signature]) bump(x, { consumedBy: byId }) } }
+  const accepted = duplicate ? live : [...live, signature]
+  if (accepted.length < needed) return { pending: signature }
+  return { signatureIds: accepted.map(x => x.id), override, seat: who.seat, consume: byId => {
+    for (const x of accepted) bump(x, { consumedBy: byId, ...(x === duplicate ? { override } : {}) })
+  } }
 }
 
 export function approvalCommand(c: Context, type: string, p: any): Row | undefined {

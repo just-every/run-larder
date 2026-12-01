@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { decimal } from '../larder/decimal'
 import { CostReports } from './cost-reports'
 import { byId, can, personName, rows, type Rec } from './api'
 import type { Larder } from './app'
@@ -57,8 +58,10 @@ function Journal({ larder, j }: { larder: Larder; j: Rec }) {
   const s = larder.state!, approved = j.status === 'approved'
   const signatures = rows(s, 'approvalSignatures').filter(sig => sig.category === 'ledger' && sig.subjectId === j.id)
   const current = signatures.filter(sig => sig.status === 'valid'), policy = rows(s, 'approvalPolicies').find(p => p.category === 'ledger' && p.enabled)
-  const required = current[0]?.signaturesRequired ?? (policy && Number(j.totalUsd) >= Number(policy.threshold) ? policy.signatures : 1)
-  const canSign = s.journalAccess?.approve && j.preparedBy !== s.actor.id && !current.some(sig => sig.signerId === s.actor.id || sig.seat === s.actor.id)
+  const thresholdApplies = policy && decimal(j.totalUsd) >= decimal(policy.threshold)
+  const required = current[0]?.signaturesRequired ?? (thresholdApplies ? policy.signatures : 1)
+  const canReview = s.journalAccess?.approve && j.preparedBy !== s.actor.id
+  const canSign = canReview && !current.some(sig => sig.signerId === s.actor.id || sig.seat === s.actor.id)
   const approve = (extra: object) => larder.run('handoff.journal.approve', { journalId: j.id, version: j.version, ...extra })
   return <>
     <Card title="Journal adjustment" aside={<><JournalStatus j={j} /> {approved && s.journalAccess?.prepare && <a className="button" href={`/api/larder/handoffs/journals/${j.id}.csv`} download>Download journal CSV</a>}</>}>
@@ -76,7 +79,7 @@ function Journal({ larder, j }: { larder: Larder; j: Rec }) {
         {signatures.map(sig => <tr key={sig.id}><td>{sig.subjectVersion}</td><td>{sig.signerName}{sig.onBehalfOf && <small>for {personName(s, sig.onBehalfOf)}</small>}</td><td>{when(sig.signedAt)}</td><td>{words(sig.status)}</td></tr>)}
       </Table>}
       {!approved && canSign && <Form submit="Approve journal revision" busy={larder.busy} onSubmit={d => approve({ note: text(d, 'note') })}><Field label="Approval note" name="note" required={false} /></Form>}
-      {!approved && canSign && s.actor.role === 'owner' && (current.length > 0 || (policy && Number(j.totalUsd) >= Number(policy.threshold))) && <details><summary>Owner override</summary>
+      {!approved && canReview && s.actor.role === 'owner' && (current.length > 0 || thresholdApplies) && <details><summary>Owner override</summary>
         <Form submit="Approve with override" busy={larder.busy} onSubmit={d => approve({ override: { accountableId: text(d, 'accountable'), reason: text(d, 'reason') } })}>
           <Choose label="Accountable person" name="accountable" options={rows(s, 'people').filter(p => ['owner', 'manager'].includes(p.role)).map(p => ({ value: p.id, label: p.name }))} />
           <Field label="Override reason" name="reason" maxLength={400} />

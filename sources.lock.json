@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "src/larder/approval-policy.ts": {
-      "sha256": "bd79e4f352fbc467cba7e2691d7e7ec85391ac53468dca86b5ac9faface429cc",
+      "sha256": "335cc69e8c461b651a5f65ae982cb8d5e69286c46125e13690e18c1e6960cac2",
       "executable": false
     },
     "src/larder/archive-csv.ts": {
@@ -4929,7 +4929,7 @@
       "executable": false
     },
     "src/ui/handoff.tsx": {
-      "sha256": "ffdc42acf4e8e83ba5f191e34bb7234b7de7ca26d1ec5b2e74440d39dbd23515",
+      "sha256": "0430b6a696077b1da6671cd20ceb9e00a876ac026b56a85d9abfa2f3cb36373a",
       "executable": false
     },
     "src/ui/icons.tsx": {
@@ -5205,7 +5205,7 @@
       "executable": false
     },
     "tests/api/authority.test.mjs": {
-      "sha256": "73542b2d0b1b33d195cf3fc88108c4506d47e96773fb2c6905c8a10a3c600e8f",
+      "sha256": "cf18f06e579ae08746638d2309d7a85e9c225795038a48ca743848a01593ea1a",
       "executable": false
     },
     "tests/api/backup.test.mjs": {
@@ -5273,7 +5273,7 @@
       "executable": false
     },
     "tests/api/journal-approval.test.mjs": {
-      "sha256": "126a40a9783c173a863b3c7dbaf5ad286869104b6e8567fc1030a0b4bdf97935",
+      "sha256": "cfbd36bc58ce7038a37fbc21229a23be6b7d68d07e3cdcdd48d8ab55a81cfd72",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {
@@ -5429,7 +5429,7 @@
       "executable": false
     },
     "tests/browser/journal-approval.spec.ts": {
-      "sha256": "f4d4ddfe583c297274363da08cef488860ab8b32ccb9105c70cf7dd20e08be10",
+      "sha256": "d05a3472b32e49afe094ad9b4fdb88b23773abbe3dd91c02e43c7b332983f8cb",
       "executable": false
     },
     "tests/browser/journey.spec.ts": {

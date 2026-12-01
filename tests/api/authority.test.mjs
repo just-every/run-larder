@@ -996,7 +996,7 @@ test('GOV-002 orders below the margin floor and high-value quarantine releases n
   assert.deepEqual([released.decision, released.signatureIds.length], ['released', 2])
   assert.equal((await h.state()).positions.find(x => x.itemId === w.timber.id && x.lotId === lot.id && x.status === 'available').quantity, '10')
   // Policies without a door are refused rather than stored and ignored.
-  await h.command('approval.policy', { category: 'ledger', thresholdUsd: '100', signatures: 2, reason: 'x' }, { error: 'INPUT' })
+  await h.command('approval.policy', { category: 'providerPosting', thresholdUsd: '100', signatures: 2, reason: 'x' }, { error: 'INPUT' })
   await h.invariant()
 })
 
