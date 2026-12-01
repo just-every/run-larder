@@ -36,6 +36,7 @@ async function enter(page: Page) {
     await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
     await page.waitForURL(u => u.pathname === '/app')
   }
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
 }
 
 test('HTTP-001 MRP-001 public Lobby, health and docs stay separate from private app and exports', async ({ page, context }) => {
@@ -114,7 +115,7 @@ test('HTTP-001 MRP-001 public Lobby, health and docs stay separate from private 
 test('owner runs an order from Odoo move-in to accountant handoff at 1440px', async ({ page, browser }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await enter(page)
-  await page.goto(`${origin}/app#today`)
+  await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: /^Today\b/ }).click()
   await expect(page.getByRole('heading', { name: 'What needs attention' })).toBeVisible()
   // Move in from Odoo: preview with rejected rows, then commit.
   await page.goto(`${origin}/app#more/move-in`)

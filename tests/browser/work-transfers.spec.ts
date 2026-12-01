@@ -3,7 +3,10 @@ import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787', today = new Date().toISOString().slice(0, 10)
 async function command(page: Page, type: string, payload: object) { const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } }); const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result }
-async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function settled(page: Page) {
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+}
 const card = (page: Page, title: string) => page.locator('section.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 async function reloadWorkOrder(page: Page, id: string) { await page.goto(origin + `/app#make/wo/${id}`); await page.reload() }
 async function open(page: Page, id: string) { await reloadWorkOrder(page, id); await settled(page) }

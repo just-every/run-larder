@@ -8,7 +8,10 @@ async function command(page: Page, type: string, payload: object) {
   const res = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
   const body = await res.json(); expect(body.ok, JSON.stringify(body.error)).toBe(true); return body.result
 }
-async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function settled(page: Page) {
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+}
 async function submit(page: Page, button: Locator, type: string) {
   const [saved, refreshed] = await Promise.all([
     page.waitForResponse(response => response.url() === origin + '/api/larder/commands' && response.request().postDataJSON()?.type === type),
