@@ -64,6 +64,9 @@ async function commandInstallation(root) {
   await mkdir(home)
   const env = { ...process.env, HOME: home, WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false', CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false' }
   for (const key of Object.keys(env)) if (/^(?:GH_TOKEN|GITHUB_TOKEN|RER_CLOUD_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|SESSION_SECRET|INSTALLATION_KEY|SETUP_TOKEN|OWNER_EMAIL|AUTH_|MAIL_)/.test(key)) delete env[key]
+  // The disposable checkout acquires its own operation, even under rer verify.
+  delete env.RER_LOCAL_OPERATION
+  delete env.RER_ONBOARDING_PROCESS_OWNER
   const run = async (program, args) => {
     try { return { code: 0, ...await promisify(execFile)(program, args, { cwd: checkout, env, timeout: 120000, maxBuffer: 2 * 1024 * 1024 }) } }
     catch (error) {
