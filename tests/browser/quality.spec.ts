@@ -312,7 +312,7 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   await page.goto(origin + '/app#make/quality'); await recallSettled()
   await workspace.getByLabel('Recall', { exact: true }).selectOption(recall.id)
   const shipment = region.getByRole('region', { name: `Shipment ${first.shipment.reference}`, exact: true })
-  await expect(shipment.getByRole('row')).toHaveCount(2)
+  await expect(shipment.locator('tbody tr')).toHaveCount(1)
   await shipment.getByText(`Returns and destruction · ${product.name} · A-${tag}`, { exact: true }).click()
   const link = form(page, `Link ${ret.reference}`)
   await link.getByLabel('Return link note').fill('Two returned units verified in quarantine')
