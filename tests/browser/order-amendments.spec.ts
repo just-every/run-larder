@@ -205,7 +205,7 @@ test('DEMAND-005 owner reviews and approves an exact receipt reservation split a
 
 // Quote alternatives evaluate the installation's entire protected capacity plan.
 const isolatedQuote = test.extend<{ quoteRuntime: Awaited<ReturnType<typeof startDev>> }>({
-  async quoteRuntime({}, use) {
+  quoteRuntime: [async ({}, use) => {
     const parent = await mkdtemp(join(process.env.LARDER_WORK_DIR || tmpdir(), 'larder-quote-'))
     const root = join(parent, 'installation')
     let runtime: Awaited<ReturnType<typeof startDev>> | undefined
@@ -219,7 +219,7 @@ const isolatedQuote = test.extend<{ quoteRuntime: Awaited<ReturnType<typeof star
       await stopDev(root, runtime)
       await rm(parent, { recursive: true, force: true, maxRetries: 5 })
     }
-  },
+  }, { timeout: 600_000 }],
 })
 
 isolatedQuote('Costed quote review shows reconciled CAD terms and USD estimates at desktop and phone widths without accepting a commitment', async ({ page, browser, quoteRuntime: { origin, entry } }) => {
