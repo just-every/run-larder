@@ -26,8 +26,12 @@ export function applyPlan(c: Context, batch: Row, plan: ImportPlan) {
     row(c, 'boms', { itemId: made.id, revision: Math.max(0, ...c.s.boms.filter(x => x.itemId === made.id).map(x => x.revision)) + 1, components: b.components.map(x => ({ itemId: item(x.itemSource).id, quantity: x.quantity, note: x.note ?? '' })), routing: b.routing.map((r, i) => ({ sequence: i + 1, ...r })), note: `Moved in from ${origin}`, status: 'active', sourceId: b.sourceId, importId, ...identity })
   }
   validateBomGraph(c.s, c.now.slice(0, 10))
+  const stockFile = batch.files.find((f: any) => f.model === (katana ? 'batches' : 'stock.quant'))
+  // Katana originals are retained by the batch and import journal. The opening
+  // refers to the evidence digest without duplicating a whole location export.
+  const evidence = katana && stockFile ? { name: stockFile.name, sha256: stockFile.sha256, size: stockFile.size } : stockFile
   for (const o of plan.openings) {
-    const opening = row(c, 'openings', { reference: nextReference(c.s.openings, 'OS'), locationId: location(o.locationSource), countedOn: batch.opening.countedOn, valuationBasis: batch.opening.valuationBasis, countedBy: batch.opening.countedBy, evidence: batch.files.find((f: any) => f.model === (katana ? 'batches' : 'stock.quant')), lines: [], importId })
+    const opening = row(c, 'openings', { reference: nextReference(c.s.openings, 'OS'), locationId: location(o.locationSource), countedOn: batch.opening.countedOn, valuationBasis: batch.opening.valuationBasis, countedBy: batch.opening.countedBy, evidence, lines: [], importId })
     for (const l of o.lines) {
       const it = item(l.itemSource)
       const earlier = katana ? c.s.lots.find(lot => lot.itemId === it.id && lot.code === l.lot && lot.sourceSystem === 'katana') : undefined

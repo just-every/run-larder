@@ -17,7 +17,7 @@ export type Valuation = {
   exceptions: ValuationException[]; reviewCount: number
   excluded: { file: string; line: number; sourceId: string; reason: string }[]
   lots: { sku: string; lot: string; quantity: string }[]
-  stockValues: { sku: string; location: string; quantity: string; unitCostUsd: string; valueUsd: string; asOf: string }[]
+  stockValues: { sku: string; location: string; lot?: string; quantity: string; unitCostUsd: string; valueUsd: string; asOf: string }[]
 }
 
 const centsInt = (n: bigint) => BigInt(cents(n).replace('.', ''))

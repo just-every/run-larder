@@ -1,5 +1,6 @@
 import { SourceHistory } from './source-history'
 import { useState } from 'react'
+import type { ImportPlan } from '../larder/odoo/map'
 import { can, personName, rows, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Empty, Field, Form, Table, text } from './controls'
@@ -47,6 +48,7 @@ function Review({ larder, b }: { larder: Larder; b: Rec }) {
   return <Card title={<>{b.label} <Chip tone="info">{words(b.status)}</Chip></>}>
     <dl className="facts counts">{Object.entries(b.counts).map(([k, v]) => <div key={k}><dt>{labels[k] ?? k}</dt><dd>{qty(String(v))}</dd></div>)}<div><dt>Rejected rows</dt><dd className={b.rejected.length ? 'bad' : undefined}>{b.rejected.length}</dd></div></dl>
     <Valuation v={b.valuation} />
+    {b.kit === 'katana' && b.status === 'previewed' && <KatanaRecords plan={b.plan} />}
     <h3>{b.kit === 'katana' ? 'Katana' : 'Odoo'} files</h3><ul>{b.files.map((f: any) => <li key={f.name}>{f.name} · {qty(String(f.rows))} rows</li>)}</ul>
     {b.rejected.length > 0 && <><h3>Rejected rows (stay out of Larder)</h3><Table head={['File', 'Line', 'External ID', 'Why']}>{b.rejected.map((r: any, i: number) => <tr key={i}><td>{r.file}</td><td>{r.line}</td><td className="mono">{r.sourceId ? breakable(r.sourceId) : '—'}</td><td>{r.reason}</td></tr>)}</Table></>}
     {b.skipped.length > 0 && <details className="skipped"><summary>{b.skipped.length} rows skipped on purpose</summary><ul>{b.skipped.map((r: any, i: number) => <li key={i}>{r.file} line {r.line}: {r.reason}</li>)}</ul></details>}
@@ -54,4 +56,12 @@ function Review({ larder, b }: { larder: Larder; b: Rec }) {
     {manager && b.status === 'previewed' && <Form submit={b.rejected.length ? `Commit, leaving ${b.rejected.length} rejected rows out` : 'Commit move-in'} busy={busy} onSubmit={() => larder.run('import.commit', { importId: b.id, version: b.version, acceptRejected: b.rejected.length })}><span /></Form>}
     {manager && b.status === 'committed' && <Form submit="Undo move-in" quiet busy={busy} note="Removes everything this batch created. Refused once orders, stock or documents depend on it; then correct with reversals and counts." onSubmit={d => larder.run('import.undo', { importId: b.id, version: b.version, reason: text(d, 'reason') })}><Field label="Reason" name="reason" /></Form>}
   </Card>
+}
+
+function KatanaRecords({ plan }: { plan: ImportPlan }) {
+  return <>
+    {plan.items.length > 0 && <details><summary>Items to import</summary><ul>{plan.items.map(i => <li key={i.sourceId}>{i.sku} · {i.name} ({i.baseUnit})</li>)}</ul></details>}
+    {plan.boms.length > 0 && <details><summary>Bills of materials to import</summary><ul>{plan.boms.map(b => <li key={b.sourceId}>{b.itemSource}: {b.components.map(c => `${qty(c.quantity)} × ${c.itemSource}`).join(', ')}</li>)}</ul></details>}
+    {plan.salesOrders.length > 0 && <details><summary>Open sales orders to import</summary><ul>{plan.salesOrders.map(o => <li key={o.sourceId}>{o.reference} · due {o.date}: {o.lines.map(l => `${qty(l.quantity)} × ${l.itemSource}`).join(', ')}</li>)}</ul></details>}
+  </>
 }
