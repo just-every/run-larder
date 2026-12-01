@@ -1102,7 +1102,8 @@ native session and the installation origin.
 Each request posts JSON with `apiVersion: "1"`, `id`, `type: "work.output-recorded"`,
 `at`, `workOrder: {id, version}` and
 `output: {batchId, itemId, lotId, movementId, good, scrap, unit}`. Quantities are
-exact decimal strings. Verify `X-Larder-Signature` as `sha256=` followed by
+exact decimal strings. A posted multi-output batch produces a separate event
+for each output. Verify `X-Larder-Signature` as `sha256=` followed by
 the lowercase hex HMAC-SHA256 of the raw request body, using the UTF-8 signing
 secret as the key. Verify before processing. Use the pair of
 `X-Larder-Subscription-Id` and `X-Larder-Event-Id` as the receiver idempotency

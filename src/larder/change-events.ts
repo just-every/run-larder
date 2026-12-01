@@ -13,12 +13,13 @@ import type { Actor, ChangeEvent, ChangeEventDetails, ChangeEventType, Collectio
 
 export const changeEventTypes: readonly ChangeEventType[] = ['receipt.recorded', 'work.output-recorded', 'quality.held', 'quality.released', 'shipment.dispatched', 'supplier.date-recorded', 'material.usable']
 const newRows = (c: Context, before: State, kind: Collection) => c.s[kind].filter(r => !before[kind].some(b => b.id === r.id))
+export const recordsProductionOutput = (type: string) => type === 'wo.output' || type === 'batch.post'
 
 export function changeEvents(c: Context, before: State, commandType: string): ChangeEvent[] {
   const out: ChangeEvent[] = []
   const posted = c.s.movements.slice(before.movements.length)
-  const make = <T extends ChangeEventType>(type: T, kind: Collection, source: Row, details: ChangeEventDetails[T], related: [Collection, string][], evidenceSources: unknown[] = [source]) => {
-    const movements = posted.filter(m => m.documentKind === kind && m.documentId === source.id)
+  const make = <T extends ChangeEventType>(type: T, kind: Collection, source: Row, details: ChangeEventDetails[T], related: [Collection, string][], evidenceSources: unknown[] = [source], movementId?: string) => {
+    const movements = posted.filter(m => m.documentKind === kind && m.documentId === source.id && (movementId === undefined || m.id === movementId))
     const physicalRefs = movements.flatMap((m): [Collection, string][] => [['items', m.itemId], ['locations', m.locationId], ['lots', m.lotId]])
     const records = [...new Map([[kind, source.id] as [Collection, string], ...related, ...physicalRefs].flatMap(([kind, id]) => {
       const r = c.s[kind].find(r => r.id === id)
@@ -62,14 +63,15 @@ export function changeEvents(c: Context, before: State, commandType: string): Ch
       partial: po.status === 'part received',
     }, [['purchaseOrders', r.poId], ...r.lines.map((l: any): [Collection, string] => ['lots', l.lotId])])
   }
-  if (commandType === 'wo.output') for (const w of c.s.workOrders) {
+  if (recordsProductionOutput(commandType)) for (const w of c.s.workOrders) {
     const was = before.workOrders.find(b => b.id === w.id)
     for (const b of (w.outputs ?? []).filter((b: any) => !(was?.outputs ?? []).some((old: any) => old.id === b.id))) {
+      const itemId = b.itemId ?? w.itemId
       make('work.output-recorded', 'workOrders', w, {
-        batchId: b.id, itemId: w.itemId, lotId: b.lotId, movementId: b.movementId,
-        good: b.good, scrap: b.scrap, unit: c.s.items.find(i => i.id === w.itemId)!.baseUnit,
+        batchId: b.id, itemId, lotId: b.lotId, movementId: b.movementId,
+        good: b.good, scrap: b.scrap, unit: c.s.items.find(i => i.id === itemId)!.baseUnit,
         allocations: (b.allocations ?? []).map((a: any) => ({ itemId: a.itemId, lotId: a.lotId, quantity: a.quantity, movementId: a.movementId })),
-      }, [['lots', b.lotId], ...(b.allocations ?? []).map((a: any): [Collection, string] => ['lots', a.lotId])], [w.routing, b])
+      }, [['lots', b.lotId], ...(b.allocations ?? []).map((a: any): [Collection, string] => ['lots', a.lotId])], [w.routing, b], b.movementId)
     }
   }
   if (commandType === 'quality.inspect' || commandType === 'quality.release') for (const h of c.s.qualityHolds) {

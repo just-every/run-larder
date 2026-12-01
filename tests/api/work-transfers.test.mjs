@@ -161,6 +161,14 @@ test('FLOOR-006 exact multiple-output batch values, lot consumption, quality rel
   const approval = { workOrderId: work.id, version: work.version, reviewId: work.coProductReviews.at(-1).id, reason: 'Owner approves exact source evidence and allocation policy' }, commandId = crypto.randomUUID()
   work = await h.command('batch.post', approval, { commandId })
   assert.deepEqual(await h.command('batch.post', approval, { commandId }), work)
+  const journal = await (await h.request('/api/larder/audit/events?type=work.output-recorded')).json()
+  assert.equal(journal.events.length, work.outputs.length)
+  for (const output of work.outputs) {
+    const event = journal.events.find(e => e.details.batchId === output.id)
+    assert.equal(event.commandId, commandId)
+    assert.deepEqual([event.details.itemId, event.details.lotId, event.details.good], [output.itemId, output.lotId, output.good])
+    assert.deepEqual(event.movements.map(m => m.id), [output.movementId])
+  }
   assert.equal(work.coProductReviews.at(-1).roundingResidueValue, '0.000003')
   assert.equal(work.coProductReviews.at(-1).outputs[2].value, '5.000003')
   assert.match(work.coProductReviews.at(-1).residueRule, /final planned output/)

@@ -15,8 +15,9 @@ body:has(.larder) { padding: 0; }
 .topbar::after { content: ''; position: absolute; left: var(--rail-w); right: 0; bottom: 0; height: 5px; pointer-events: none;
   background: repeating-linear-gradient(to right, rgba(255, 255, 255, .16) 0 1px, transparent 1px 12px); }
 .larder .topbar a, .larder .topbar button { color: inherit; }
-.wordmark { display: flex; align-items: center; gap: 11px; flex: none; min-width: var(--rail-w); white-space: nowrap; height: 100%; padding: 0 18px; border-right: 1px solid var(--rail-line); font: 800 28px/1 var(--rer-font-heading); letter-spacing: -.035em; text-decoration: none; }
-.wordmark img { width: 30px; height: auto; }
+.wordmark { display: flex; align-items: center; gap: 11px; flex: 0 1 auto; min-width: var(--rail-w); max-width: 320px; height: 100%; padding: 6px 18px; border-right: 1px solid var(--rail-line); font: 800 22px/1.1 var(--rer-font-heading); letter-spacing: -.035em; text-decoration: none; }
+.wordmark img { flex: none; width: 30px; height: auto; }
+.wordmark span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .today-label { display: flex; align-items: baseline; gap: 8px; flex: none; font-size: 20px; white-space: nowrap; }
 .today-label strong { font-weight: 700; }
 .toggle { display: flex; flex: none; padding: 2px; border: 1px solid #5A5A5A; border-radius: var(--radius); background: #363636; }
@@ -66,7 +67,7 @@ body:has(.larder) { padding: 0; }
 .workspace { min-width: 0; }
 .planner { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 18px; background: #ECEEF0; border-bottom: 1px solid var(--rule); color: var(--muted); font-size: 14px; }
 .planner > .icon { width: 20px; height: 20px; color: #5C6570; }
-.planner strong { flex: none; color: var(--ink); font-size: 15px; font-weight: 700; }
+.planner strong { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--ink); font-size: 15px; font-weight: 700; }
 .planner p { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .planner a { display: inline-flex; align-items: center; gap: 8px; flex: none; margin-left: auto; font-weight: 500; text-decoration: none; }
 .planner a .icon { width: 18px; height: 18px; }
@@ -82,7 +83,7 @@ body:has(.larder) { padding: 0; }
   .larder { display: flex; flex-direction: column; background: var(--paper); }
   .topbar { flex-wrap: wrap; gap: 10px 14px; padding: 10px 16px 14px; }
   .topbar::after { left: 0; }
-  .wordmark { min-width: 0; height: 44px; padding: 0; border: 0; font-size: 26px; }
+  .wordmark { flex: 1 1 0; min-width: 0; max-width: 240px; min-height: 44px; height: auto; padding: 0; border: 0; font-size: clamp(16px, 5vw, 24px); line-height: 1.1; }
   .sync { order: 1; margin-left: auto; font-size: 13px; }
   .account { order: 2; padding-left: 12px; }
   .account .who { display: none; }

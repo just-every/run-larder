@@ -1,5 +1,5 @@
 import { claimWebhook, completeWebhook, liveSubscription, postProductionEvent, productionEvent, queueProductionWebhooks, sealReceiver, webhookCaseKind, webhookCommands, webhookOwner } from './production-webhooks'
-import { changeEventQuery, changeEvents } from './change-events'
+import { changeEventQuery, changeEvents, recordsProductionOutput } from './change-events'
 import { larderBusinessPresentation } from '../agent-door/business-settings.server'
 import { business } from './business'
 import { refuseCommercialFacts } from './commercial-classification'
@@ -136,7 +136,7 @@ async function command(env: Bindings, actor: Actor, request: Request, execution?
   try { body = JSON.parse(raw) } catch { throw new Problem('JSON', 'Malformed JSON.', null, 400) }
   const response = await executeCommand(env, actor, body)
   if (execution && response.ok) {
-    if (body.type === 'wo.output') execution.waitUntil(runDueWebhooks(env, { commandId: body.commandId }))
+    if (recordsProductionOutput(body.type)) execution.waitUntil(runDueWebhooks(env, { commandId: body.commandId }))
     if (body.type === 'webhook.retry') execution.waitUntil(runDueWebhooks(env, { deliveryId: body.payload.deliveryId }))
   }
   return response
