@@ -5705,7 +5705,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "b7a2439c83539c66e97f4c7a9528d7264c7fe89a024f8fbfe009f916d009562a",
+      "sha256": "0494ad1f38742e9bcc1370bd461a15aec3760dbebda8933a1d96ca41ce61f9f0",
       "executable": false
     },
     "tests/browser/order-mail.spec.ts": {

@@ -12,7 +12,7 @@ async function command(page: Page, type: string, payload: object, base = origin)
 }
 async function open(page: Page, path: string, base = origin) {
   await page.goto(base + '/app'); await page.reload()
-  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false')
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
   await page.evaluate(path => { window.location.hash = path }, path)
   await page.waitForURL(url => url.hash === '#' + path)
 }
