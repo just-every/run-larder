@@ -15,6 +15,7 @@ import { coProducts, voidBatchReviews } from './co-products'
 import { performanceReport, reportScheduling } from './costing/performance'
 import { costing, costingReaders } from './costing/commands'
 import { marginReport, varianceReport, reportCsv } from './costing/margins'
+import { orderAnswer } from './order-answers'
 import { wipReport } from './costing/wip'
 import { newBookings } from './scheduling/booking-guards'
 import { replenishment } from './replenishment'
@@ -316,6 +317,8 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     // GOV-001: a scoped member reads these through their scope (see scope-view.ts); the audit, archive, handoff,
     // imports and attachment doors need an unscoped person.
     const scope = scopeOf(actor), scoped = isScoped(actor), read = async <T>(compute: (s: any) => T | Promise<T>) => scopedRead(await load(env.DB), scope, compute)
+    const answer = /^\/orders\/([^/]+)\/explanations\/(delay|margin)$/.exec(path)
+    if (answer) return json(orderAnswer(await load(env.DB), actor, answer[1], answer[2] === 'delay' ? 'delay' : 'margin', commandTime()))
     if (scoped && (path.startsWith('/audit') || path.startsWith('/archive') || path.startsWith('/handoffs/') || path.startsWith('/imports/'))) forbidden('This download needs an unscoped owner or manager.')
     const sourcePath = /^\/costing\/explanations\/([^/]+)\/sources\/([^/]+)$/.exec(path)
     if (sourcePath) {

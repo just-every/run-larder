@@ -11,8 +11,8 @@ function parseAck(raw: string) {
   return raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean).filter(l => !/^line\b/i.test(l)).map(l => { const [lineId, ledgerId, amount, ...note] = l.split(',').map(x => x.trim()); return { lineId, ledgerId, amount, note: note.join(', ') } })
 }
 
-export function Handoff({ larder, id }: { larder: Larder; id?: string }) {
-  if (id && ['margins','variances','performance'].includes(id)) return <CostReports key={id} larder={larder} report={id} />
+export function Handoff({ larder, id, orderId }: { larder: Larder; id?: string; orderId?: string }) {
+  if (id && ['margins','variances','performance'].includes(id)) return <CostReports key={`${id}:${orderId ?? ''}`} larder={larder} report={id} orderId={id === 'margins' ? orderId : undefined} />
   const s = larder.state!, batch = id ? byId(s, 'handoffs', id) : undefined
   const access = can(s, ['manager', 'accounts'])
   return <div className="page">

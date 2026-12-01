@@ -2,12 +2,14 @@
 // movements, quantities, custody and original rates are never rewritten.
 import type { Movement, State } from '../model'
 import { decimal, times } from '../decimal'
-function line(s: State, m: Movement) {
+export function appliedValuation(s: State, m: Movement) {
   if (!m.lotId) return undefined
-  const valuation = s.costValuations
+  return s.costValuations
     .filter((v) => v.status === 'approved' && v.lines.some((l: any) => l.lotId === m.lotId && l.itemId === m.itemId))
     .at(-1)
-  return valuation?.lines.find((l: any) => l.lotId === m.lotId && l.itemId === m.itemId)
+}
+function line(s: State, m: Movement) {
+  return appliedValuation(s, m)?.lines.find((l: any) => l.lotId === m.lotId && l.itemId === m.itemId)
 }
 export function valuedRate(s: State, m: Movement): bigint {
   const value = line(s, m)

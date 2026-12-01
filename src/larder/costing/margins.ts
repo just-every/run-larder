@@ -16,7 +16,7 @@ export function marginReport(s: State, q = new URLSearchParams()) {
   const rows = s.salesOrders
     .filter((o) => !q.get('orderId') || o.id === q.get('orderId'))
     .flatMap((o) =>
-      o.lines.map((l: any) => {
+      (o.lines as Row[]).map((l) => {
         const item = s.items.find((i) => i.id === l.itemId),
           quantity = d(l.quantity) - d(l.cancelled ?? '0'),
           open = max(0n, quantity - d(l.shipped)),
