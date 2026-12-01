@@ -8,7 +8,7 @@ import { fail } from './problem'
 import { allow, approver } from './roles'
 import { gate, policyFor } from './approval-policy'
 import { orderMargin } from './margin'
-import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, shippingAddressFields } from './sales-schedules'
+import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, shippingAddressFields, taxJurisdiction } from './sales-schedules'
 import { bump, fresh, get, list, newId, optionalText, row, text, type Context, type Row } from './model'
 
 export function trimOrderReservations(c: Context, order: Row) {
@@ -56,8 +56,10 @@ function changedOrder(c: Context, order: Row, p: any): Row {
   if (new Set(lines.map(line => line.id)).size !== lines.length) fail('INPUT', 'List each order line once.')
   if (order.lines.some((line: any) => !lines.some(next => next.id === line.id))) fail('INPUT', 'Include every existing line; set its non-cancelled quantity to its shipped quantity to cancel the remainder.')
   const after = structuredClone(order)
+  const shippingAddress = p.shippingAddress === undefined ? order.shippingAddress ?? '' : optionalText(p.shippingAddress, 'shipping address', 2000)
+  const jurisdiction = p.shipToJurisdiction === undefined ? undefined : taxJurisdiction(p.shipToJurisdiction, 'Ship-to jurisdiction')
   Object.assign(after, { lines, billingAddress: p.billingAddress === undefined ? order.billingAddress ?? '' : optionalText(p.billingAddress, 'billing address', 2000),
-    shippingAddress: p.shippingAddress === undefined ? order.shippingAddress ?? '' : optionalText(p.shippingAddress, 'shipping address', 2000) })
+    ...shippingAddressFields(order, shippingAddress, jurisdiction) })
   refreshPromise(after)
   after.status = lines.every(line => open(line) === 0n) ? lines.some(line => decimal(line.shipped) > 0n) ? 'shipped' : 'cancelled' : lines.some(line => decimal(line.shipped) > 0n) ? 'part shipped' : 'confirmed'
   return after
@@ -83,6 +85,7 @@ export function orderChanges(c: Context, type: string, p: any): Row | undefined 
     return preview
   }
   if (type !== 'so.changeApprove') return
+  if (p.shipToJurisdiction !== undefined) fail('INPUT', 'Record the ship-to jurisdiction in the amendment preview before approving it.')
   const preview = get(c.s, 'orderChanges', p.previewId, 'order change preview')
   approver(c, ['manager', 'sales']); fresh(preview, p.version)
   if (preview.status !== 'preview') fail('STATE', 'This amendment has already been decided.')
@@ -98,7 +101,7 @@ export function orderChanges(c: Context, type: string, p: any): Row | undefined 
   if (below && below.policy.signatures > 1 && p.override === undefined) fail('APPROVAL_REQUIRED', 'This amendment leaves the order below the owner\'s margin floor, which needs two signatures. An amendment preview binds the exact records, so only the owner can approve it, with an override naming the accountable person.', { marginPercent: below.value === null ? null : format(below.value) })
   const signed = below ? gate(c, { category: 'margin', subjectKind: 'orderChanges', subject: preview, measure: () => orderMargin(c.s, lines, order.usdRate ?? '1'), permitted: ['manager'], preparedBy: preview.createdBy, p }) : null
   if (signed && 'pending' in signed) fail('APPROVAL_REQUIRED', 'This amendment needs the owner\'s override naming the accountable person.')
-  bump(order, { lines: structuredClone(lines), billingAddress: preview.after.billingAddress, ...shippingAddressFields(order, preview.after.shippingAddress),
+  bump(order, { lines: structuredClone(lines), billingAddress: preview.after.billingAddress, ...shippingAddressFields(order, preview.after.shippingAddress, preview.after.shipToJurisdiction),
     promiseDate: preview.after.promiseDate, status: preview.after.status, commercialRevision: (order.commercialRevision ?? 1) + 1 })
   trimOrderReservations(c, order)
   const history = { changeId: preview.id, kind: 'approved amendment', reason: preview.reason, customerApproval: preview.customerApproval,

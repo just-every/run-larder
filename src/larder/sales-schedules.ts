@@ -3,7 +3,8 @@
 import { open } from './availability'
 import { decimal, format, min } from './decimal'
 import { fail } from './problem'
-import { date, type Row, type State } from './model'
+import { usStateCodes } from './business'
+import { date, text, type Row, type State } from './model'
 
 export type Delivery = { quantity: string; date: string }
 export function deliveryDate(value: unknown, label = 'delivery date'): string {
@@ -12,7 +13,14 @@ export function deliveryDate(value: unknown, label = 'delivery date'): string {
   return day
 }
 
-export function shippingAddressFields(order: Row, shippingAddress: string) {
+export function taxJurisdiction(value: unknown, label: string) {
+  const code = text(value, label, 2).toUpperCase()
+  if (!usStateCodes.has(code)) fail('INPUT', `${label} must be a US state or DC abbreviation.`)
+  return code
+}
+
+export function shippingAddressFields(order: Row, shippingAddress: string, shipToJurisdiction?: string | null) {
+  if (shipToJurisdiction !== undefined) return { shippingAddress, shipToJurisdiction }
   return order.shipToJurisdiction && shippingAddress !== (order.shippingAddress ?? '')
     ? { shippingAddress, shipToJurisdiction: null }
     : { shippingAddress }
@@ -50,5 +58,6 @@ export function pickedQuantity(s: State, orderId: string, lineId: string, locati
 export function commercialSnapshot(order: Row) {
   return structuredClone({ id: order.id, version: order.version, reference: order.reference, customerId: order.customerId,
     currency: order.currency ?? 'USD', usdRate: order.usdRate ?? '1', rateDate: order.rateDate ?? null, rateReference: order.rateReference ?? '', customerReference: order.customerReference, promiseDate: order.promiseDate, billingAddress: order.billingAddress ?? '', shippingAddress: order.shippingAddress ?? '',
+    ...(order.shipToJurisdiction !== undefined ? { shipToJurisdiction: order.shipToJurisdiction as string | null } : {}),
     status: order.status, lines: order.lines.map((line: any) => ({ ...line, activeQuantity: format(decimal(line.quantity) - decimal(line.cancelled)), schedules: deliveries(order, line) })) })
 }

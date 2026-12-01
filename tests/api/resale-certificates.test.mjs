@@ -61,7 +61,23 @@ test('US-002 resale evidence follows confirmation and missing, expired or mismat
   const archive = await (await h.request('/api/larder/archive')).json()
   const archived = archive.records.salesOrders.find(order => order.id === confirmed.id)
   assert.deepEqual(archived.resaleCertificate, onQuote.resaleCertificate)
-  assert.equal(Buffer.from(archive.attachments.find(a => a.id === file.id).bytes, 'base64').toString(), bytes)
+  const archivedFile = archive.attachments.find(a => a.id === file.id)
+  assert.equal(Buffer.from(archivedFile.bytes, 'base64').toString(), bytes)
+  const destination = await installation({ now: '2026-10-01T12:00:00.000Z' })
+  t.after(() => destination.close())
+  assert.equal((await destination.request(orderResource.files[0].href)).status, 404)
+  assert.equal((await destination.request(`/api/larder/v1/resources/orders/${confirmed.id}`)).status, 404)
+  assert.equal((await destination.request(orderResource.files[0].href, { as: sales.cookie })).status, 401)
+  const restored = await destination.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restored.status, 200, await restored.text())
+  const restoredState = await destination.state()
+  assert.deepEqual(restoredState.salesOrders.find(o => o.id === confirmed.id), archived)
+  check({ salesTax: restoredState.salesTax[confirmed.id] }, 'matching-certificate')
+  const restoredFile = await destination.request(orderResource.files[0].href)
+  assert.equal(restoredFile.status, 200)
+  assert.equal(await restoredFile.text(), bytes)
+  const restoredArchive = await (await destination.request('/api/larder/archive')).json()
+  assert.deepEqual(restoredArchive.attachments.find(a => a.id === file.id), archivedFile)
   await sales.run('so.taxEvidence', { ...args(confirmed), shipToJurisdiction: 'PA' }, { error: 'STATE' })
 
   for (const [document, expected, customerId] of [
@@ -89,18 +105,31 @@ test('US-002 resale evidence follows confirmation and missing, expired or mismat
   const reroutedQuote = await quote()
   const attached = await sales.run('so.taxEvidence', { ...args(reroutedQuote), shipToJurisdiction: 'OH', resaleCertificate: certificate })
   const reroutedOrder = await sales.run('so.confirm', { ...args(attached), reserve: false })
-  const preview = await sales.run('so.changePreview', {
-    ...args(reroutedOrder),
-    shippingAddress: 'Pittsburgh, PA',
+  const revision = (order, fields) => ({
+    ...args(order),
     reason: 'Customer changed delivery destination.',
     customerApproval: { name: 'Tabletop Retail buyer', reference: 'Updated purchase order', approvedOn: '2026-10-01' },
     lines: [{ ...line, lineId: reroutedOrder.lines[0].id, unitPrice: '40', schedules: [{ quantity: '2', date: '2026-10-02' }] }],
+    ...fields,
   })
+  const preview = await sales.run('so.changePreview', revision(reroutedOrder, { shippingAddress: 'Pittsburgh, PA' }))
+  assert.equal(preview.before.shipToJurisdiction, 'OH')
+  assert.equal(preview.after.shipToJurisdiction, null)
   check(await readOrder(reroutedOrder), 'matching-certificate')
   await h.command('so.changeApprove', { previewId: preview.id, version: preview.version })
   const amended = await readOrder(reroutedOrder)
   check(amended, 'missing-jurisdiction')
   assert.deepEqual(amended.resaleCertificate, attached.resaleCertificate)
+
+  await sales.run('so.changePreview', revision(amended, { shipToJurisdiction: 'XX' }), { error: 'INPUT' })
+  const replacement = await sales.run('so.changePreview', revision(amended, { shipToJurisdiction: 'pa' }))
+  assert.equal(replacement.after.shipToJurisdiction, 'PA')
+  assert.equal(replacement.classification.facts.terms.after.shipToJurisdiction, 'PA')
+  check(await readOrder(reroutedOrder), 'missing-jurisdiction')
+  await sales.run('so.changeApprove', { previewId: replacement.id, version: replacement.version, shipToJurisdiction: 'OH' }, { error: 'INPUT' })
+  await sales.run('so.changeApprove', { previewId: replacement.id, version: replacement.version })
+  check(await readOrder(reroutedOrder), 'jurisdiction-mismatch')
+  assert.deepEqual((await readOrder(reroutedOrder)).resaleCertificate, attached.resaleCertificate)
 
   await h.advanceClock('2026-10-02T00:00:00.000Z')
   const afterExpiry = await readOrder(confirmed)

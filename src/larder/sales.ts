@@ -2,14 +2,13 @@ import { averageCost } from './stock'
 import { saleCurrency, saleAllocations } from './sales-money'
 import { cents } from './decimal'
 import { attach } from './attachments'
-import { usStateCodes } from './business'
 // Quotes, confirmed orders, atomic reservation, pick/pack/ship and cancellation.
 import { assertLotNotHeld } from './quality'
 import { approvedCertificates } from './certificate-policy'
 import { lotDeviations } from './deviations'
 import { open } from './availability'
 import { customerAttestation, trimOrderReservations } from './order-changes'
-import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, removeDeliveries, shippingAddressFields } from './sales-schedules'
+import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, removeDeliveries, shippingAddressFields, taxJurisdiction } from './sales-schedules'
 import { toBase } from './catalogue'
 import { SCALE, decimal, format, max } from './decimal'
 import { isSerial, stockSerials } from './serials'
@@ -39,12 +38,6 @@ export function createQuote(c: Context, p: any, preparedBy?: string): Row {
 }
 
 const lineOf = (order: Row, lineId: unknown) => order.lines.find((l: any) => l.id === lineId) ?? fail('NOT_FOUND', 'That order line was not found.')
-
-function taxJurisdiction(value: unknown, label: string) {
-  const code = text(value, label, 2).toUpperCase()
-  if (!usStateCodes.has(code)) fail('INPUT', `${label} must be a US state or DC abbreviation.`)
-  return code
-}
 
 export function salesTaxEvidence(order: Row, today: string) {
   const certificate = order.resaleCertificate

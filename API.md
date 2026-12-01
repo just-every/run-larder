@@ -302,7 +302,7 @@ The `production` and `engineer` roles author routings; `production` and `operato
 
 ## Reviewed sales amendments (DEMAND-002)
 
-`so.quote` accepts optional plain-text `billingAddress` and `shippingAddress` (at most 2000 characters). A change to the shipping address on a quote or in an approved amendment clears the recorded ship-to jurisdiction.
+`so.quote` accepts optional plain-text `billingAddress` and `shippingAddress` (at most 2000 characters). A change to the shipping address clears the recorded ship-to jurisdiction unless the amendment records the new jurisdiction.
 
 On a quote, `so.taxEvidence` saves the ship-to jurisdiction, attaches a resale
 certificate, or records both together. Jurisdictions are two-letter US state or DC
@@ -319,7 +319,7 @@ Tax awaits a provider calculation.
 
 Confirmed orders change through a locally recorded customer attestation and a reviewed preview:
 
-- `so.changePreview` (sales, manager, owner): `{orderId, version, reason, customerApproval: {name, reference, approvedOn, evidence?: {name,contentType,base64}}, billingAddress?, shippingAddress?, lines: [{lineId?, itemId, quantity, unitPrice, schedules: [{quantity,date}]}]}`.
+- `so.changePreview` (sales, manager, owner): `{orderId, version, reason, customerApproval: {name, reference, approvedOn, evidence?: {name,contentType,base64}}, billingAddress?, shippingAddress?, shipToJurisdiction?, lines: [{lineId?, itemId, quantity, unitPrice, schedules: [{quantity,date}]}]}`. The preview binds the jurisdiction to the revision. If it is omitted and the address stays the same, the current jurisdiction is retained.
 - `so.changeApprove` (sales, manager, owner): `{previewId, version}`. The current authorized sales/manager person reviews and applies the recorded customer-approved terms, following the existing sales command authority. Agents cannot prepare or approve customer amendments. Returns the updated order.
 
 Quantities use the item's base unit. Every existing line must be included with its stable `lineId` and unchanged item; a new line omits `lineId`. Request `quantity` means total **non-cancelled** quantity, including shipped quantity. Schedules describe only outstanding deliveries and must sum to `quantity - shipped`; a fully cancelled/shipped line uses an empty schedule. A reduction cannot touch shipped or picked/packed quantities. Reductions increase the internal cumulative `cancelled` amount; increases grow gross `quantity`. Gross ordered quantity and prior cancellation history never shrink. Preview snapshots expose `activeQuantity = quantity - cancelled` for editing. The order's compatible `promiseDate` is the latest outstanding schedule date (retained as the last approved date once no delivery remains); MRP pegs retain individual delivery dates, and order status exposes the outstanding schedules. Shipping consumes earliest dates; direct cancellation removes latest dates first. A shipment reversal restores outstanding delivery demand.

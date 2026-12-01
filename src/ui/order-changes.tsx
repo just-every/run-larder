@@ -20,6 +20,7 @@ export function OrderChanges({ larder, order }: { larder: Larder; order: Rec }) 
       <p>{preview.reason}</p>
       <Details label="Current commercial terms" value={preview.before} s={s} />
       <Details label="Proposed commercial terms" value={preview.after} s={s} />
+      {preview.before.shipToJurisdiction !== preview.after.shipToJurisdiction && <p>Ship-to jurisdiction changes from {preview.before.shipToJurisdiction ?? 'unspecified'} to {preview.after.shipToJurisdiction ?? 'unspecified'}.</p>}
       <p>Changed customer promises: {preview.impact.changedPromiseCount ?? 'not recorded'}</p>
       {preview.impact.promiseChanges?.map((change: any) => <p key={change.lineId}>{itemName(s, change.itemId)} · Previous dates: {change.before.map((d: any) => day(d.date)).join(', ') || 'none'} · Proposed dates: {change.after.map((d: any) => day(d.date)).join(', ') || 'none'}</p>)}
       <ChangeImpact larder={larder} impact={preview.impact} />
@@ -47,11 +48,13 @@ function ChangeEditor({ larder, order }: { larder: Larder; order: Rec }) {
       if (itemId) lines.push({ lineId: undefined, itemId, quantity: text(data, `new.${index}.quantity`), unitPrice: text(data, `new.${index}.price`), schedules: deliveries(text(data, `new.${index}.dates`)) })
     }
     const file = data.get('approvalFile')
-    return larder.run('so.changePreview', { orderId: order.id, version: order.version, reason: text(data, 'reason'), billingAddress: text(data, 'billingAddress'), shippingAddress: text(data, 'shippingAddress'), lines,
+    const shipToJurisdiction = text(data, 'shipToJurisdiction')
+    return larder.run('so.changePreview', { orderId: order.id, version: order.version, reason: text(data, 'reason'), billingAddress: text(data, 'billingAddress'), shippingAddress: text(data, 'shippingAddress'), ...(shipToJurisdiction ? { shipToJurisdiction } : {}), lines,
       customerApproval: { name: text(data, 'approvalName'), reference: text(data, 'approvalReference'), approvedOn: text(data, 'approvedOn'), ...(file instanceof File && file.size ? { evidence: { name: file.name, contentType: file.type, base64: await fileBase64(file) } } : {}) } })
   }}>
     <Area label="Revised billing address" name="billingAddress" defaultValue={order.billingAddress ?? ''} required={false} />
     <Area label="Revised shipping address" name="shippingAddress" defaultValue={order.shippingAddress ?? ''} required={false} />
+    <Field label="Revised ship-to jurisdiction" name="shipToJurisdiction" maxLength={2} required={false} hint="Two-letter US state or DC code. A new shipping address with this field blank clears the prior jurisdiction." />
     {order.lines.map((line: any, index: number) => <fieldset className="lines wide" key={line.id}><legend>{itemName(s, line.itemId)}</legend>
       <p>Shipped {qty(line.shipped)} · previously cancelled {qty(line.cancelled)}</p><div className="form-grid">
         <Field label={`Line ${index + 1} agreed quantity`} name={`q.${index}`} defaultValue={active(line)} inputMode="decimal" />
