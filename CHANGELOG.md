@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.6
+
+- The signed-in header, navigation label, planner strip and browser titles use the application name entered during setup, with long names wrapping cleanly on desktop and mobile.
+- Updates the pinned RER CLI to 0.2.160.
+
 ## 0.1.5
 
 - Release carries the site bundle.

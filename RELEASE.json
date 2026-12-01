@@ -1,8 +1,8 @@
 {
-  "version": "0.1.5",
-  "previousVersion": "0.1.4",
-  "publicReleaseNotes": "Release carries the site bundle.",
+  "version": "0.1.6",
+  "previousVersion": "0.1.5",
+  "publicReleaseNotes": "The signed-in header, navigation label, planner strip, agent door and browser titles use the company name from src/branding.json, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160.",
   "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Keep the exact rer 0.2.134 pin for native installation, export and restore. No runtime configuration changes are required."
+  "agentUpdateInstructions": "Preserve src/branding.json, update to v0.1.6 with the exact rer 0.2.160 pin, and rebuild. No database migrations are required."
 }
