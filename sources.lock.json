@@ -485,7 +485,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "9297bceccf9f0383cf4d646618fc6c16ffb306126e5d68d4a741a7754e9c31ee",
+      "sha256": "52fd19dd56cccfc47482be141ec8b833b533a108255cd4d94ac76eead3d48b65",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1969,7 +1969,7 @@
       "executable": false
     },
     "src/larder/cutover.ts": {
-      "sha256": "4b73c3eb02bcbdba788d72c3077edda96ff5e009ac5a2312a078109d39becf3a",
+      "sha256": "141805c265b709c848a0cb3bbd123b4e67a92474aacef4e33a0dc0eeb32ed2c3",
       "executable": false
     },
     "src/larder/dated-drafts.ts": {
@@ -2129,7 +2129,7 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "5eb54c91a066d58d05d76c1cd6c2a6dab23ddc07656e81969c4ceb21d666f8ec",
+      "sha256": "e45ce4e4b1d8a9668cfe2485ef2ecc90c742560f5efb6179a550a9a528b00a6c",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -5285,7 +5285,7 @@
       "executable": false
     },
     "tests/api/katana-move-in.test.mjs": {
-      "sha256": "8e6ed8eb23392219dc8fbd117a38f88938acbdffd59f900d28f0b385b6897fdb",
+      "sha256": "4b289bfd8f28d70de0eea7ea7b3eda1953db57d91f9c74dd5c20a50cc325980d",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {

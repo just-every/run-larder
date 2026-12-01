@@ -109,8 +109,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       return preview(c, p)
     case 'import.commit': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
       if (batch.kit === 'katana') requireKatanaReview(c.actor)
+      fresh(batch, p.version)
       if (batch.status !== 'previewed') fail('STATE', 'Only a previewed move-in can be committed.')
       if (batch.rejected.length && p.acceptRejected !== batch.rejected.length) fail('REVIEW_REJECTED', `${batch.rejected.length} rows were rejected. Review them and confirm they stay out of this move-in.`, { rejected: batch.rejected.length })
       const staged = stagePlan(c.s, batch)
@@ -126,8 +127,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
     }
     case 'import.undo': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
       if (batch.kit === 'katana') requireKatanaReview(c.actor)
+      fresh(batch, p.version)
       if (batch.status !== 'committed') fail('STATE', batch.status === 'restored' ? 'A move-in restored from an archive is ordinary history; correct it with reversals.' : 'Only a committed move-in can be undone.')
       const blocking = undoDependencies(c.s, batch)
       if (blocking.length) fail('DEPENDENCY', 'Work has already been recorded on moved-in data, so the batch cannot simply be removed. Reverse that work first, or correct with reversals and counts.', { blocking })

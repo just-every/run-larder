@@ -127,6 +127,7 @@ test('MOVE-001 Katana documented headers map units and keep the original CSV wit
   await h.command('member.scope', { operatorId: manager.id, locations: [location.id], reason: 'Workshop access only' })
   assert.equal((await h.request(download, { as: manager.cookie })).status, 403)
   assert.equal((await h.state(manager.cookie)).imports.length, 0)
+  await manager.run('cutover.rehearse', { cutoverId: cutover.id, version: cutover.version }, { error: 'FORBIDDEN' })
   await manager.run('import.undo', { importId: committed.id, version: committed.version, reason: 'Rehearsal finished' }, { error: 'FORBIDDEN' })
 
   const archive = await (await h.request('/api/larder/archive')).json()

@@ -2,7 +2,7 @@
 
 ## Katana Inventory list
 
-In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in**, choose **Preview a Katana export**, and upload the CSV. Choose the item kind for this file (Buy for purchased goods and materials, Make for manufactured items). Filter the list in Katana and import separate files when the kinds differ. Use a default unit only when the rows without a unit all use that unit. If you selected a historical date in Katana, enter it as the inventory date.
+In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in**, choose **Preview a Katana export**, and upload the CSV. Choose the item kind for this file (Buy for purchased goods and materials, Make for manufactured items). For a mixed export, keep the original and split a copy into two CSVs with the same header, one for each kind. Preserve SKUs as text so leading zeros survive. Use a default unit only when the rows without a unit all use that unit. If you selected a historical date in Katana, enter it as the inventory date.
 
 Larder maps **Variant code / SKU**, **Name**, **Units of measure** and **Category** to catalogue items. Expand the mapped items in the preview to check their names, units and Buy or Make setting. The preview also lists rejected rows, skipped duplicates and columns kept only in the original CSV, such as default supplier, average cost, inventory quantity and value. An unscoped owner or manager can download that original from the batch, commit the preview and undo the batch before other work uses it. Re-uploading an imported SKU leaves the existing item unchanged.
 
