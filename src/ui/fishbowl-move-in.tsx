@@ -16,11 +16,12 @@ export function FishbowlMoveIn({ larder, onPreview }: { larder: Larder; onPrevie
         setError('Choose a readable UTF-8 Fishbowl Part CSV.')
         return false
       }
-      const preview = await larder.run('import.preview', { kit: 'fishbowl', label: text(d, 'label'), files: [{ name: file.name, content }], kind: text(d, 'kind') })
+      const preview = await larder.run('import.preview', { kit: 'fishbowl', label: text(d, 'label'), sourceVersion: text(d, 'sourceVersion'), files: [{ name: file.name, content }], kind: text(d, 'kind') })
       if (preview) onPreview(preview.id)
       return preview
     }}>
       <Field label="Label" name="label" placeholder="Fishbowl parts cutover" />
+      <Field label="Fishbowl version" name="sourceVersion" required={false} maxLength={80} hint="Enter the source version if you know it." />
       <label className="field wide"><span>Fishbowl Part CSV</span><input type="file" name="file" accept=".csv,text/csv" required /></label>
       <Choose label="Procurement type" name="kind" defaultValue="buy" options={[{ value: 'buy', label: 'Buy' }, { value: 'make', label: 'Make' }]} />
       {error && <p role="alert" className="bad">{error}</p>}

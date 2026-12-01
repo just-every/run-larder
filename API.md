@@ -181,7 +181,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `proposal.prepare` | `{kind, summary, evidence: [string], assumptions?, plan}` — see below | any role but viewer |
 | `proposal.approve` / `proposal.reject` | `{proposalId, version, note?}` | by kind; never the preparer (the owner may), never an agent |
 | `import.preview` | `{label, files: [{name, model?, content}], opening?: {countedOn, valuationBasis, countedBy}}` | manager, agent |
-| `import.preview` (Fishbowl) | `{kit: 'fishbowl', label, files: [{name, content}], kind?: 'buy'\|'make'}` — one UTF-8 Fishbowl Part CSV. The review returns proposed items in `plan.items` and identifies rejected and skipped rows. | manager, agent |
+| `import.preview` (Fishbowl) | `{kit: 'fishbowl', label, files: [{name, content}], kind?: 'buy'\|'make', sourceVersion?: string}` — one UTF-8 Fishbowl Part CSV. The review returns proposed items in `plan.items`, the supplied source version or null, and rejected and skipped rows. Move-in reviews return file metadata and SHA-256 digests. Authorized business archive exports contain the original CSV. | manager, agent |
 | `import.commit` | `{importId, version, acceptRejected?: <number of rejected rows>}` | manager |
 | `import.undo` | `{importId, version, reason}` | manager |
 | `role.set` | `{operatorId, role: manager\|sales\|planner\|buyer\|engineer\|production\|operator\|warehouse\|quality\|accounts\|agent\|viewer}` | owner |

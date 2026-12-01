@@ -11,7 +11,7 @@ import { fail } from '../problem'
 import { allow, approver } from '../roles'
 import { authority, load } from '../storage'
 import { valuationBases } from '../warehouse'
-import { collections, bump, date, fresh, get, list, oneOf, row, text, type Context, type Row, type State } from '../model'
+import { collections, bump, date, fresh, get, list, oneOf, optionalText, row, text, type Context, type Row, type State } from '../model'
 import { applyPlan } from './apply'
 import { mapOdoo, usdCurrency, type Currency, type OdooFile } from './map'
 import { valuate } from './valuation'
@@ -39,7 +39,8 @@ function preview(c: Context, p: any) {
     if (files.length !== 1) fail('KIT_FILE', 'Choose one Fishbowl Part CSV.')
     const kind = oneOf(p.kind ?? 'buy', ['buy', 'make'] as const, 'procurement type')
     const plan = mapFishbowlParts(c.s, files[0], kind)
-    return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, kind, files: describeFiles(files, plan), opening: null, valuation: null, plan, fingerprint: sha256(canonicalJson(plan)), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+    const sourceVersion = optionalText(p.sourceVersion, 'Fishbowl version', 80) || null
+    return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
   }
   const currency = sourceCurrency(p.currency)
   const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
@@ -56,11 +57,16 @@ function describeFiles(files: OdooFile[], plan: { files: { name: string; model: 
   })
 }
 
+function fishbowlFingerprint(plan: ReturnType<typeof mapFishbowlParts>, sourceVersion: string | null) {
+  return sha256(canonicalJson({ plan, sourceVersion, mappingVersion: FISHBOWL_PARTS_MAPPING }))
+}
+
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
 export function stagePlan(s: State, batch: Row) {
   if (batch.kit === 'fishbowl') {
+    if (batch.mappingVersion !== FISHBOWL_PARTS_MAPPING) fail('STALE', 'The Fishbowl mapping changed. Preview the original file again before committing or rehearsing.')
     const plan = mapFishbowlParts(s, batch.files[0], batch.kind)
-    return { kit: 'fishbowl' as const, plan, valuation: null, fingerprint: sha256(canonicalJson(plan)) }
+    return { kit: 'fishbowl' as const, plan, valuation: null, fingerprint: fishbowlFingerprint(plan, batch.sourceVersion) }
   }
   const currency: Currency = batch.currency ?? usdCurrency, plan = mapOdoo(s, batch.files.map((f: any) => ({ name: f.name, model: f.model, content: f.content })), unitsBefore(s), currency)
   const valuation = batch.opening ? valuate(s, batch.files, plan, currency, batch.opening.countedOn) : null
@@ -124,7 +130,11 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
 
 export function exportBatch(s: State, id: string) {
   const b = get(s, 'imports', id, 'move-in')
-  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, status: b.status, files: b.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows })), counts: b.counts, currency: b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, ...(b.kit === 'fishbowl' ? { sourceVersion: b.sourceVersion ?? null } : {}), status: b.status, files: importFileMetadata(b), counts: b.counts, currency: b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+}
+
+export function importFileMetadata(batch: Row) {
+  return batch.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows }))
 }
 
 // ---- Publication through Base's import kit -------------------------------------

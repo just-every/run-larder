@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "bddc4829bb994ab49c587acc89e3892a3731d2fb887a294bce3551881baa97b8",
+      "sha256": "954bd40dbb6fd69caa5ef589d2c5c74ad0c19739a871d7c2829a841053e2ac66",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "900061b016782c74c916cf5a26727c99b28218e6fb82d588f6d5c2f3bd317c72",
+      "sha256": "31fd611464524130c0905a4d8f40ef88b9e72db29dce700c5c9fc9681e308ed0",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "d9c53833bfb97c7e53aa491c0cc0b5ffc0e25077a5c94f5e4bf729e6fd7fed2a",
+      "sha256": "84816f202c060557f6e14ef6c421665373f11912fd1d3f68df5a8b8ffb59279d",
       "executable": false
     },
     "DEMO.md": {
@@ -273,7 +273,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "3acb0b6b406c60e7d199319787b1a60c30f2d9454bc214d97cec98b09d10e6a3",
+      "sha256": "9e674e1b8625589c995fadc4c6dee438534cf7c872e03f02ee13557021b006b8",
       "executable": false
     },
     "docs/orders.md": {
@@ -481,7 +481,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "8b46192a631b8e2ef7bbb4443eb635dba90c3a8f00de2aea10f2eec1bb46996f",
+      "sha256": "81240e224d6fe49294938260a675069cb78bf52ca3ba742045b533325f573011",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1793,7 +1793,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "cb4c874b3a3438c9afc5769d5f4d8bc9d2cefc1d0c0e5a1b064b118fb5ccfbc3",
+      "sha256": "7d7f41a8749e04ecaae996d7e355041e393e9f2636b7c32550f35c1a97823f6c",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2005,7 +2005,7 @@
       "executable": false
     },
     "src/larder/fishbowl/parts.ts": {
-      "sha256": "f78e014e8169de16d297e89f872442fe785cef427071e2638d6c17d0ed84a370",
+      "sha256": "fbcf693b0e3cebd72fd3da43d0a617e926357fd6e9e3c3fe97cdf85d813e01a2",
       "executable": false
     },
     "src/larder/follow-up-criteria.ts": {
@@ -2121,11 +2121,11 @@
       "executable": false
     },
     "src/larder/odoo/csv.ts": {
-      "sha256": "2db2c29e3606359de06f707a5c0c08bc27ee0f2ea5292c68221b4d8fdf7df20a",
+      "sha256": "8beb4b15c004d5a71e3e01dfae03da63dbf70d767e340315f4981fa20abbc70d",
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "faf720bc6d4dbd81e727d96988be60cd9e723c9ab7b43a65656cddcb73f88962",
+      "sha256": "faf4fae5f443fb26ccfddeb0bc4a5f429c7450b378b3c7b5b6784ea4d6536404",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -2417,7 +2417,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "833f9f52d8838bdeb1b795e0d329f5c51334652a67ae8898102984e3fd96a893",
+      "sha256": "60b79266ebb089e7488889ac9d1c4df51e6505ee8f61f7ae6dad68b8a5e7a6c9",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -4921,7 +4921,7 @@
       "executable": false
     },
     "src/ui/fishbowl-move-in.tsx": {
-      "sha256": "106ad8e1241f7a32712a2162acd08eecd2f83c18f9efa70a98fbbe9e621a3d14",
+      "sha256": "8623f2f505eb87c33fffb386474aaad2654f074772558fefadae0f4c1d578a6b",
       "executable": false
     },
     "src/ui/follow-up.tsx": {
@@ -4981,7 +4981,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "67c74a17382b3564ebfbea329aab23b5be121358c749794cd4d6373cef695595",
+      "sha256": "2c54801b5caaa6e7214050e01099056138281211e6ecc63d84198f994849be67",
       "executable": false
     },
     "src/ui/mps-policy-review.tsx": {
@@ -5261,7 +5261,7 @@
       "executable": false
     },
     "tests/api/fishbowl-move-in.test.mjs": {
-      "sha256": "f523503460a33c6910aa1faa0a9127e74b55625cd7e0b475f58bfa923775f33b",
+      "sha256": "36cb8aba9a8f18e903c365695563b7d84c1be812e54a18469a8d0e69321b4100",
       "executable": false
     },
     "tests/api/flows.test.mjs": {
@@ -5425,7 +5425,7 @@
       "executable": false
     },
     "tests/browser/fishbowl-move-in.spec.ts": {
-      "sha256": "e85042502df7c125ba2bf2d99e86d494c85e8af4a95694f24e9f2ab886d1dd4f",
+      "sha256": "ceb0641b581695ad1729f5412eda4729b814415b7c4225b7bac266da8b1926fe",
       "executable": false
     },
     "tests/browser/follow-up.spec.ts": {

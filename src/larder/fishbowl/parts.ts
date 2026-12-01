@@ -3,9 +3,10 @@ import { text, type Context, type Row, type State } from '../model'
 import { fail, Problem } from '../problem'
 import { parseCsvRows } from '../odoo/csv'
 
-export const FISHBOWL_PARTS_MAPPING = 'fishbowl-parts-1'
+export const FISHBOWL_PARTS_MAPPING = 'fishbowl-parts-2'
 const required = ['PartNumber', 'PartDescription', 'UOM', 'PartType']
-const optional = ['Active', 'UPC', 'Tracks-Lot Number', 'Tracks-Serial Number']
+const lotColumn = 'Tracks-Lot Number', serialColumn = 'Tracks-Serial Number'
+const optional = ['Active', 'UPC', 'PrimaryTracking', lotColumn, serialColumn]
 const partTypes = ['Inventory', 'Service', 'Labor', 'Overhead', 'Non-Inventory', 'Internal Use', 'Capital Equipment', 'Shipping']
 
 type Part = {
@@ -19,11 +20,27 @@ type Part = {
 }
 type Diagnostic = { file: string; line: number; sourceId: string; reason: string }
 
-function flag(value: string | undefined, column: string, fallback = false) {
+function flag(value: string | undefined, column: string) {
   const normalized = value?.trim().toLowerCase()
-  if (!normalized) return fallback
+  if (!normalized) return undefined
   if (normalized !== 'true' && normalized !== 'false') fail('ROW', `${column} must be true or false.`)
   return normalized === 'true'
+}
+
+function trackingMode(values: Record<string, string | undefined>, customTracking: string[]): Part['tracking'] {
+  const primary = values.PrimaryTracking?.trim().toLowerCase()
+  const primaryLot = primary === 'lot number', primarySerial = primary === 'serial number'
+  if (primary && !primaryLot && !primarySerial) fail('ROW', 'PrimaryTracking names a tracking type Larder cannot map.')
+  const lot = flag(values[lotColumn], lotColumn), serial = flag(values[serialColumn], serialColumn)
+  if ((primaryLot && lot === false) || (primarySerial && serial === false)) {
+    fail('ROW', 'PrimaryTracking conflicts with the corresponding tracking flag.')
+  }
+  const hasLot = lot ?? primaryLot, hasSerial = serial ?? primarySerial
+  if (hasLot && hasSerial) fail('ROW', 'This part uses both lot and serial tracking. Larder supports one tracking mode per item.')
+  for (const column of customTracking) {
+    if (flag(values[column], column)) fail('ROW', `${column} is enabled and Larder cannot map that tracking type.`)
+  }
+  return hasSerial ? 'serial' : hasLot ? 'batch' : 'none'
 }
 
 export function mapFishbowlParts(s: State, file: { name: string; content: string }, kind: Part['kind']) {
@@ -34,6 +51,7 @@ export function mapFishbowlParts(s: State, file: { name: string; content: string
   if (new Set(header).size !== header.length) fail('KIT_SHAPE', `${file.name} repeats a column.`)
 
   const columns = header.filter(h => !required.includes(h) && !optional.includes(h))
+  const customTracking = columns.filter(h => h.startsWith('Tracks-'))
   const items: Part[] = [], rejected: Diagnostic[] = [], skipped: Diagnostic[] = []
   const skus = new Set(s.items.map(i => i.sku.toLowerCase()))
   const sourceIds = new Set(s.items.flatMap(i => typeof i.sourceId === 'string' ? [i.sourceId.toLowerCase()] : []))
@@ -47,7 +65,7 @@ export function mapFishbowlParts(s: State, file: { name: string; content: string
       const sku = text(partNumber, 'PartNumber', 64)
       const partType = values.PartType.trim()
       if (!partTypes.includes(partType)) fail('ROW', 'PartType must be a Fishbowl part type.')
-      if (!flag(values.Active, 'Active', true)) {
+      if (flag(values.Active, 'Active') === false) {
         skipped.push(diagnostic('Inactive Fishbowl part.'))
         continue
       }
@@ -61,15 +79,13 @@ export function mapFishbowlParts(s: State, file: { name: string; content: string
       const baseUnit = unitName(values.UOM, 'UOM')
       const barcode = values.UPC?.trim() ?? ''
       if (barcode) text(barcode, 'UPC', 128)
-      const lot = flag(values['Tracks-Lot Number'], 'Tracks-Lot Number')
-      const serial = flag(values['Tracks-Serial Number'], 'Tracks-Serial Number')
-      if (lot && serial) fail('ROW', 'This part uses both lot and serial tracking. Choose one tracking mode before moving it in.')
+      const tracking = trackingMode(values, customTracking)
       accepted.add(key)
       if (skus.has(key) || sourceIds.has(sourceId.toLowerCase())) {
         skipped.push(diagnostic('This part or SKU already exists in this Larder installation.'))
         continue
       }
-      items.push({ sku, name, baseUnit, kind, barcode, tracking: serial ? 'serial' : lot ? 'batch' : 'none', sourceId })
+      items.push({ sku, name, baseUnit, kind, barcode, tracking, sourceId })
     } catch (error) {
       if (!(error instanceof Problem)) throw error
       rejected.push(diagnostic(error.message))

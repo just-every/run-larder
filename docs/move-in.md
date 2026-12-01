@@ -39,7 +39,7 @@ Move in a copy of your Odoo export on your own computer and run this week's orde
 
 ## Move in from Fishbowl Manufacturing
 
-In the Fishbowl Advanced client, choose **File → Export → Part** and save as CSV. In **Settings → Move in → Preview a Fishbowl Part export**, upload the UTF-8 CSV and review the proposed catalogue items and any rejected rows before committing. Items default to **Buy**. Choose **Make** before previewing if the file lists parts you manufacture. Larder keeps the original file and skips parts already in your catalogue. [Fishbowl export instructions](https://help.fishbowlinventory.com/advanced/s/article/Imports-and-Exports)
+In the Fishbowl Advanced client, choose **File → Export → Part** and save as CSV. In **Settings → Move in → Preview a Fishbowl Part export**, upload the UTF-8 CSV and enter your Fishbowl version if you know it. Review the proposed items, rejected and skipped rows, and columns kept only in the original. Items default to **Buy**. Choose **Make** before previewing if the file lists parts you manufacture. The business archive keeps the original CSV. [Fishbowl export instructions](https://help.fishbowlinventory.com/advanced/s/article/Imports-and-Exports)
 
 ## Keep closed source history
 

@@ -2,7 +2,7 @@
 import { fail } from '../problem'
 
 export function parseCsv(input: string, file: string): string[][] {
-  return parseCsvRows(input, file).map(r => r.cells)
+  return parseCsvRows(input, file).map(r => r.cells).filter(row => row.some(Boolean))
 }
 
 export function parseCsvRows(input: string, file: string): { cells: string[]; line: number }[] {
@@ -20,7 +20,7 @@ export function parseCsvRows(input: string, file: string): { cells: string[]; li
     else if ((ch === '\n' || ch === '\r') && !quoted) {
       if (ch === '\r' && input[n + 1] === '\n') n++
       row.push(cell)
-      if (row.some(Boolean)) rows.push({ cells: row, line: start })
+      if (row.length > 1 || cell !== '' || closed) rows.push({ cells: row, line: start })
       start = ++line
       row = []; cell = ''; closed = false
     } else {
@@ -30,6 +30,6 @@ export function parseCsvRows(input: string, file: string): { cells: string[]; li
   }
   if (quoted) fail('CSV', `${file}: a quoted value is never closed.`)
   row.push(cell)
-  if (row.some(Boolean)) rows.push({ cells: row, line: start })
+  if (row.length > 1 || cell !== '' || closed) rows.push({ cells: row, line: start })
   return rows
 }

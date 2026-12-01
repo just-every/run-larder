@@ -52,7 +52,7 @@ import { catalogue } from './catalogue'
 import { configurations, resolveFor } from './configurations'
 import { kits } from './kits'
 import { timeEntries, timeCosts } from './time-entries'
-import { exportBatch, imports, publishImport } from './odoo/imports'
+import { exportBatch, importFileMetadata, imports, publishImport } from './odoo/imports'
 import { handoff, handoffCsv } from './handoff'
 import { forecasts } from './forecast'
 import { inventory } from './inventory'
@@ -137,12 +137,18 @@ async function command(env: Bindings, actor: Actor, request: Request): Promise<R
 }
 
 export async function executeCommand(env: Bindings, actor: Actor, body: any, automaticReport = false): Promise<Response> {
+  const { commandId, type, payload = {} } = body ?? {}
   // FLOOR-004 retains its explicit production authoring authority. Operators
   // and other readers never recover a rework rate from a prior command replay.
-  const respond = (body: any) => json(scopeOf(actor).costs && body?.result ? { ...body, result: redactCosts(body.result) } : Array.isArray(body?.result?.labor) && !readsWages(actor, body.result) ? { ...body, result: withoutWages(body.result) } : body)
+  const respond = (body: any) => {
+    let result = body.result
+    if (typeof type === 'string' && type.startsWith('import.') && result) result = { ...result, files: importFileMetadata(result) }
+    if (scopeOf(actor).costs && result) result = redactCosts(result)
+    else if (Array.isArray(result?.labor) && !readsWages(actor, result)) result = withoutWages(result)
+    return json({ ...body, result })
+  }
   // Cron identities contain colons, outside the public command alphabet.
   // A client can never reserve or replay a scheduler command identity.
-  const { commandId, type, payload = {} } = body ?? {}
   if (typeof commandId !== 'string' || !(automaticReport ? /^cron:report:[-a-f0-9]{36}:\d{4}-\d{2}-\d{2}$/ : /^[-a-zA-Z0-9_]{8,100}$/).test(commandId) || typeof type !== 'string') throw new Problem('COMMAND', 'Send a unique commandId and a command type.', null, 400)
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Problem('INPUT', 'The payload must be an object.', null, 400)
   if (actor.role === 'viewer') forbidden('Viewers can read but not change records.')

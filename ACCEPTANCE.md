@@ -1500,8 +1500,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 **Acceptance.**
 1. Preview a verified source-format fixture of the Fishbowl package including tracked inventory and partial work/shipment, reconcile part/product mappings and actual quantities/costs, then complete the migrated job without duplicate receipts.
 
-**Evidence.** `tests/api/fishbowl-move-in.test.mjs` — Fishbowl Part CSV preview, commit, source retention, repeated imports, undo and installation isolation.
-**Gap.** The stocked-part catalogue moves in. Product records, stock balances, BOMs, orders, open work, history and the full cutover journey remain open.
+**Evidence.** `tests/api/fishbowl-move-in.test.mjs`; `tests/browser/fishbowl-move-in.spec.ts` — stocked Part CSV preview and commit, tracking diagnostics, source version, archive retention and restore, repeated imports, undo and installation isolation.
+**Gap.** Live export field proof, product records, stock balances, BOMs, orders, open work, history and the full cutover journey remain open.
 
 #### MOVE-004 — Complete Odoo Manufacturing move-in
 
