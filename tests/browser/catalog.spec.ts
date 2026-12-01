@@ -33,8 +33,10 @@ test('ENG-007 real catalog export/edit/preview/approve/re-export with two locati
   await page.goto(origin + '/app#more/setup'); await page.reload(); await settled(page)
   const catalog = page.getByRole('heading', { name: 'Catalog CSV', exact: true }).locator('../..')
   const search = page.getByRole('searchbox')
-  await search.fill('bLaCk')
-  await expect(page.getByRole('search').getByRole('link', { name: new RegExp(left.sku) })).toBeVisible()
+  for (const query of ['bLaCk', 'Finish']) {
+    await search.fill(query)
+    await expect(page.getByRole('search').getByRole('link', { name: new RegExp(left.sku) })).toBeVisible()
+  }
   await search.press('Escape')
   const download = page.waitForEvent('download'); await catalog.getByRole('link', { name: 'Download active catalog CSV', exact: true }).click()
   const file = await download, path = await file.path(), original = await readFile(path!, 'utf8'), header = readCsv(original)[0]

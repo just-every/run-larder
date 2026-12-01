@@ -55,9 +55,12 @@ test('GOV-014 GOV-015 GOV-016 the owner limits a person to one location and the 
       await open(member, 'settings/archive')
       await expect(member.getByText('Only the owner or an unrestricted manager can export the archive.')).toBeVisible()
       await expect(member.getByRole('button', { name: 'Download archive', exact: true })).toHaveCount(0)
+      await expect(member.getByRole('link', { name: 'Download archive CSV' })).toHaveCount(0)
       expect((await member.request.get(origin + '/api/larder/archive')).status()).toBe(403)
+      expect((await member.request.get(origin + '/api/larder/archive.csv')).status()).toBe(403)
       // Lift the limits for the next width.
       await command(page, 'member.scope', { operatorId, locations: null, costsRestricted: false })
+      expect((await member.request.get(origin + '/api/larder/archive.csv')).status()).toBe(200)
     }
   } finally { await context.close() }
 })

@@ -18,12 +18,13 @@ rer dev
 ```
 
 Open the private local entry and finish setup. The patch sets the setup name
-and accent to Juniper Legal and Juniper green. The Lobby uses the configured
-name. The app title, header, planner text and shared theme require source edits.
+and accent to Juniper Legal and Juniper green. It gives the Lobby an office
+purchasing description and updates the app title, header, planner and theme.
 The patch keeps those edits together. Setup will reuse its name and accent.
 
-On **Settings → Items, contacts and locations**, add the item from
-[catalog-item.json](catalog-item.json). Use `Office supplies` in **Variant of**
+On **Settings → Items, contacts and locations**, choose **Add an item** and
+enter the SKU and name from [catalog-item.json](catalog-item.json). Choose
+**Bought in** and use `each` as the base unit. Use `Office supplies` in **Variant of**
 and `Supply programme: Hearing-room kit` in **Variant attributes**. The value
 appears in the Items list. Search for `Hearing-room kit` and check that the
 result is `JL-HEARING-FOLDER`. Download the active **Catalog CSV** and check
@@ -40,14 +41,22 @@ Invite Jordan Chen at `supplies@example.test` using
 [People and roles](../../docs/people-and-roles.md). Give Jordan the **Buyer**
 role. In a separate profile, confirm Jordan can add a supply item and draft
 a purchase order. Jordan cannot manage team roles or download the business
-archive. Have the owner draft a synthetic USD 300 order and sign it first.
-Check it remains a draft until Jordan signs the same version. A buyer needs a
-different person to approve a draft they prepared themselves.
+archive. Add a synthetic supplier such as `Harbour Office Supply` with **Add a
+contact**. As owner, open **Make & buy → Purchase orders** and save a draft for
+30 hearing folders at USD 10 each. Set an expected date and enter a reason such
+as `Hearing-room supplies`. Open the draft and select **Approve purchase order**.
+It stays a draft after the first signature. Have Jordan open that same draft and
+select **Approve purchase order**, then check that its status is **Approved** and
+both signatures are recorded under **Settings → Approvals**. A buyer needs a
+different person to approve a draft they prepared.
 
 ## Rehearse an upgrade and recovery
 
 Follow [the upgrade guide](../../ADAPTING.md) and
-[Backup and restore](../../docs/backup-and-restore.md). Verify the Juniper
+[Backup and restore](../../docs/backup-and-restore.md). For a stock and file
+check, first add a `Hearing materials cupboard` location, then record an opening
+count in **Stock** for the folders there and attach a synthetic count sheet.
+Verify the Juniper
 branding is still present in the restored source checkout and check the
 supply programme, exact stock positions, attachment bytes and approval policy.
 An installation backup retains Jordan's account and role. A business archive

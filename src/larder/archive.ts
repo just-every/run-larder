@@ -61,6 +61,8 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   if (actor.role !== 'owner') forbidden('Only the owner can restore an archive.')
   if (request.headers.get('origin') !== new URL(env.AUTH_ORIGIN).origin) throw new Problem('ORIGIN', 'Restore from this installation.', null, 403)
   const content = archiveContent(await readArchiveRequest(request))
+  const unsupported = Object.keys(content.records ?? {}).filter(kind => !(collections as readonly string[]).includes(kind))
+  if (unsupported.length) fail('ARCHIVE', 'This version of Larder cannot restore every collection. Use a release that supports the listed collections.', { collections: unsupported })
   // A legacy archive must first pass the explicit recorded-rate migration door.
   if (content.currency !== 'USD') fail('CURRENCY_MIGRATION', 'Restore requires an explicitly declared USD functional currency. Legacy non-USD amounts need a versioned migration with recorded rates and reconciliation; they cannot be relabelled.')
   checkFunctionalMoney(content.records ?? {})
@@ -96,8 +98,15 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   if (content.currencyMigration !== undefined) statements.push(db.prepare("INSERT INTO larder_records(kind,id,version,data) VALUES('archiveCurrencyMigration','archive',1,?)").bind(JSON.stringify(content.currencyMigration)))
   statements.push(db.prepare("INSERT INTO larder_records(kind,id,version,data) VALUES('people','archive',1,?)").bind(JSON.stringify(content.people)))
   statements.push(db.prepare("INSERT INTO larder_records(kind,id,version,data) VALUES('archiveRoleHistory','archive',1,?)").bind(JSON.stringify(unmappedRoles)))
-  // Prove every archived position from the restored movements, inside the write.
-  for (const p of content.reconciliation) statements.push(db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT COALESCE(SUM(quantity),0) FROM larder_movements WHERE item_id=? AND location_id=? AND status=? AND lot_id=?)=? THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), p.itemId, p.locationId, p.status, p.lotId, scaled(p.quantity)))
+  // Prove the archived positions match the complete set of nonzero ledger balances.
+  const positionKeys = new Set<string>()
+  for (const p of content.reconciliation) {
+    const key = JSON.stringify([p.itemId, p.locationId, p.status, p.lotId])
+    if (positionKeys.has(key)) fail('RECONCILE', 'The archive lists the same stock position more than once.')
+    positionKeys.add(key)
+    statements.push(db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT SUM(quantity) FROM larder_movements WHERE item_id=? AND location_id=? AND status=? AND lot_id=? HAVING SUM(quantity)<>0)=? THEN 1 ELSE 0 END)').bind(crypto.randomUUID(), p.itemId, p.locationId, p.status, p.lotId, scaled(p.quantity)))
+  }
+  statements.push(db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT COUNT(*) FROM (SELECT 1 FROM larder_movements GROUP BY item_id,location_id,status,lot_id HAVING SUM(quantity)<>0))=? THEN 1 ELSE 0 END)').bind(crypto.randomUUID(), positionKeys.size))
   statements.push(db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT COUNT(*) FROM larder_movements)=? THEN 1 ELSE 0 END)').bind(crypto.randomUUID(), content.movements.length))
   statements.push(db.prepare('DELETE FROM larder_guard'), db.prepare('UPDATE larder_meta SET version=? WHERE id=1').bind(content.version))
   try { await db.batch(statements) }

@@ -20,6 +20,10 @@ const businessArchive = async h => {
   return content
 }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
+function rechecksum({ exportedAt, checksum, ledger, ...content }) {
+  return { ...content, exportedAt, ledger, checksum: digest(JSON.stringify(stable(content))) }
+}
 
 test('LARDER-020 an installation backup restores into a reset installation', async t => {
   const h = await installation({ publicCommands: true, now: '2026-10-29T12:00:00.000Z' }); t.after(() => h.close())
@@ -318,6 +322,20 @@ test('MOVE-008 source history searches original IDs and files, exports every rec
   assert.ok(!('oa_sessions' in archive)); assert.ok(!('oa_operators' in archive))
   const target = await installation({ now: '2026-10-29T12:00:00.000Z' }); t.after(() => target.close())
   const targetOutbound = target.outboundCount(), sourceOutbound = h.outboundCount()
+  assert.ok(archive.reconciliation.length > 1)
+  const unsupported = structuredClone(archive)
+  unsupported.records.futureCollection = [{ id: 'future-record', version: 1 }]
+  unsupported.currencyDeclarations.records.futureCollection = [{ id: 'future-record', currency: 'USD' }]
+  const incomplete = { ...archive, reconciliation: archive.reconciliation.slice(1) }
+  const repeated = { ...archive, reconciliation: [archive.reconciliation[1], ...incomplete.reconciliation] }
+  for (const [variant, code] of [[unsupported, 'ARCHIVE'], [incomplete, 'RECONCILE'], [repeated, 'RECONCILE']]) {
+    const before = await businessArchive(target)
+    const refused = await target.request('/api/larder/archive/restore', { method: 'POST', body: rechecksum(variant) })
+    const body = await refused.json()
+    assert.equal(body.error.code, code)
+    if (code === 'ARCHIVE') assert.deepEqual(body.error.details.collections, ['futureCollection'])
+    assert.deepEqual(await businessArchive(target), before, 'Refused restore leaves the empty installation intact')
+  }
   const restored = await (await target.request('/api/larder/archive/restore', { method: 'POST', body: archive })).json()
   assert.equal(restored.ok, true, JSON.stringify(restored))
   const again = await (await target.request('/api/larder/archive')).json()
@@ -424,7 +442,6 @@ test('US-001 restore refuses undeclared or non-USD functional money without rela
   await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-11-01', lines: [{ itemId: w.board.id, quantity: '2', unitPrice: '89.25' }] })
   const archive = await (await h.request('/api/larder/archive')).json()
   const target = await installation(); t.after(() => target.close())
-  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
   for (const currency of [undefined, 'AUD', 'EUR', 'usd', 'ZZZ']) {
     const altered = structuredClone(archive)
     if (currency === undefined) delete altered.currency

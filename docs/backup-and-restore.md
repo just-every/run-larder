@@ -24,13 +24,18 @@ Before adding any Larder data or assigning any Larder role there, open
 **Settings → Business archive → Restore** and select the JSON. Larder checks
 its checksum and reconciles stock positions before committing. A failed check
 or an occupied destination leaves the destination unchanged.
+If the destination reports unsupported collections, use a release that can
+read every collection in the archive. JSON restores are limited to 64 MiB.
+For a larger local installation, use the installation backup below.
 
 Re-export and compare the item counts and identifiers, exact stock positions,
 and attachment digests. Restore preserves historical actor labels. Roles for
 people absent from the destination become inert historical records. Reinvite
 staff and assign their current roles in **Settings → People and roles**.
-Schedules and delegated authority that need renewed approval are inactive
-after business restore.
+After business restore, integration grants are revoked, report schedules are
+paused, automatic scheduling grants return to draft, and pending model consent
+is cleared. Earlier Odoo move-ins remain in history and cannot be undone from
+the restored installation.
 
 ## Recover a local installation
 

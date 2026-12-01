@@ -233,7 +233,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "30700d731ab45835121581d48e5b9b0d42d241d8248c9bdbf27192637ac96ae3",
+      "sha256": "9eb7f65991878e8f23867275b8f04fd61ab54466395d32403f8576be19639be7",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -305,7 +305,7 @@
       "executable": false
     },
     "examples/juniper-legal/branding.patch": {
-      "sha256": "7b0588b31bb5d7058a3bccfbf27ee960fc4d4c5f256db52e0416d5301ff179be",
+      "sha256": "c953c1c218c98f65e8f4622bcedce0b6dc7c6e86d41c38c52f47fd2c8909c04a",
       "executable": false
     },
     "examples/juniper-legal/catalog-item.json": {
@@ -317,7 +317,7 @@
       "executable": false
     },
     "examples/juniper-legal/README.md": {
-      "sha256": "59662a266f6272a7fcea20d2a9f65aedd43415b867f17889a01ee7a0f54ffdae",
+      "sha256": "1f4d3c4d0f71e94dc2724cf1cdaca2ced14a67a954132ce90fd1e3eeb43f4d7b",
       "executable": false
     },
     "fixtures/odoo/mrp.bom.csv": {
@@ -497,11 +497,11 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "e71c1c9e77ed0787fdbe4065c0226112f2ddaf272bd7a0b18a0d56b5688af65b",
+      "sha256": "e69f923f562720eba350d649a497922cd7f69484d0c7d5df94e4753e8f0b2db0",
       "executable": false
     },
     "ONBOARDING.md": {
-      "sha256": "5d20f1bd0c24def0cd6c1165d1a58d0472ad0f02f2b60047014bda962eaf4274",
+      "sha256": "a3c613c8247a1c05d4680045011084715d5a5e29a9640caadd92408ad557bc95",
       "executable": false
     },
     "OPERATIONS.json": {
@@ -1821,7 +1821,7 @@
       "executable": false
     },
     "src/larder/archive.ts": {
-      "sha256": "0fd17327817b045be7d410a58e1497fff3f7ac9b5a4f0aaa2f682589c4334a28",
+      "sha256": "5a031ce7f02b5de2c983c948539f74dde60463e8a9f2d2886793a9cd4a83a479",
       "executable": false
     },
     "src/larder/attachments.ts": {
@@ -5229,7 +5229,7 @@
       "executable": false
     },
     "tests/api/backup.test.mjs": {
-      "sha256": "67e50f4cd86998cae7495c9ea47acc62e62b40ba201e69219de6f18be462102b",
+      "sha256": "911f441a0204d076137fcb323681091b4633e3a74f27e58b44d52c83c576c0f3",
       "executable": false
     },
     "tests/api/bom-bulk.test.mjs": {
@@ -5393,7 +5393,7 @@
       "executable": false
     },
     "tests/browser/catalog.spec.ts": {
-      "sha256": "a9600b80f2f9d1c10db5734316d820cf00817f961ab876e98d0f62c24bbaf096",
+      "sha256": "85677915762e3fa9cd9707073f7cdae97abeeb55683ca5053abca269dcaea227",
       "executable": false
     },
     "tests/browser/certificates.spec.ts": {
@@ -5497,7 +5497,7 @@
       "executable": false
     },
     "tests/browser/scopes.spec.ts": {
-      "sha256": "04c020067d88eb5832e91e64dd9caddc18df9d8e4183a893b24708caa0b298aa",
+      "sha256": "ab01207a046826f8148be0b9f6648702b608381a1d491395fd2fb4f8b8a60c0e",
       "executable": false
     },
     "tests/browser/subcontract.spec.ts": {

@@ -108,7 +108,9 @@ sessions, sign-in tokens or reusable connection configuration. Original evidence
 files remain exactly as supplied. Restore writes records and recorded outcomes,
 not commands to execute; it never reconnects a provider or repeats a remote action.
 Only an empty installation accepts restore, in one authority- and emptiness-guarded
-transaction, with file-digest and stock reconciliation checks. Original role
+transaction, with file-digest and stock reconciliation checks. Restore refuses
+an archive that contains collections the destination release cannot read and
+lists the unsupported collections. Original role
 records whose people do not exist in the destination are retained in
 `unmappedRoles` as inert historical evidence; they grant no authority. Original
 actor names remain available in subsequent exports. Committed Odoo imports become

@@ -1,26 +1,16 @@
-# Foundation setup adapter
+# Larder setup and move-in
 
-For a product that offers data move-in, sign in as the owner and use its import
-screen. First step: open this path on the destination app:
-
-```text
-/app/import
-```
-
-Upload a supported source export, review the plan and its differences, then
-approve that exact plan to apply it. Reconcile the result against native data;
-use Undo from the same history when needed. Base's reference accepts people JSON
-here, not installation `.rer` archives. Editions adopt this same door
-with their own supported readers and native adapters.
-
-This technical foundation has no product import screen or product data yet.
-When adding data move-in, mount the shared door and build `/app/import` before
-publishing that workflow; do not add a separate importer. Follow Base's
-[door adoption guide](https://github.com/runeditrun/base/blob/main/modules/import-kit/src/door/ADOPTING.md).
+Finish first-run setup on the destination. From **Settings → Move in from
+Odoo** (`/app#settings/move-in`), preview the supported Odoo CSVs, review
+rejected rows and unread columns, then commit the exact reviewed preview.
+Reconcile the result against your source data. Use Undo from the move-in
+history while no later work depends on the import. [MOVE-IN.md](MOVE-IN.md)
+describes the file shapes. For Larder JSON or `.rer` files, follow
+[Backup and restore](docs/backup-and-restore.md).
 
 First-party setup runs through `rer setup`. To set up a fresh clone in one line,
-run `npx -y @runeditrun/rer setup just-every/run-foundation` (`dev` in place of
-`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-foundation`).
+run `npx -y @runeditrun/rer setup just-every/run-larder` (`dev` in place of
+`setup` also starts the app; without Node, `curl -fsSL https://runeditrun.com/install.sh | sh -s -- setup just-every/run-larder`).
 Inside the checkout, the bare `rer setup` does the same. The public
 command's flags, effects, state handling and exits are defined in
 `SEED-COMMAND-CONTRACT.md`; use `RUN-LOCALLY.md` for the owner workflow. The
@@ -29,7 +19,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+Larder owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -39,8 +29,8 @@ The foundation edition owns:
   the product presentation for setup surfaces;
 - `src/branding.json`, which stores the app's actual name and color.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
+The manifest includes `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
+`MAIL_PROVIDER` and managed secrets. The owner email is required. The local CLI
 may prompt for it or accept the documented owner-email flag. Managed secrets
 are kept private. The branding hook writes application values before the real
 build; the owner-claim step uses the declared owner and setup-token fields.
@@ -56,7 +46,7 @@ RER aliases to avoid recursive calls.
 
 RER validates answers before effects. Setup preserves an existing owner, data
 and exact private settings on reruns; it does not create a second owner or
-rotate secrets. It performs the real build and local migrations, prepares the
+rotate secrets. It builds the app, applies local migrations and prepares the
 first owner through operator-auth.
 The temporary local Worker stops before setup exits. Local tooling proves
 installation ownership using the session secret, without sending mail.
@@ -73,8 +63,8 @@ fallbacks.
 Canonical local durable data is `.wrangler/state`; private settings and
 installer records remain outside source control. State selection rejects
 symlinks, unsafe overlap and ambiguous prior state. Preserve unclear bytes and
-require explicit recovery. To back up and restore this installation, use the declared portability
-policy, verifies archives and restores atomically into an empty destination.
+require explicit recovery. The declared portability policy verifies archives
+and restores atomically into an empty destination.
 Every first-party seed verifies a complete local export/import/export round
 trip across supported resources. Remote transfer requires complete resource
 coverage; unsupported targets fail visibly.
