@@ -5129,7 +5129,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "eb6d349bdbb8b5e6c0d3da88b3ba8329a16958641fb78aef720f2fd7f910f876",
+      "sha256": "c3a48b7db94c58ab3c000e32780b5f6b380a150c712793c20379a28191d5ecc1",
       "executable": false
     },
     "src/ui/mps-policy-review.tsx": {
@@ -5169,7 +5169,7 @@
       "executable": false
     },
     "src/ui/orders.tsx": {
-      "sha256": "0ca2aa0353406d2eedb6efb78f0e630591625126ff9879407311f72458c81d98",
+      "sha256": "5468c76feffc503b5c5ede8b8f1d331faceeb2cba623e2f1ad24a566fc5ce010",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5681,7 +5681,7 @@
       "executable": false
     },
     "tests/browser/katana-move-in.spec.ts": {
-      "sha256": "e0dbc9bfb94ab6390e1cf9f7d3d037f74daa65fe509276b5a0bce63807565bbd",
+      "sha256": "3f92ae8b7b2a598bbd978c176bf5163f948dd4461c187f8d4539b81e86e2956d",
       "executable": false
     },
     "tests/browser/katana.spec.ts": {

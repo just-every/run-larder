@@ -26,6 +26,7 @@ const channels = [{ value: 'wholesale', label: 'Wholesale' }, ...externalChannel
 const channelOf = (order: Rec) => order.channelImport ? order.channel : 'wholesale'
 const channelLabel = (order: Rec) => channels.find(channel => channel.value === channelOf(order))?.label
 const externalReference = (order: Rec) => order.channelImport?.reference || order.customerReference
+const moveInReference = (order: Rec) => order.sourceReference && `${order.sourceSystem === 'katana' ? 'Katana' : 'Odoo'} ${order.sourceReference}`
 
 const invoiceKey = (order: Rec) => `${order.id}:${order.version}`
 const mayInvoice = (s: LarderState) => {
@@ -65,10 +66,10 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
         <button type="button" className="button" disabled={larder.busy || !selected.length} onClick={invoiceAll}>Invoice all</button>
         <small className="muted">{selected.length ? `${selected.length} selected · ` : ''}Records a local invoice for each selected order.</small>
       </div>}
-      {list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or move open orders in from Odoo.'}</Empty> :
+      {list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or import open orders in Settings → Move in.'}</Empty> :
         <Table head={['Order', 'Channel', 'Customer', 'Promised', 'Status', 'Materials / production', 'Remaining to ship', 'Invoice status', 'Value']} numeric={[8]}>{list.map(o => {
           const key = invoiceKey(o), checked = selectedOrders.includes(key)
-          return <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{externalReference(o) && <small>{externalReference(o)}</small>}{o.sourceReference && <small>Odoo {externalReference(o) && <small>{externalReference(o)}</small>}{o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{channelLabel(o)}</td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
+          return <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{externalReference(o) && <small>{externalReference(o)}</small>}{o.sourceReference && <small>{moveInReference(o)}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{channelLabel(o)}</td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
             <td><RemainingToShip s={s} order={o} /></td>
             <td><div><InvoiceStatus status={salesInvoice(s, o.id)?.status} />{eligible(o) && <label className="check">
               <input type="checkbox" checked={checked} disabled={larder.busy || (!checked && selected.length >= 100)} onChange={e => setSelectedOrders(keys => e.target.checked ? [...keys, key] : keys.filter(id => id !== key))} /> Invoice {o.reference}
@@ -213,7 +214,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
   return <div className="page workspace">
     <header className="page-head"><p className="eyebrow"><a href="#orders">Orders</a></p><h1>{order.reference}</h1>
       <p className="subtitle"><span className="customer">{partyName(s, order.customerId)}</span><Chip tone={statusTone(order.status)}>{words(order.status)}</Chip></p>
-      <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.channelImport ? ` · ${channelLabel(order)} ${order.channelImport.reference}` : order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · Odoo ${order.sourceReference}`}</p></header>
+      <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.channelImport ? ` · ${channelLabel(order)} ${order.channelImport.reference}` : order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · ${moveInReference(order)}`}</p></header>
     <div className="workspace-grid">
       <Card title="Order lines" className="lines-card">
         <DocumentPreviewLink state={s} kind="quote" record={order} />

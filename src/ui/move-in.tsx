@@ -102,7 +102,7 @@ function Review({ larder, b }: { larder: Larder; b: Rec }) {
     <Valuation v={b.valuation} />
     {b.kit === 'katana' && !katana && b.status === 'previewed' && <KatanaRecords plan={b.plan} />}
     {b.kit === 'fishbowl' && <p>Fishbowl version {b.sourceVersion || 'unknown'}</p>}
-    <h3>Files</h3><ul>{b.files.map((f: any) => <li key={f.name}>{katana && manager ? <a href={`/api/larder/imports/${b.id}.csv`} download>Download {f.name}</a> : f.name} · {qty(String(f.rows))} rows</li>)}</ul>
+    <h3>{b.kit === 'katana' && !katana ? 'Katana files' : 'Files'}</h3><ul>{b.files.map((f: any) => <li key={f.name}>{katana && manager ? <a href={`/api/larder/imports/${b.id}.csv`} download>Download {f.name}</a> : f.name} · {qty(String(f.rows))} rows</li>)}</ul>
     {katana && b.items.length > 0 && <details>
       <summary>{qty(String(b.items.length))} mapped catalogue items</summary>
       <Table head={['SKU', 'Name', 'Unit', 'Category', 'Kind']}>{b.items.map((item: any) => <tr key={item.sku}><td className="mono">{breakable(item.sku)}</td><td>{item.name}</td><td>{item.baseUnit}</td><td>{item.category || '—'}</td><td>{words(item.kind)}</td></tr>)}</Table>
