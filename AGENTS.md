@@ -77,10 +77,9 @@ Dev applies the selected host and port to both the listener and runtime bindings
 readiness is bounded and failure stops the owned processes.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
-Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
-private inputs and never go in command arguments. A setup rerun with the saved
+For unattended local setup, supply the owner mailbox and local mail provider
+using the [private answers file procedure](RUN-LOCALLY.md#unattended-local-owner-setup).
+The manifest lists the available fields. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
 Review reset's exact removal inventory before confirmation; export domain data

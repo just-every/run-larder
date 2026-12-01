@@ -114,6 +114,25 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
+### Unattended local owner setup
+
+From the checkout root, after `rer install`, substitute the owner's mailbox.
+Keep the answers file inside the checkout, in the ignored `.seed/` directory.
+The review shortcut `rer dev` supplies a mail choice automatically. Explicit
+setup in an unattended shell requires one even with `--owner-email`.
+
+```sh
+mkdir -p .seed
+(umask 077 && printf '%s\n' '{"MAIL_PROVIDER":"development"}' > .seed/local-answers.json)
+chmod 600 .seed/local-answers.json
+rer setup --owner-email owner@example.test --answers .seed/local-answers.json --non-interactive
+rer dev
+```
+
+Local development sends no outbound mail. If the container needs a subreaper,
+prefix the setup command with `python3 scripts/reap-command.py` and launch with
+`python3 scripts/reap-command.py rer dev --foreground`.
+
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
 copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
@@ -169,10 +188,8 @@ never wait behind other checkouts' jobs; they start unless available memory is
 below their own floor, described next.
 
 Missing non-interactive setup answers exit 3 and name the manifest fields.
-Read `rer-setup.json` and pass a private, mode-0600 JSON object keyed by those
-names using `rer setup --answers PATH --non-interactive`,
-for example `{"OWNER_EMAIL":"owner@example.com"}`. Secret values stay in
-private inputs and never go in command arguments. A setup rerun with the saved
+The [unattended local owner procedure](#unattended-local-owner-setup) supplies
+both required inputs. A setup rerun with the saved
 owner and origin preserves existing owner/data and exact private settings.
 Conflicting saved identity or origin reports an actionable recovery path.
 Review reset's exact removal inventory before confirmation; export domain data
