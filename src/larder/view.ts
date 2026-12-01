@@ -24,6 +24,7 @@ import { alertView } from './scheduled-alerts'
 import { followUpView } from './follow-up-state'
 import { commandTime } from './clock'
 import { shortages } from './planning'
+import { cancellationOrderedQuantity, currentSupplyChange } from './supply-changes'
 import { positions } from './stock'
 import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
@@ -89,6 +90,13 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   if (!canReadSupplierReplies(actor)) records.supplierReplies = []
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
+  const purchases = new Map(s.purchaseOrders.map(po => [po.id, po]))
+  records.approvals = s.approvals.map(a => {
+    const po = purchases.get(a.subjectId)
+    if (a.category !== 'supply-change' || a.decision !== 'approved' || !po) return a
+    return { ...a, canSend: !a.delivery && Boolean(currentSupplyChange(po, a, today)),
+      ...(a.recommendation.kind === 'cancel' ? { revisedOrderedQuantity: cancellationOrderedQuantity(a) } : {}) }
+  })
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, quotePromise, ...order }) => order)
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).
   records.reworkOrders = s.reworkOrders.map(r => readsWages(actor, r) ? r : withoutWages(r))

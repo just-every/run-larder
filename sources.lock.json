@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "2049b20ebfca0a75d201d1d0904f498e721ae97847e19476b73cde7af65272d5",
+      "sha256": "cefb5c94c38640940d7fa845c8e879a93cdecf8b7d9267abf2239372cb172c48",
       "executable": false
     },
     "ADAPT.md": {
@@ -205,7 +205,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "59c9209400267e8ae44e8fd79d6ddae45de55bd4eff08fa405115b25037cc379",
+      "sha256": "0d9e3344e52a5d81f3bef91983888dfb7d676d4d9e88b4c518315f4596144054",
       "executable": false
     },
     "base-copies.json": {
@@ -217,7 +217,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "be163b49ecb381b7da542799998afa2f11a320ed893525380a48996899c14411",
+      "sha256": "7e27172d1e51b98230da35a4ea49e24e244f255f880564964e4a889d22cfdbc4",
       "executable": false
     },
     "DEMO.md": {
@@ -261,7 +261,7 @@
       "executable": false
     },
     "docs/contract/OPERATING-DETAILS.md": {
-      "sha256": "17553c13373f6b4fbfadece6b7c7d382624c4c4e5b23914aa29c5a23030b56d1",
+      "sha256": "8676f3ac8822480d23d74d5decf92731b75805e63363ed729deb47aa0b9a37dd",
       "executable": false
     },
     "docs/contract/SOURCE-FORMATS.md": {
@@ -1673,7 +1673,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "09331aaeb6deac70619ae3a42895e9cd9a826379d2c88adede21769f9cea2ca2",
+      "sha256": "0816e3032468e7674b5317f173442413c6091bda80213c4bb4cbfb6655e02b36",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -1865,7 +1865,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "ec664529625596094b8f2d1aa2c6a990e15a294499f822fa6110794838ac0867",
+      "sha256": "25c5164fd6bb3c1765480f76e6ef63491c58d2521a6872f2b5d2383f8a858f2a",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2041,7 +2041,7 @@
       "executable": false
     },
     "src/larder/cutover-guard.ts": {
-      "sha256": "314091bbeb449120a7c7d4e0703d12ac2863fe0ca2e3c814516b6a6f9cdf2355",
+      "sha256": "6ac44c9610328ea416e41e264643df8c4146c98e9e6c6132e1169d8fc079e798",
       "executable": false
     },
     "src/larder/cutover.ts": {
@@ -2213,7 +2213,7 @@
       "executable": false
     },
     "src/larder/model.ts": {
-      "sha256": "8fe111c844de9fb994b8ea2c07fff254595145a72170e6d9b149479a3a943f09",
+      "sha256": "2ce5a47f847ca36d86cc7ea7d74a737e1d8a80a008bf256631230a51293aba1d",
       "executable": false
     },
     "src/larder/mrp.ts": {
@@ -2345,7 +2345,7 @@
       "executable": false
     },
     "src/larder/purchasing.ts": {
-      "sha256": "56b65aa5ce0fcbb00d46267e4a5a97bbd5dc648a178be9560a7c045ee32b73ef",
+      "sha256": "6d470b876f7e09aec415962772c7d93e44319eede7b708a4a2a09287338517e3",
       "executable": false
     },
     "src/larder/quality-holds.ts": {
@@ -2521,7 +2521,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "725758a274de740819a654a0e4a0f313c1ba288e40602d8f3962b3a80e9d6a0f",
+      "sha256": "a2ed6eb4feefb2e6050055b0e3364641daa8817fe45cd5c9f380658f1b4f842f",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -2536,8 +2536,12 @@
       "sha256": "819a98a4db4a8e8d695fb53e84742278c754430a489fa15028750b15f748a566",
       "executable": false
     },
+    "src/larder/supply-change-mail.ts": {
+      "sha256": "72e7feb4045630a005ad205578a728a031db3928061f32828f31473177320f2e",
+      "executable": false
+    },
     "src/larder/supply-changes.ts": {
-      "sha256": "b50c68dd4c56c35a2398a738a32cd3312dce023e7a6758686c05e3d17a196f01",
+      "sha256": "35bcc63dcc5d9a27e44cd315327631bcbf05443d7a774f02919464ac1e728450",
       "executable": false
     },
     "src/larder/time-entries.ts": {
@@ -2557,7 +2561,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "d4f9da9e1f281437183099e7c92bb599b97c0b82db856c1dd8eef3d4015b42b1",
+      "sha256": "4e9d804041fba8f0d00a57d91b583ebefb58e4b2d0c8f2230a23858c38831673",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -5121,7 +5125,7 @@
       "executable": false
     },
     "src/ui/make.tsx": {
-      "sha256": "402d34fa1e7964c23785fa8ea82c12ac8ea58b3a04debfe21dad88df262db36f",
+      "sha256": "b4457ea5d551d10386fe8e649684225e05c1e79c26481c62b6bc536adf6540f7",
       "executable": false
     },
     "src/ui/more.tsx": {
@@ -5325,7 +5329,7 @@
       "executable": false
     },
     "src/ui/supply-changes.tsx": {
-      "sha256": "737a927b306b7169cd12c1699f4a72894ba272d851e6a63c08ad08a070d072a7",
+      "sha256": "f1efed27d44771d4eb360c98219b0a33e3303b0bc22cf0dc7f73cab89a4a0ed3",
       "executable": false
     },
     "src/ui/supply.ts": {
@@ -5465,7 +5469,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "2c34f8dee75175ea879867cb0ff8dfb70bb93d385d5e33edde51af3e88c486ed",
+      "sha256": "6167e4534dadad43511aaf765d668e8a577368204ee4c2ea0e4217e5fd283917",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5493,7 +5497,7 @@
       "executable": false
     },
     "tests/api/move-in.test.mjs": {
-      "sha256": "7fce6873efba1d175fda47be772bb061e6c6dc12651895a8c39bf3d165b2188f",
+      "sha256": "3c07141d595adc5279db77a86ee423f0217e50d7a92115729700c1ee4ecb2742",
       "executable": false
     },
     "tests/api/mrp-feasibility.test.mjs": {
@@ -5569,7 +5573,7 @@
       "executable": false
     },
     "tests/api/supply-changes.test.mjs": {
-      "sha256": "94cc0fee9e585693b8d072c7c2c79cbad2deec2f94d5f96c2e4bdfef1cbb3655",
+      "sha256": "1a451da3d58976398acb8bd1f5324528732c5c594bfb4f641e14f3b53ea49881",
       "executable": false
     },
     "tests/api/trace-proof.mjs": {
@@ -5725,7 +5729,7 @@
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {
-      "sha256": "7d54e49c8d65de814877340aa643600580204989b25ac1615c4511db6a2ddabf",
+      "sha256": "d965037b007bd95b366836e65ffdcd6b7101e21d8c9532cd892cf549b24e1e07",
       "executable": false
     },
     "tests/browser/resale-certificates.spec.ts": {

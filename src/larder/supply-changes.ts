@@ -2,8 +2,8 @@
 // MRP-001 allocation, and the buyer's decision on one of them. Approval records the decision with the exact
 // recommendation inputs it was given for and, for an excess cancellation, trims only the unallocated
 // outstanding quantity; a cancel worth at least the owner's spend threshold needs the GOV-002 signatures. An
-// expedite or deferral is a recorded request (nothing is sent and the supplier's delivery date changes only
-// through po.revise). Updating the PO line's promise and telling the supplier is MRP-005.
+// expedite or deferral records a requested date. Supplier confirmation and sending the approved change
+// to the supplier are separate commands.
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { gate } from './approval-policy'
 import { decimal, format, max, min, times } from './decimal'
@@ -73,8 +73,8 @@ export function supplyChanges(s: State) {
     return asked && asked.kind === r.kind && asked.requestedDate === r.requestedDate ? { by: asked.by, at: asked.at, reason: asked.reason } : null
   }
   return { version: s.version, asOf: today, recommendations: recommendations.map(r => ({ ...r, requested: requested(r), inputsDigest: inputsDigest(s.version, today, r) })),
-    scope: 'recommendations on open approved purchase lines from the dated material allocation; a decision records a request or trims excess and sends nothing',
-    limitations: ['An expedite or deferral is a recorded request: the supplier’s date changes only through po.revise.', 'A cancellation trims only the unallocated outstanding quantity; received stock and reservations are untouched.', 'Late candidates and shared pools are recomputed on every read, so a recommendation expires when planning inputs or the UTC day change.'] }
+    scope: 'recommendations on open approved purchase lines from the dated material allocation; sending is a separate action after approval',
+    limitations: ['An expedite or deferral sets the requested date. The supplier-confirmed date is set by po.confirm.', 'A cancellation trims only the unallocated outstanding quantity; received stock and reservations are untouched.', 'Late candidates and shared pools are recomputed on every read, so a recommendation expires when planning inputs or the UTC day change.'] }
 }
 
 export function supplyChange(c: Context, type: string, p: any): Row | undefined {
@@ -111,7 +111,31 @@ export function supplyChange(c: Context, type: string, p: any): Row | undefined 
   const approval = row(c, 'approvals', { subjectKind: 'purchaseOrders', subjectId: po.id, subjectVersion: po.version, decision, category: 'supply-change', recommendation: structuredClone(rec), inputs: { stateVersion: p.version, asOf: p.asOf, digest: rec.inputsDigest }, role: c.actor.role, note: reason, effect, ...(signed ? { signatureIds: signed.signatureIds, override: signed.override } : {}) })
   signed?.consume(approval.id)
   po.history.push({ at: c.now, by: c.actor.id, change: `supply change ${decision}: ${rec.kind}`, from: rec.currentDate, ...(rec.requestedDate ? { to: rec.requestedDate } : {}), line: line.id, note: reason, effect, approvalId: approval.id })
+  if (decision === 'approved') {
+    const item = c.s.items.find(i => i.id === line.itemId)
+    approval.supplierTerms = { orderedQuantity: line.quantity, sku: item?.sku, unit: item?.baseUnit }
+  }
   if (decision === 'approved' && rec.kind === 'cancel') bump(po, { status: status(po), expectedDate: purchaseNextDate(po) })
   else bump(po, {})
   return approval
+}
+
+// Use PO history, whose order is stable even when decisions share a timestamp.
+export function currentSupplyChange(po: Row, approval: Row, today: string) {
+  const rec = approval.recommendation
+  const line = po.lines.find((l: any) => l.id === rec.lineId)
+  const latest = po.history.findLast((h: any) => h.line === rec.lineId && (rec.kind === 'cancel'
+    ? h.change === 'supply change approved: cancel'
+    : ['supply change approved: expedite', 'supply change approved: defer'].includes(h.change)))
+  return line && latest?.approvalId === approval.id && (rec.kind === 'cancel'
+    ? line.quantity === cancellationOrderedQuantity(approval)
+    : openPurchase.includes(po.status) && rec.requestedDate >= today && line.requestedDate === rec.requestedDate && purchaseDate(po, line) === rec.currentDate &&
+      decimal(line.quantity) - decimal(line.received) >= decimal(rec.quantity))
+}
+
+export function cancellationOrderedQuantity(approval: Row): string | undefined {
+  if (approval.supplierTerms?.orderedQuantity !== undefined) return approval.supplierTerms.orderedQuantity
+  // Before supplier terms were stored, the exact approved quantities were kept in effect.
+  const quantities = /^cancelled (\d+(?:\.\d{1,6})?) of (\d+(?:\.\d{1,6})?) ordered$/.exec(approval.effect)
+  if (quantities) return format(decimal(quantities[2]) - decimal(quantities[1]))
 }

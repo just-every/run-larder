@@ -98,7 +98,7 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, mailLocal = false, mailEdge, customizationPath } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, mailLocal = false, mailEdge, supplyMailEdge, customizationPath } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
@@ -114,7 +114,9 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     outboundRequests++
     if (['https://api.anthropic.com/v1/messages', 'https://openrouter.ai/api/v1/chat/completions'].includes(request.url) && modelEdge) return modelEdge(request)
     if (request.url !== 'https://api.resend.com/emails') return new Response('Unexpected outbound request', { status: 599 })
-    if (mailEdge && request.headers.has('idempotency-key')) {
+    const deliveryId = request.headers.get('Idempotency-Key')
+    if (supplyMailEdge && deliveryId?.startsWith('larder-supply-change-')) return supplyMailEdge(await request.json(), deliveryId)
+    if (mailEdge && deliveryId) {
       const response = await mailEdge(request.clone())
       if (response) return response
     }
@@ -122,7 +124,7 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     return Response.json({ id: `test-${mails.length}` })
   }
   const sessionSecret = randomBytes(32).toString('hex'), devKey = randomBytes(32).toString('hex')
-  const mail = mailLocal ? { MAIL_PROVIDER: 'development' } : mailOff ? { MAIL_PROVIDER: 'none' } : {
+  let mail = mailLocal ? { MAIL_PROVIDER: 'development' } : mailOff ? { MAIL_PROVIDER: 'none' } : {
     MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'test-only-resend-key', MAIL_FROM: 'auth@example.test',
   }
   const bindings = () => ({ ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey })
@@ -212,6 +214,10 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     }, async advanceClock(next) {
       assert.ok(now !== undefined && next > now, 'Advance an explicitly fixed command clock')
       code = await script(next, Boolean(beforeCommit), customizationPath); now = next
+      await mf.setOptions(options(Number(new URL(origin).port)))
+      db = await mf.getD1Database('DB')
+    }, async useLocalMail() {
+      mail = { MAIL_PROVIDER: 'development' }
       await mf.setOptions(options(Number(new URL(origin).port)))
       db = await mf.getD1Database('DB')
     }, outboundCount: () => outboundRequests, get mf() { return mf }, origin, get db() { return db }, async restart() {

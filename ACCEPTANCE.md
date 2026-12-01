@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 37 | 28 | 151 |
+| Core | 86 | 38 | 27 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 50 | 28 | 164 |
+| Full target | 86 | 51 | 27 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -599,15 +599,15 @@ Core · target · **done** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D
 
 #### MRP-005 — Supply-change act leg
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** An authorized supply-change decision updates the requested PO line date or quantity and reaches the supplier by mail or portal, retaining the decision and supplier-confirmed result. BUY-001 supplies terms, MRP-007 the exact decision and BUY-007 the communications door. The native decision follows RL-5.
 
 **Acceptance.**
-1. Approve one expedite and one cancellation; read the PO line's new promised date and quantity and the supplier's recorded email or portal message carrying the decision.
+1. Approve and send one expedite and one cancellation from their POs. Read the requested date, revised ordered quantity and exact supplier message with its delivery outcome. Retry each send and see a single message for each approval. Record the supplier's confirmed date for the expedite and acknowledged ordered quantity for the cancellation, with their sources and references.
 
-**Evidence.** None.
-**Gap.** Updating the PO line's promised date or quantity from an approved supply change and reaching the supplier by email or portal is not implemented; it depends on BUY-001 and BUY-007.
+**Evidence.** `tests/api/supply-changes.test.mjs` — “MRP-005 sends the exact approved expedite and cancellation once each, and only supplier confirmation changes the confirmed date” and “MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes”; `tests/browser/receiving.spec.ts` — “Receiving a short delivery allocates accepted stock and sends an approved expedite from the PO at 1440/390”
+**Gap.** Buyers can send approved changes, read the email and delivery outcome, and record a supplier's date or cancellation acknowledgment from outside Larder. The journeys cover local capture and provider submission at the test boundary. Live mailbox receipt and the BUY-007 inbound journey remain unverified.
 
 ### Capacity planning
 
@@ -808,8 +808,8 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-2
 **Acceptance.**
 1. Approve/send a PO, receive an ETA reply, preview its plan impact and approve an updated promise notice; email a quote, the order confirmation and a packing slip to the customer and read them on the order; a timeout remains uncertain and never becomes a false confirmation.
 
-**Evidence.** `tests/api/order-mail.test.mjs`; `tests/browser/order-mail.spec.ts`
-**Gap.** Sales and purchasing staff review the saved recipient and explicitly email current quotes and approved open POs through Base mail. Both orders retain the reviewed HTML document and submission status. The journeys cover local capture, provider timeout, unchanged-document retries and inert archive restore. Other outbound documents, COST-007 templates, inbound threading, the ETA reply to approved promise journey and asynchronous delivery confirmation remain open.
+**Evidence.** `tests/api/order-mail.test.mjs`; `tests/browser/order-mail.spec.ts`; `tests/api/supply-changes.test.mjs`; `tests/browser/receiving.spec.ts`
+**Gap.** Sales and purchasing staff review and explicitly email current quotes, approved open POs and approved PO line changes through Base mail. The exact messages and delivery outcomes are retained. The journeys cover local capture, provider timeout, unchanged-document retries and inert archive restore. Other outbound documents, COST-007 templates, inbound threading, the ETA reply to approved promise journey and asynchronous delivery confirmation remain open.
 
 #### BUY-008 — Allocation of accepted receipts to make-path demand
 

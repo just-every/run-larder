@@ -29,7 +29,7 @@ import { ConfigurationNote } from './configure'
 import { WorkOperations } from './work-operations'
 import { WorkLedger } from './work-ledger'
 import { QualityPlans, WorkQuality } from './quality'
-import { SupplyChanges, ReceiptAllocation } from './supply-changes'
+import { ApprovedSupplyChanges, SupplyChanges, ReceiptAllocation } from './supply-changes'
 import { SalesAllocation } from './sales-allocation'
 import { ReceiptJobAllocation } from './receipt-job-allocation'
 import { DocumentPreviewLink } from './document-preview'
@@ -96,7 +96,7 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
       {po.status === 'draft' && buyer && <div className="actions"><button className="button primary" disabled={busy} onClick={() => run('po.approve', { poId: po.id, version: po.version })}>Approve purchase order</button></div>}
     </Card>
     <Card title="Supplier and delivery">
-      {buyer && ['approved', 'confirmed'].includes(po.status) && <Form title="Record supplier confirmation" submit="Save confirmation" busy={busy} onSubmit={d => run('po.confirm', { poId: po.id, version: po.version, supplierReference: text(d, 'ref'), source: text(d, 'source'), confirmedDate: text(d, 'date'), lineId: text(d, 'lineId') || undefined })}><Choose label="Delivery to confirm" name="lineId" required={false} options={po.lines.filter((l: any) => positive(minus(l.quantity, l.received))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} · ${qty(l.quantity)} · ${day(l.expectedDate ?? po.expectedDate)}` }))} /><Choose label="Received by" name="source" options={['phone', 'email', 'portal', 'in person', 'other'].map(v => ({ value: v, label: words(v) }))} /><Field label="Supplier reference" name="ref" /><Field label="Confirmed delivery" name="date" type="date" /></Form>}
+      {buyer && open && <Form title="Record supplier confirmation" submit="Save confirmation" busy={busy} onSubmit={d => run('po.confirm', { poId: po.id, version: po.version, supplierReference: text(d, 'ref'), source: text(d, 'source'), confirmedDate: text(d, 'date'), lineId: text(d, 'lineId') || undefined })}><Choose label="Delivery to confirm" name="lineId" required={false} options={po.lines.filter((l: any) => positive(minus(l.quantity, l.received))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} · ${qty(l.quantity)} · ${day(l.expectedDate ?? po.expectedDate)}` }))} /><Choose label="Received by" name="source" options={['phone', 'email', 'portal', 'in person', 'other'].map(v => ({ value: v, label: words(v) }))} /><Field label="Supplier reference" name="ref" /><Field label="Confirmed delivery" name="date" type="date" /></Form>}
       {buyer && open && <Form title="Revise expected delivery" submit="Revise date" quiet busy={busy} onSubmit={d => run('po.revise', { poId: po.id, version: po.version, expectedDate: text(d, 'date'), note: text(d, 'note'), lineId: text(d, 'lineId') === 'all' ? undefined : text(d, 'lineId') || undefined })}><Choose label="Delivery to revise" name="lineId" required={false} options={[{ value: "all", label: "All outstanding deliveries" }, ...po.lines.filter((l: any) => positive(minus(l.quantity, l.received))).map((l: any) => ({ value: l.id, label: `${itemName(s, l.itemId)} · ${qty(l.quantity)} · ${day(l.expectedDate ?? po.expectedDate)}` }))]} /><Field label="New expected date" name="date" type="date" /><Field label="Why" name="note" /></Form>}
       <SupplierReplies larder={larder} po={po} open={open} />
       {open && can(s, ['manager', 'warehouse']) && <ScanPanel larder={larder} use="receipt" doc={po} />}
@@ -107,6 +107,7 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
       </Form>}
       {rows(s, 'receipts').filter(r => r.poId === po.id).map(r => <div key={r.id}><p className="muted">{r.reference} · {r.supplierReference} · {when(r.createdAt)} · {words(r.status)}{(r.documents ?? []).length > 0 && ` · ${r.documents.map((x: any) => x.name).join(', ')}`}{r.lines.filter((l: any) => l.damageReason).map((l: any) => <small key={l.movementId}> {qty(l.quantity)} damaged: {l.damageReason}.</small>)} <ReceiptAllocation larder={larder} receipt={r} /></p><ReceiptJobAllocation larder={larder} receipt={r} /><SalesAllocation larder={larder} receipt={r} /></div>)}
       {open && <SupplyChanges larder={larder} po={po} />}
+      <ApprovedSupplyChanges larder={larder} po={po} />
       {!open && po.status !== 'draft' && <Empty>{po.status === 'cancelled' ? 'Cancelled: nothing is still expected.' : 'Fully received.'}</Empty>}
     </Card>
     <OrderMail key={po.id} larder={larder} kind="purchase-order" order={po} />

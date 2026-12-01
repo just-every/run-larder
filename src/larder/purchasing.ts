@@ -184,7 +184,7 @@ export function purchasing(c: Context, type: string, p: any): Row | undefined {
     case 'po.confirm': {
       allow(c, ['manager', 'buyer'])
       const po = get(c.s, 'purchaseOrders', p.poId, 'purchase order'); fresh(po, p.version)
-      if (!['approved', 'confirmed'].includes(po.status)) fail('STATE', 'Record supplier confirmation on an approved purchase order.')
+      if (!['approved', 'confirmed', 'part received'].includes(po.status)) fail('STATE', 'Record supplier confirmation on an open approved purchase order.')
       const confirmedDate = date(p.confirmedDate, 'confirmed delivery date'), source = oneOf(p.source, confirmationSources, 'source'), reference = text(p.supplierReference, 'supplier reference', 120)
       const targets = deliveryTargets(po, p.lineId)
       const schedulesBefore = structuredClone(po.lines)
@@ -193,7 +193,7 @@ export function purchasing(c: Context, type: string, p: any): Row | undefined {
       const nextDate = purchaseNextDate(po)
       const evidence = p.evidence ? attach(c, p.evidence) : null
       po.history.push({ at: c.now, by: c.actor.id, change: 'supplier confirmed', from: po.expectedDate, to: confirmedDate, source, note: reference, evidence, schedulesBefore, schedulesAfter: structuredClone(po.lines) })
-      return bump(po, { supplierReference: text(p.supplierReference, 'supplier reference', 120), confirmedDate, expectedDate: nextDate, status: 'confirmed' })
+      return bump(po, { supplierReference: reference, confirmedDate, expectedDate: nextDate, status: po.status === 'part received' ? po.status : 'confirmed' })
     }
     case 'po.revise': {
       allow(c, ['manager', 'buyer'])

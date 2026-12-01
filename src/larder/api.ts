@@ -72,6 +72,7 @@ import { planning } from './planning'
 import { materialDates } from './material-dates'
 import { materialPegging } from './material-pegging'
 import { supplyChange, supplyChanges } from './supply-changes'
+import { allowSupplyChangeCommunication, confirmSupplyChangeCancellation, finishSupplyChangeMail, prepareSupplyChangeMail, scopeSupplyChangeCommunication, supplyChangeConfirmCancellation, supplyChangeSend } from './supply-change-mail'
 import { workTransfers } from './work-transfers'
 import { salesAllocation } from './sales-allocation'
 import { nesting } from './scheduling/nesting'
@@ -178,6 +179,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'so.taxEvidence' && !['owner', 'manager', 'sales'].includes(actor.role)) forbidden('Only sales or managers may record resale evidence.')
   if (type === 'orderMail.send') authorizeOrderMail(actor, payload.kind)
   gateCommand(actor, type, payload)
+  if (type === supplyChangeSend || type === supplyChangeConfirmCancellation) {
+    allowSupplyChangeCommunication(actor)
+    if (scopeOf(actor).locations !== null) scopeSupplyChangeCommunication(await load(env.DB), actor, payload)
+  }
   refuseCommercialFacts(type, payload)
   const acceptsQuote = type === 'so.confirm' && payload.optionId !== undefined
   if (acceptsQuote && (actor.agentDoor || !['owner', 'manager', 'sales'].includes(actor.role))) forbidden('A person with sales authority must accept the reviewed ship date.')
@@ -293,8 +298,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       const replay = await saved(env.DB, commandId, digest, actor)
       if (replay) return respond(replay)
     }
-    const mail = type === 'orderMail.send' ? prepareOrderMail(c, payload) : undefined
-    let result: Row | undefined = mail?.result ?? roleCommand(c, type, payload)
+    const orderMail = type === 'orderMail.send' ? prepareOrderMail(c, payload) : undefined
+    const supplyMail = type === supplyChangeSend ? await prepareSupplyChangeMail(env, c, payload) : undefined
+    let result: Row | undefined = orderMail?.result ?? supplyMail?.result ?? (type === supplyChangeConfirmCancellation
+      ? confirmSupplyChangeCancellation(c, payload) : roleCommand(c, type, payload))
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
     if (type === 'print.document') result = await printDocument(c, payload)
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
@@ -304,7 +311,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     observeFollowUps(c)
     voidBatchReviews(c)
     enforceRetention(before, s, undefined, type)
-    cutoverGuard(before, s, c.now)
+    cutoverGuard(before, s, c.now, Boolean(c.localMail || supplyMail?.dispatch || type === supplyChangeConfirmCancellation))
     attributeAgentChanges(c,before)
     const audit = auditEntries(c, before, type, payload, type.startsWith('import.'))
     if (type === 'import.commit' || type === 'import.undo') {
@@ -314,7 +321,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     try {
       const response = type === 'import.preview' && isKatanaCatalogue(result!) ? katanaReview(result!) : result
       const recorded = await commit(env.DB, c, before, type, digest, response, audit, erasure, alertPeople)
-      if (mail) return respond(await finishOrderMail(env, actor, commandId, mail))
+      if (orderMail) return respond(await finishOrderMail(env, actor, commandId, orderMail))
+      if (supplyMail?.dispatch) await finishSupplyChangeMail(env, actor, supplyMail.dispatch)
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)
