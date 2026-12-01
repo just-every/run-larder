@@ -32,6 +32,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     { name: 'quote', heading: 'Quote email', url: `#orders/${quote.id}`, email: customer.email },
     { name: 'purchase order', heading: 'Purchase order email', url: `#make/po/${po.id}`, email: supplier.email },
   ]) {
+    await page.setViewportSize({ width: name === 'quote' ? 1440 : 390, height: 1000 })
     await page.goto(origin + '/app' + url)
     const review = page.getByRole('button', { name: `Review ${name} email`, exact: true })
     const send = page.getByRole('button', { name: `Send ${name}`, exact: true })
@@ -46,6 +47,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     await review.click()
     await expect(page.getByText(`To ${email}`, { exact: true })).toBeVisible()
     await expect(page.locator('pre').filter({ hasText: 'Mail test board' })).toContainText('USD 38.5')
+    expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     await page.getByRole('button', { name: 'Close review', exact: true }).click()
     await expect(page.getByText('Captured in local outbox')).toHaveCount(0)
     await review.click()

@@ -124,10 +124,15 @@ test('BUY-007 checks role, document and recipient again before any outbound call
   assert.equal(sent.email, updated.email)
   const blockedDownload = await h.request(`/api/larder/attachments/${sent.document.id}`, { as: scoped.cookie })
   assert.equal(blockedDownload.status, 403)
+  const purchaseSent = await buyer.run(commandType, { kind: 'purchase-order', orderId: po.id, digest: poReview.digest })
+  assert.equal(purchaseSent.status, 'accepted')
+  assert.equal(purchaseSent.email, 'supplier@example.test')
+  assert.equal((await h.state()).purchaseOrders.find(o => o.id === po.id).status, 'approved')
 })
 
 test('BUY-007 a provider timeout stays unconfirmed and replay never submits again', async t => {
   let attempts = 0
+  const lateReply = Promise.withResolvers()
   const h = await installation({ mailEdge: async request => {
     const message = await request.json()
     assert.deepEqual(message.to, ['customer@example.test'])
@@ -135,6 +140,7 @@ test('BUY-007 a provider timeout stays unconfirmed and replay never submits agai
     assert.equal(message.attachments.length, 1)
     attempts++
     await setTimeout(16_000)
+    lateReply.resolve()
     return Response.json({ id: 'late-acceptance' })
   } })
   t.after(() => h.close())
@@ -149,6 +155,8 @@ test('BUY-007 a provider timeout stays unconfirmed and replay never submits agai
   assert.deepEqual(await h.command(commandType, payload, { commandId }), sent)
   await h.command(commandType, payload, { error: 'ALREADY_SUBMITTED' })
   assert.equal(attempts, 1)
+  await lateReply.promise
+  await h.restart()
   assert.deepEqual((await h.state()).orderMail, [sent])
   assert.deepEqual(await outbox(h), [], 'Provider timeout never falls back to local capture')
 })

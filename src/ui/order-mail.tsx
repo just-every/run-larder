@@ -39,7 +39,7 @@ export function OrderMail({ larder, kind, order }: { larder: Larder; kind: Order
     } finally { setReviewing(false) }
   }
 
-  return <Card title={quote ? 'Quote email' : 'Purchase order email'}>
+  return <Card title={quote ? 'Quote email' : 'Purchase order email'} className="order-mail">
     {history.length > 0 && <ul className="history">{history.map(attempt => {
       const outcome = outcomes[attempt.status] ?? outcomes.uncertain
       return <li key={attempt.id}>
@@ -57,7 +57,7 @@ export function OrderMail({ larder, kind, order }: { larder: Larder; kind: Order
       {review && <div className="stack">
         <p><strong>To</strong> {review.email}</p>
         <p><strong>Subject</strong> {review.subject}</p>
-        <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{review.text}</pre>
+        <pre>{review.text}</pre>
         {review.alreadySubmitted && <p>Check the email history for this document version.</p>}
         <div className="actions">
           {!review.alreadySubmitted && <button type="button" className="button primary" disabled={larder.busy} onClick={async () => {

@@ -4,7 +4,7 @@ import { orderMailRecipient, sendOrderDocument } from './order-mail-transport.mj
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { storeAttachment } from './attachments'
 import { cents, decimal, format, times } from './decimal'
-import { get, oneOf, row, type Actor, type Context, type Row, type State } from './model'
+import { get, oneOf, row, type Actor, type Context, type State } from './model'
 import { fail, forbidden } from './problem'
 import { saleExtension } from './sales-money'
 import { isScoped } from './scope'
@@ -70,7 +70,22 @@ function currentOrderDocument(s: State, kind: OrderMailKind, id: unknown) {
   const columns = ['Item', 'Quantity', 'Unit price', 'Line total', ...(!quote ? ['Expected delivery'] : [])]
   const totalLine = `Total: ${currency} ${quote ? cents(total) : format(total)}`
   const text = [...header, '', columns.join(' | '), ...lines.map(line => line.join(' | ')), '', totalLine].join('\n')
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body><main style="font-family:sans-serif"><h1 style="color:${branding.primaryColor}">${escape(companyName)}</h1>${header.slice(1).map(detail => `<p>${escape(detail)}</p>`).join('')}<table border="1" cellpadding="5"><thead><tr>${columns.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${lines.map(line => `<tr>${line.map(cell => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table><p><strong>${totalLine}</strong></p></main></body></html>`
+  const heading = `<h1 style="color:${branding.primaryColor}">${escape(companyName)}</h1>`
+  const details = header.slice(1).map(detail => `<p>${escape(detail)}</p>`).join('')
+  const tableHead = columns.map(label => `<th scope="col">${label}</th>`).join('')
+  const tableRows = lines.map(line => {
+    const cells = line.map(cell => `<td>${escape(cell)}</td>`).join('')
+    return `<tr>${cells}</tr>`
+  }).join('')
+  const html = `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>${escape(subject)}</title></head>
+<body><main style="font-family:sans-serif">
+${heading}${details}
+<table border="1" cellpadding="5"><thead><tr>${tableHead}</tr></thead><tbody>${tableRows}</tbody></table>
+<p><strong>${escape(totalLine)}</strong></p>
+</main></body>
+</html>`
   const digest = sha256(canonicalJson({ kind, orderId: order.id, version: order.version, partyId: party.id, email, subject, text, html }))
   const filename = `${order.reference.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80)}-${kind}.html`
   const alreadySubmitted = s.orderMail.some(m => m.orderId === order.id && m.reviewDigest === digest && noResubmission(m.status))
@@ -100,7 +115,7 @@ export function prepareOrderMail(c: Context, payload: { kind?: unknown; orderId?
     attachments: [{ filename: document.filename, contentType: 'text/html', content }] } }
 }
 
-export async function finishOrderMail(env: Bindings, actor: Actor, commandId: string, prepared: ReturnType<typeof prepareOrderMail>, recorded: { ok: boolean; result: Row; version: number }) {
+export async function finishOrderMail(env: Bindings, actor: Actor, commandId: string, prepared: ReturnType<typeof prepareOrderMail>) {
   // Only the request that committed the send gets here. Replays read the
   // recorded outcome even when termination or a timeout left it uncertain.
   const guard = authority(actor)
@@ -110,5 +125,5 @@ export async function finishOrderMail(env: Bindings, actor: Actor, commandId: st
     : { status: 'rejected', provider: null, providerMessageId: null, code: 'authority_changed' }
   const outcome = { status: delivery.status, provider: delivery.provider, providerMessageId: delivery.providerMessageId,
     code: delivery.code ?? null, outcomeAt: new Date().toISOString() }
-  return recordOrderMailOutcome(env.DB, commandId, recorded, outcome)
+  return recordOrderMailOutcome(env.DB, commandId, prepared.result, outcome)
 }

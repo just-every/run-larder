@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "97e447e87907ef78f1f6e6cc8afcbb9296b34f5eda8b058410d1af440de3ba2b",
+      "sha256": "a6619bc545afe03617dae8a9bfb9fde29e77f4c54996ca03b8d727edc0e3bea7",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2173,7 +2173,7 @@
       "executable": false
     },
     "src/larder/order-mail.ts": {
-      "sha256": "472a9891744a868d72a99d745b51cabfcb73a1995504a12d9c965b6c94b9104b",
+      "sha256": "1b4e0107c0ad29b419174e28570e29a9ae36d2d44da71e1036029aa0919a4203",
       "executable": false
     },
     "src/larder/order-ranking.ts": {
@@ -2385,7 +2385,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "2d42a543b30ab20241fe18dd838c7a9bcf7476bebd248183682542d6f64ed295",
+      "sha256": "4173f932941e9fb7d38e97efaf3121a851125e4789ba213584e93f83ae68de53",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -5001,7 +5001,7 @@
       "executable": false
     },
     "src/ui/order-mail.tsx": {
-      "sha256": "e855fcf9e41312dacbe725e2ed9e6aa9d804cd39103f95157853757d2bbe8b6e",
+      "sha256": "7448471ca260e6f9a0dc48a48e1a229b6be20709ed04fba00706e3ee2cffba08",
       "executable": false
     },
     "src/ui/order-status.tsx": {
@@ -5137,7 +5137,7 @@
       "executable": false
     },
     "src/ui/styles/pages.css": {
-      "sha256": "d60da9694144e2aabdddb7d309e9327d590ea0c6b6bcc583320bfcd056d7c1e6",
+      "sha256": "aa5f844030e9fb8261aa662b841481a843e98a8eebbe886d5b859d6da5ca23c9",
       "executable": false
     },
     "src/ui/styles/schedule.css": {
@@ -5313,7 +5313,7 @@
       "executable": false
     },
     "tests/api/order-mail.test.mjs": {
-      "sha256": "c77b86ab3c09b5696ae8d8271fc7ea52d39e51de1b7b0098bb5f616c6c280c97",
+      "sha256": "f1dcfae69871c5380de2abb7b059be86c1d9ac4e101ca974b7edbf69c7657b5a",
       "executable": false
     },
     "tests/api/order-status.test.mjs": {
@@ -5461,7 +5461,7 @@
       "executable": false
     },
     "tests/browser/order-mail.spec.ts": {
-      "sha256": "f9515092a07529fc012cd5db96a1c824d77c24deeafc8bc3e7dab8b1e6d28bb1",
+      "sha256": "81d8b4f206d495d6da47414ce1ad63bff48890d05979d6e7b0078016bf107a60",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {

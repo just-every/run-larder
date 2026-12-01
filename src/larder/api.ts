@@ -248,7 +248,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     }
     try {
       const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure)
-      if (mail) return respond(await finishOrderMail(env, actor, commandId, mail, { ...recorded, result: mail.result }))
+      if (mail) return respond(await finishOrderMail(env, actor, commandId, mail))
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)

@@ -142,16 +142,22 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
 // Provider evidence can arrive after the sender's session expires. The
 // authority for submission was checked before the send; this batch only
 // records the outcome of that existing attempt and refreshes its replay.
-export async function recordOrderMailOutcome(db: D1Database, commandId: string, recorded: { ok: boolean; result: Row; version: number }, outcome: Record<string, unknown>) {
-  const { id, version } = recorded.result
-  const result = { ...recorded.result, ...outcome, version: version + 1 }
-  const updated = { ...recorded, result }
-  await db.batch([
+export async function recordOrderMailOutcome(db: D1Database, commandId: string, started: Row, outcome: {
+  status: string; provider: string | null; providerMessageId: string | null; code: string | null; outcomeAt: string
+}) {
+  const { id, version } = started
+  const values = [version + 1, outcome.status, outcome.provider, outcome.providerMessageId, outcome.code, outcome.outcomeAt]
+  const [, , , recorded] = await db.batch<{ result: string }>([
     db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='orderMail' AND id=? AND version=?) AND EXISTS(SELECT 1 FROM larder_commands WHERE id=? AND type='orderMail.send' AND json_extract(result,'$.result.id')=?) THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), id, version, commandId, id),
-    db.prepare("UPDATE larder_records SET version=?,data=? WHERE kind='orderMail' AND id=?").bind(result.version, JSON.stringify(result), id),
-    db.prepare("UPDATE larder_commands SET result=? WHERE id=?").bind(JSON.stringify(updated), commandId),
+    db.prepare(`UPDATE larder_records SET version=?, data=json_set(data,
+      '$.version', ?, '$.status', ?, '$.provider', ?, '$.providerMessageId', ?, '$.code', ?, '$.outcomeAt', ?)
+      WHERE kind='orderMail' AND id=?`).bind(version + 1, ...values, id),
     db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
+    db.prepare(`UPDATE larder_commands SET result=json_set(result,
+      '$.result.version', ?, '$.result.status', ?, '$.result.provider', ?, '$.result.providerMessageId', ?, '$.result.code', ?, '$.result.outcomeAt', ?,
+      '$.version', (SELECT version FROM larder_meta WHERE id=1))
+      WHERE id=? RETURNING result`).bind(...values, commandId),
     db.prepare('DELETE FROM larder_guard'),
   ])
-  return updated
+  return JSON.parse(recorded.results[0].result)
 }
