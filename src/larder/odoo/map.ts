@@ -9,7 +9,8 @@ import type { State } from '../model'
 
 export type Rejection = { file: string; line: number; sourceId: string; reason: string }
 type Rows = { file: string; model: Model; header: string[]; records: { line: number; cells: Record<string, string>; lines: { line: number; cells: Record<string, string> }[] }[] }
-export type OdooFile = { name: string; model?: string; content: string }
+export type MoveInFile = { name: string; model?: string; content: string }
+type OdooFile = MoveInFile
 // The source currency and the recorded rate to USD; Larder's own amounts are USD.
 export type Currency = { code: string; rateToUsd: string; recordedOn: string; source: string }
 export const usdCurrency: Currency = { code: 'USD', rateToUsd: '1', recordedOn: '', source: '' }
@@ -62,6 +63,17 @@ export function readFiles(files: OdooFile[]): { tables: Rows[]; unsupported: { f
 }
 
 export type Plan = ReturnType<typeof mapOdoo>
+export type ImportPlan = Omit<Plan, 'files' | 'boms' | 'openings'> & {
+  files: { name: string; model: string; rows: number }[]
+  boms: (Omit<Plan['boms'][number], 'components'> & {
+    components: (Plan['boms'][number]['components'][number] & { note?: string })[]
+  })[]
+  openings: (Omit<Plan['openings'][number], 'lines'> & {
+    lines: (Plan['openings'][number]['lines'][number] & {
+      katana?: { sourceId: string; sourceStockValue: string; dates?: { expiresOn: string } }
+    })[]
+  })[]
+}
 
 export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<string, { name: string; category: string; ref: string }>, currency: Currency = usdCurrency) {
   const { tables, unsupported } = readFiles(files)

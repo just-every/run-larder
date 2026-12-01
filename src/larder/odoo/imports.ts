@@ -1,4 +1,4 @@
-// The Odoo move-in kit's commands: preview (a dry run that writes only the
+// The move-in kit's commands: preview (a dry run that writes only the
 // review record), commit (published through Base's import kit, which journals
 // the job and keeps the original files) and undo (refused once later work
 // depends on what was moved in).
@@ -6,20 +6,36 @@ import type { Bindings } from '../../auth.server'
 import { applyD1ImportBatches, canonicalJson, createD1ImportJob, planD1Import, sha256, undoD1Import, type D1ImportContext, type D1Sql, type D1TargetAdapter, type SourceBundle, type TargetRow } from '../../modules/import-kit/src/d1/index'
 import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { decimal, format } from '../decimal'
+import { mapKatana } from '../katana/map'
 import { fail } from '../problem'
 import { allow, approver } from '../roles'
 import { authority, load } from '../storage'
 import { valuationBases } from '../warehouse'
 import { collections, bump, date, fresh, get, list, oneOf, row, text, type Context, type Row, type State } from '../model'
 import { applyPlan } from './apply'
-import { mapOdoo, usdCurrency, type Currency, type OdooFile } from './map'
+import { mapOdoo, usdCurrency, type Currency, type ImportPlan, type MoveInFile } from './map'
 import { valuate } from './valuation'
 
 export const MAPPING = 'odoo-import-compatible-1'
+const mappings = { odoo: MAPPING, katana: 'katana-csv-1' }
+type Kit = keyof typeof mappings
 const LIMIT = 1536 * 1024
 
-const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed').map(i => i.plan.units))
-const counts = (plan: any) => ({ contacts: plan.parties.length, products: plan.items.length, locations: plan.locations.length, boms: plan.boms.length, openingLines: plan.openings.reduce((n: number, o: any) => n + o.lines.length, 0), salesOrders: plan.salesOrders.length, purchaseOrders: plan.purchaseOrders.length })
+const unitsBefore = (s: State) => Object.assign({}, ...s.imports.filter(i => i.status === 'committed' && i.kit !== 'katana').map(i => i.plan.units))
+const counts = (plan: ImportPlan) => ({ contacts: plan.parties.length, products: plan.items.length, locations: plan.locations.length, boms: plan.boms.length, openingLines: plan.openings.reduce((n, o) => n + o.lines.length, 0), salesOrders: plan.salesOrders.length, purchaseOrders: plan.purchaseOrders.length })
+
+// Keep Katana identities out of Odoo's External ID lookups while still checking
+// native SKU, location and contact collisions across both sources.
+function odooState(s: State): State {
+  const odooRows = (rows: Row[]) => rows.map(r => r.sourceSystem === 'katana' ? { ...r, sourceId: null } : r)
+  return { ...s, items: odooRows(s.items), parties: odooRows(s.parties), locations: odooRows(s.locations), boms: odooRows(s.boms), salesOrders: odooRows(s.salesOrders) }
+}
+
+function mapSource(s: State, kit: Kit, files: MoveInFile[], currency: Currency) {
+  if (kit === 'katana') return mapKatana(s, files, currency)
+  const state = odooState(s), plan = mapOdoo(state, files, unitsBefore(s), currency)
+  return { plan, valuation: (asOf: string) => valuate(state, files, plan, currency, asOf) }
+}
 
 // A non-USD source records its currency and the rate to USD it was converted at, with when and from where.
 function sourceCurrency(input: any): Currency {
@@ -29,21 +45,25 @@ function sourceCurrency(input: any): Currency {
 }
 
 function preview(c: Context, p: any) {
-  const files: OdooFile[] = list(p.files, 'files', 8).map((f: any) => ({ name: text(f.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
+  const kit = oneOf(p.kit ?? 'odoo', ['odoo', 'katana'], 'source kit')
+  const files: MoveInFile[] = list(p.files, 'files', 8).map((f: any) => ({ name: text(f?.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
+  if (new Set(files.map(f => f.name)).size !== files.length) fail('KIT_FILE', 'Each uploaded file needs a unique name.')
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
   const currency = sourceCurrency(p.currency)
-  const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
-  const opening = plan.openings.length ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
+  const { plan, valuation: valueStock } = mapSource(c.s, kit, files, currency)
+  const hasStock = kit === 'katana' && plan.files.some(f => f.model === 'batches')
+  const opening = plan.openings.length || hasStock ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
   const described = files.map(f => { const bytes = new TextEncoder().encode(f.content); const meta = plan.files.find(x => x.name === f.name)!; return { name: f.name, model: meta.model, rows: meta.rows, sha256: sha256(bytes), size: bytes.length, content: f.content } })
-  const valuation = opening ? valuate(c.s, files, plan, currency, opening.countedOn) : null
-  return row(c, 'imports', { label: text(p.label, 'label', 200), kit: 'odoo', mappingVersion: MAPPING, files: described, opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+  const valuation = opening ? valueStock(opening.countedOn) : null
+  return row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
 export function stagePlan(s: State, batch: Row) {
-  const currency: Currency = batch.currency ?? usdCurrency, plan = mapOdoo(s, batch.files.map((f: any) => ({ name: f.name, model: f.model, content: f.content })), unitsBefore(s), currency)
-  const valuation = batch.opening ? valuate(s, batch.files, plan, currency, batch.opening.countedOn) : null
+  const currency: Currency = batch.currency ?? usdCurrency
+  const { plan, valuation: valueStock } = mapSource(s, batch.kit === 'katana' ? 'katana' : 'odoo', batch.files, currency)
+  const valuation = batch.opening ? valueStock(batch.opening.countedOn) : null
   return { plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
 }
 
@@ -169,8 +189,9 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     },
     matchesCount(n) { return sql('(SELECT COUNT(*) FROM larder_import_graphs)=?', n) },
   }
+  const namespace = batch.kit === 'katana' ? 'katana' : 'odoo'
   const context: D1ImportContext = {
-    destination: 'larder', namespace: 'odoo', mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
+    destination: 'larder', namespace, mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
     storage: { database: db, targets },
     authorization: { principalId: 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
@@ -193,7 +214,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
   const payload = { fingerprint: batch.fingerprint, files: batch.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, rows: f.rows })), counts: batch.counts, rejected: batch.rejected.length }
   const source: SourceBundle = {
     artifacts: batch.files.map((f: any) => ({ name: f.name, sha256: f.sha256, size: f.size, original: { status: 'available', base64: base64(new TextEncoder().encode(f.content)) } })),
-    records: [{ namespace: 'odoo', kind: 'larder-batch', sourceId: batch.id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: batch.files[0].sha256, location: { artifact: batch.files[0].name, row: 1 } }],
+    records: [{ namespace, kind: 'larder-batch', sourceId: batch.id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: batch.files[0].sha256, location: { artifact: batch.files[0].name, row: 1 } }],
     diagnostics: [],
   }
   const plan = await planD1Import(source, { version: batch.mappingVersion, map: () => ({ effects: [{ targetKind: 'batch', targetId: batch.id, value: descriptor as any }] }) } as any, context)

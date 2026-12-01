@@ -6,7 +6,7 @@
 // review, and "matched" means a zero difference.
 import { cents, decimal, format, times } from '../decimal'
 import type { State } from '../model'
-import { readFiles, odooNumber, type Currency, type OdooFile, type Plan } from './map'
+import { readFiles, odooNumber, type Currency, type MoveInFile, type Plan } from './map'
 
 export type ValuationException = { file: string; line: number; sourceId: string; kind: 'not-moved' | 'unvalued' | 'rounding'; reason: string; quantity: string; sourceValue: string | null; sourceValueUsd: string | null; larderValueUsd: string | null }
 export type Valuation = {
@@ -23,7 +23,7 @@ export type Valuation = {
 const centsInt = (n: bigint) => BigInt(cents(n).replace('.', ''))
 const money = (c: bigint) => `${c < 0n ? '-' : ''}${(c < 0n ? -c : c) / 100n}.${((c < 0n ? -c : c) % 100n).toString().padStart(2, '0')}`
 
-export function valuate(s: State, files: OdooFile[], plan: Plan, currency: Currency, asOf: string): Valuation {
+export function valuate(s: State, files: MoveInFile[], plan: Plan, currency: Currency, asOf: string): Valuation {
   const { tables } = readFiles(files), table = (m: string) => tables.find(t => t.model === m)
   const rate = decimal(currency.rateToUsd, 'conversion rate', { positive: true }), toUsd = (n: bigint) => currency.code === 'USD' ? n : times(n, rate)
   const costs = new Map<string, bigint | null>()
