@@ -1,6 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { installation, parse } from '../api/harness.mjs'
+import { februaryCosts, monthEndWork, wipCsvSection, wipStart } from '../api/wip-fixture.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 async function command(page: Page, type: string, payload: object) {
   const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
@@ -69,4 +71,71 @@ test('FLOOR-003 six of ten complete, four handed on, two held and four backorder
   expect(final.output).toBe('0'); expect(final.scrap).toBe('0'); expect(final.status).toBe('released'); expect(final.requiredBy).toBe(day(10))
   expect(end.movements.filter((m: any) => m.documentId === work.id).map((m: any) => m.kind)).toEqual(['issue'])
   await page.setViewportSize({ width: 390, height: 900 }); await expect(row(1, 'Backordered')).toBeVisible()
+})
+
+test('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page }) => {
+  const h = await installation({ now: wipStart })
+  try {
+    const { accounts, work, issue } = await monthEndWork(h)
+    if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
+    await page.goto(process.env.LARDER_OPEN)
+    await page.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
+    if (new URL(page.url()).pathname === '/setup') {
+      await page.getByRole('checkbox').check()
+      await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
+      await page.waitForURL(u => u.pathname === '/app')
+    }
+    // Use the real browser app and the public HTTP doors of the dated,
+    // independently authenticated installation for the historical records.
+    await page.route(/\/api\/larder\/(?:state$|costing\/wip(?:\.csv)?\?)/, async route => {
+      const url = new URL(route.request().url())
+      const response = await h.request(url.pathname + url.search, { as: accounts.cookie })
+      const headers = Object.fromEntries([...response.headers].filter(([key]) => ['content-type', 'content-disposition'].includes(key)))
+      await route.fulfill({ status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) })
+    })
+    await page.goto(origin + '/app#handoff')
+    await page.reload()
+    await page.getByRole('navigation', { name: 'Cost reports' }).getByRole('link', { name: 'Work in progress', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Work in progress', exact: true })).toBeVisible()
+    const apply = async (from: string, to: string) => {
+      await page.getByLabel('From date').fill(from)
+      await page.getByLabel('To date').fill(to)
+      await page.getByLabel('Job', { exact: true }).selectOption(work.id)
+      await page.getByRole('button', { name: 'Apply report filters' }).click()
+    }
+    const totals = page.locator('section').filter({ has: page.getByRole('heading', { name: 'WIP roll-forward', exact: true }) }).locator('tbody td')
+    await apply('2026-01-01', '2026-01-31')
+    await expect(totals).toHaveText(['$0.00', '$45.00', '$0.00', '$0.00', '$45.00'])
+    await apply('2026-02-01', '2026-02-28')
+    await expect(totals).toHaveText(['$45.00', '$76.00', '$28.20', '$14.10', '$78.70'])
+    const [opening, additions, transfers, scrap, closing] = (await totals.allTextContents()).map(v => parse(v.replace('$', '')))
+    expect(opening + additions - transfers - scrap).toBe(closing)
+    const job = page.getByRole('row').filter({ has: page.getByRole('link', { name: work.reference, exact: true }) })
+    await expect(job.locator('td[data-label="Aging"]')).toContainText('28 days')
+    await job.getByText('Sources ' + work.reference, { exact: true }).click()
+    await expect(job.getByText('$30.00 hourly rate · $8.00 hourly burden · rate version 2').first()).toBeVisible()
+    await job.getByText('Opening balance transactions', { exact: true }).click()
+    await expect(job.getByText('$20.00 hourly rate · $5.00 hourly burden · rate version 1')).toBeVisible()
+    await expect(job.getByText('Movement ' + issue.id).first()).toBeVisible()
+    await expect(job.getByText('Lot STEEL-JAN').first()).toBeVisible()
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 })
+      expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await expect(job.getByText('Lot STEEL-JAN').first()).toBeVisible()
+    }
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('link', { name: 'Download this report CSV' }).click()
+    const download = await downloadPromise
+    const csv = await readFile((await download.path())!, 'utf8')
+    const [exported] = wipCsvSection(csv, 'totals')
+    expect(exported).toEqual(februaryCosts)
+    expect(parse(exported.openingCost) + parse(exported.additionsCost) - parse(exported.transfersCost) - parse(exported.writeOffCost)).toBe(closing)
+    expect(wipCsvSection(csv, 'openingTransactions')).toEqual(expect.arrayContaining([
+      expect.objectContaining({ movementIds: [issue.id] }),
+      expect.objectContaining({ labor: expect.objectContaining({ hourlyRate: '20', rateVersion: 1 }) }),
+    ]))
+  } finally {
+    await h.close()
+  }
 })

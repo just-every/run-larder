@@ -103,15 +103,17 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
 
 // Closed entries priced at the rate in force when each began; an unknown rate stays unknown.
 export function timeCosts(s: State) {
-  return s.timeEntries.filter(e => e.status === 'closed').map(e => {
-    const milliseconds = worked(e)
-    // The rate in force when the work began; a corrected start earlier than any retained rate uses the rate in force when the time was first clocked.
-    const priced = (at: string) => {
-      const calendar = s.laborCalendars.find(l => [...(l.history ?? []), l].filter((v: any) => (v.updatedAt ?? v.createdAt) <= at).sort((a: any, b: any) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) || b.version - a.version)[0]?.operatorIds.includes(e.operatorId))
-      return s.laborRates.filter(r => r.laborId === calendar?.id).flatMap(r => [...(r.history ?? []), r]).filter(r => (r.updatedAt ?? r.createdAt) <= at).sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) || b.version - a.version)[0]
-    }
-    const rate = priced(e.startedAt) ?? priced(e.createdAt)
-    const cost = (r: string) => format((BigInt(milliseconds) * decimal(r) + 1800000n) / 3600000n)
-    return { entryId: e.id, workOrderId: e.workOrderId, reference: e.reference, sequence: e.sequence, phase: e.phase, operatorId: e.operatorId, startedAt: e.startedAt, stoppedAt: e.stoppedAt, corrected: Boolean(e.corrected), rateId: rate?.id ?? null, rateVersion: rate?.version ?? null, activeMilliseconds: milliseconds, hours: format((BigInt(milliseconds) * SCALE + 1800000n) / 3600000n), hourlyRate: rate?.hourlyRate ?? null, burdenRate: rate?.burdenRate ?? null, laborCost: rate ? cost(rate.hourlyRate) : null, burdenCost: rate ? cost(rate.burdenRate) : null, currency: 'USD', basis: rate ? 'Clocked time minus recorded pauses at the retained rate in force at the entry start; costing evidence only, never payroll.' : 'No retained rate in force when the entry started; cost unknown.' }
-  })
+  return s.timeEntries.filter(e => e.status === 'closed').map(e => timeEntryCost(s, e))
+}
+
+export function timeEntryCost(s: State, e: Row) {
+  const milliseconds = worked(e)
+  // A corrected start earlier than any retained rate uses the rate in force when the time was first clocked.
+  const priced = (at: string) => {
+    const calendar = s.laborCalendars.find(l => [...(l.history ?? []), l].filter((v: any) => (v.updatedAt ?? v.createdAt) <= at).sort((a: any, b: any) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) || b.version - a.version)[0]?.operatorIds.includes(e.operatorId))
+    return s.laborRates.filter(r => r.laborId === calendar?.id).flatMap(r => [...(r.history ?? []), r]).filter(r => (r.updatedAt ?? r.createdAt) <= at).sort((a, b) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt) || b.version - a.version)[0]
+  }
+  const rate = priced(e.startedAt) ?? priced(e.createdAt)
+  const cost = (r: string) => format((BigInt(milliseconds) * decimal(r) + 1800000n) / 3600000n)
+  return { entryId: e.id, workOrderId: e.workOrderId, reference: e.reference, sequence: e.sequence, phase: e.phase, operatorId: e.operatorId, startedAt: e.startedAt, stoppedAt: e.stoppedAt, corrected: Boolean(e.corrected), rateId: rate?.id ?? null, rateVersion: rate?.version ?? null, activeMilliseconds: milliseconds, hours: format((BigInt(milliseconds) * SCALE + 1800000n) / 3600000n), hourlyRate: rate?.hourlyRate ?? null, burdenRate: rate?.burdenRate ?? null, laborCost: rate ? cost(rate.hourlyRate) : null, burdenCost: rate ? cost(rate.burdenRate) : null, currency: 'USD', basis: rate ? 'Clocked time minus recorded pauses at the retained rate in force at the entry start; costing evidence only, never payroll.' : 'No retained rate in force when the entry started; cost unknown.' }
 }
