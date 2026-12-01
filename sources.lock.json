@@ -1537,7 +1537,7 @@
       "executable": false
     },
     "scripts/reap-command.py": {
-      "sha256": "b3751353d7cdd9b5ee1211de8c46fc45b83263fdc46f9b7586919f143efbd9c4",
+      "sha256": "8f1162797540660370d936ff415b1be62c86f16db0b6182307be5455f1ed38a8",
       "executable": false
     },
     "scripts/verify-app.mjs": {

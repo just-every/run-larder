@@ -25,9 +25,13 @@ def main(argv):
     def forward(signum, _frame):
         if status is None:
             try:
-                os.kill(pid, signum)
+                os.killpg(pid, signum)
             except ProcessLookupError:
-                pass
+                # Before setsid the child does not have its own group yet.
+                try:
+                    os.kill(pid, signum)
+                except ProcessLookupError:
+                    pass
 
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(signum, forward)
