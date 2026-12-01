@@ -34,6 +34,28 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   const approvedPo = await h.command('po.approve', { poId: po.id, version: po.version })
   await h.command('po.confirm', { poId: po.id, version: approvedPo.version, supplierReference: 'synthetic-larder-921', source: 'phone', confirmedDate: '2026-10-28' })
   await h.command('receipt.create', { poId: po.id, supplierReference: 'synthetic-larder-921', lines: [{ lineId: po.lines[0].id, quantity: '1', locationId: w.store.id, lot: 'synthetic-larder-922', inspection: 'quarantine' }] })
+  const accepted = await h.command('receipt.create', { poId: po.id, supplierReference: 'synthetic-larder-921', lines: [{ lineId: po.lines[0].id, quantity: '1', locationId: w.loc.id, lot: 'synthetic-larder-freight-raw' }] })
+  let job = await h.command('wo.draft', { itemId: w.board.id, quantity: '1', requiredBy: '2026-10-30', reason: 'Build from the freight receipt' })
+  job = await h.command('wo.release', { workOrderId: job.id, version: job.version })
+  job = await h.command('wo.issue', { workOrderId: job.id, lines: [
+    { itemId: w.timber.id, locationId: w.loc.id, lotId: accepted.lines[0].lotId, quantity: '1' },
+    { itemId: w.oil.id, locationId: w.loc.id, quantity: '0.05' },
+  ] })
+  job = await h.command('wo.output', { workOrderId: job.id, version: job.version, locationId: w.loc.id, quantity: '1', lot: 'synthetic-larder-freight-finished' })
+  await h.command('wo.close', { workOrderId: job.id, version: job.version })
+  const currentPo = (await h.state()).purchaseOrders.find(x => x.id === po.id)
+  const draftFreight = await h.command('po.landed.prepare', {
+    poId: po.id, version: currentPo.version, reason: 'Carrier invoice traced to a finished lot', kind: 'freight', policy: 'quantity',
+    amount: '2.000001', reference: 'synthetic-larder-freight-invoice', sources: [{ movementId: accepted.lines[0].movementId }], evidence: evidence('Original carrier invoice'),
+  })
+  const freight = draftFreight.landedCharges[0]
+  const approvedFreight = (await h.command('po.landed.approve', {
+    poId: po.id, version: draftFreight.version, chargeId: freight.id, reason: 'Owner reviewed the exact freight allocation',
+  })).landedCharges[0]
+  assert.equal(approvedFreight.approval.ownerOverride, true)
+  assert.equal(approvedFreight.approval.inputVersion, freight.stateVersion)
+  assert.equal(approvedFreight.currency, 'USD')
+  assert.equal(approvedFreight.lines[0].finishedGoods[0].movementId, job.outputs[0].movementId)
   const late = (await h.state()).exceptions.find(x => x.key === `po-late:${po.id}`)
   assert.ok(late, 'Seed an ongoing late-supply exception')
   const note = 'Supplier rang: remaining delivery Friday'
@@ -73,7 +95,9 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   }
   const pending = await agent.run('proposal.prepare', { kind: plans[0][0], plan: plans[0][1], summary: 'Retained awaiting review', evidence: ['synthetic-larder-965'] })
   const eventJournal = await journal(h)
-  assert.deepEqual(eventJournal.events.map(e => e.type), ['shipment.dispatched', 'supplier.date-recorded', 'receipt.recorded'])
+  assert.deepEqual(eventJournal.events.map(e => e.type), [
+    'shipment.dispatched', 'supplier.date-recorded', 'receipt.recorded', 'receipt.recorded', 'material.usable', 'work.output-recorded', 'material.usable',
+  ])
   const outboundBeforeBackup = h.outboundCount()
   const nativePo = await agent.run('po.draft', { supplierId: w.supplier.id, expectedDate: '2026-11-04', reason: 'Retained native purchase', lines: [{ itemId: w.timber.id, quantity: '20', unitPrice: '9.5' }] })
   const nativePayload = { poId: nativePo.id, version: nativePo.version }
@@ -143,6 +167,10 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   await h.signInOwner()
   const after = await h.invariant(), restored = await businessArchive(h)
   assert.deepEqual(restored, archive, 'All persisted collections, commands, links and attachment digests round trip')
+  assert.deepEqual(after.purchaseOrders.find(x => x.id === po.id).landedCharges, [approvedFreight])
+  const freightLine = after.handoffs[0].lines.find(l => l.partyReference === approvedFreight.reference)
+  assert.equal(freightLine.amount, '2.000001')
+  assert.deepEqual(freightLine.sourceMovementIds, [accepted.lines[0].movementId, approvedFreight.lines[0].finishedGoods[0].issues[0].movementId, job.outputs[0].movementId])
   assert.deepEqual(await journal(h), eventJournal, 'Public installation backup preserves journal identities and cursors without re-emission')
   assert.equal(h.outboundCount(), outboundBeforeBackup + 1, 'Only the explicit fresh sign-in requested mail; restore has no provider effect')
   const { actor: oldActor, ...beforeBusiness } = before, { actor: newActor, ...afterBusiness } = after

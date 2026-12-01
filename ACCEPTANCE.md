@@ -784,7 +784,7 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 1. Allocate a late freight bill across partly consumed receipts, review stock, COGS and WIP adjustments and send approved correcting journals to the ledger.
 
 **Evidence.** `tests/api/flows.test.mjs` — “Late landed charges conserve quantity, value and weight allocations across receipts and direct COGS”; `tests/api/flows.test.mjs` — “BUY-005 late freight follows a receipt through a partly shipped batch into stock and COGS once”; `tests/browser/receiving.spec.ts` — “BUY-005 review a late freight bill from receipt to finished stock and shipments, then approve the two corrections”
-**Gap.** Native allocation and once-only handoff corrections include exact receipt-to-batch attribution and local finished-stock and shipped-COGS valuation. Remaining scope includes return and multistage production attribution, raw-stock and open-WIP valuation, complete CT decision-input rider coverage and correcting QBO/Xero journals with reconciliation/readback.
+**Gap.** Native allocation and once-only handoff corrections include exact receipt-to-batch attribution and local finished-stock and shipped-COGS valuation, including source-linked returns after approval. Remaining scope includes attribution for lots with earlier returns and multistage production, raw-stock and open-WIP valuation, complete CT decision-input rider coverage and correcting QBO/Xero journals with reconciliation/readback.
 
 #### BUY-006 — Supplier returns and credits
 

@@ -2409,6 +2409,8 @@ test('BUY-005 late freight follows a receipt through a partly shipped batch into
   const made = await h.command('item.save', { sku: 'synthetic-larder-finished-freight', name: 'Finished crate', kind: 'make', baseUnit: 'each' })
   const customer = await h.command('party.save', { name: 'Freight allocation customer', kind: 'customer' })
   const secondLocation = await h.command('location.save', { name: 'Freight allocation second dock' })
+  const scoped = await h.person('synthetic-larder-scoped-freight@example.test', 'accounts')
+  await h.command('member.scope', { operatorId: scoped.id, locations: [p.location.id] })
   await h.command('bom.revise', { itemId: made.id, components: [{ itemId: p.item.id, quantity: '2' }] })
   await zeroCostPolicy(h)
   const job = await costJob(h, made, p.location, '5', [{ itemId: p.item.id, locationId: p.location.id, quantity: '10', lotId: source.lotId }], '5', '0', 'FREIGHT-FINISHED')
@@ -2423,14 +2425,12 @@ test('BUY-005 late freight follows a receipt through a partly shipped batch into
     sh = await h.command('shipment.pack', { shipmentId: sh.id, version: sh.version, packages: 1 })
     return h.command('shipment.ship', { shipmentId: sh.id, version: sh.version, carrier: 'Collection' })
   }
-  const prepare = async () => {
-    const po = await accounts.run('po.landed.prepare', {
-      poId: p.po.id, version: (await p.current()).version, reason: 'Allocate the carrier bill', kind: 'freight',
-      policy: 'quantity', amount: '10.000001', reference: 'FREIGHT-FINISHED-1',
-      sources: [{ movementId: source.movementId }], evidence: evidence('Carrier bill'),
-    })
-    return po.landedCharges.at(-1)
-  }
+  const preparePayload = async () => ({
+    poId: p.po.id, version: (await p.current()).version, reason: 'Allocate the carrier bill', kind: 'freight',
+    policy: 'quantity', amount: '10.000001', reference: 'FREIGHT-FINISHED-1',
+    sources: [{ movementId: source.movementId }], evidence: evidence('Carrier bill'),
+  })
+  const prepare = async () => (await accounts.run('po.landed.prepare', await preparePayload())).landedCharges.at(-1)
   const approvePayload = async charge => ({ poId: p.po.id, version: (await p.current()).version, chargeId: charge.id, reason: 'Reviewed exact lot and shipment allocation' })
   const costs = async () => (await costReport(h, 'margins', `?orderId=${so.id}`, accounts.cookie)).rows[0].sources.map(x => x.cost)
 
@@ -2441,6 +2441,7 @@ test('BUY-005 late freight follows a receipt through a partly shipped batch into
   await h.command('transit.receive', { transferId: transfer.id, version: transfer.version, reason: 'Received after first shipment' })
   await h.command('transfer.create', { itemId: made.id, lotId: output.lotId, fromLocationId: secondLocation.id, toLocationId: p.location.id, quantity: '1', reason: 'Return to shipping dock' })
   await h.command('po.landed.approve', await approvePayload(stale), { error: 'STALE' })
+  await scoped.run('po.landed.prepare', await preparePayload(), { error: 'FORBIDDEN' })
   assert.deepEqual(await costs(), ['8'])
   const charge = await prepare()
   const before = await h.state()
@@ -2456,7 +2457,11 @@ test('BUY-005 late freight follows a receipt through a partly shipped batch into
   const payload = await approvePayload(charge), commandId = crypto.randomUUID()
   await accounts.run('po.landed.approve', payload, { error: 'FORBIDDEN' })
   const approved = await h.command('po.landed.approve', payload, { commandId })
-  assert.equal(approved.landedCharges.at(-1).status, 'approved')
+  const postedCharge = approved.landedCharges.at(-1)
+  assert.equal(postedCharge.status, 'approved')
+  assert.equal(postedCharge.by, accounts.id)
+  assert.equal(postedCharge.approval.ownerOverride, false)
+  assert.ok(!(await h.state(scoped.cookie)).purchaseOrders.some(po => po.id === p.po.id))
   assert.deepEqual(await h.command('po.landed.approve', payload, { commandId }), approved)
   await h.command('po.landed.approve', { ...payload, reason: 'Changed reason' }, { commandId, error: 'IDEMPOTENCY' })
   const after = await h.invariant()
@@ -2486,6 +2491,16 @@ test('BUY-005 late freight follows a receipt through a partly shipped batch into
   assert.deepEqual(final.movements.slice(0, before.movements.length), before.movements)
   assert.equal(final.movements.at(-1).unitCost, '4')
   assert.equal(final.positions.some(x => x.lotId === output.lotId), false)
+
+  const returned = await h.command('return.receive', {
+    orderId: so.id, lineId: so.lines[0].id, quantity: '2', locationId: p.location.id,
+    disposition: 'restock', reason: 'Return the first shipment after the second has left',
+  })
+  assert.equal(returned.sources[0].shipmentMovementId, first.lines[0].movementIds[0])
+  assert.deepEqual(await costs(), ['12.000001', '-12.000001', '18'])
+  assert.equal((await quote()).lines[0].quotedUnitCost, '6.000001')
+  await h.command('movement.reverse', { documentKind: 'returns', documentId: returned.id, reason: 'Correct the returned quantity' })
+  assert.deepEqual(await costs(), ['12.000001', '-12.000001', '12.000001', '18'])
 })
 
 test('Supplier financial state and original evidence obey live cost restrictions', async t => {

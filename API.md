@@ -1127,9 +1127,11 @@ default awaiting ct approval; the contract gaps remain partial.
   Missing batch evidence, ambiguous scrap, further production consumption and
   unsupported return attribution refuse with `LANDED_TRACE`.
 - `po.landed.approve` (owner) takes `chargeId`, requiring unchanged state since
-  preparation. Approved finished-goods shares add to the lot's financial
-  valuation and shipped cost. The approved charge retains the correction
-  separately from the original movements and production valuation.
+  preparation. The charge records its currency, and approval records the
+  reviewed state version and whether the owner also prepared it. Approved
+  finished-goods shares add to the lot's reported value and shipped cost.
+  A subsequent return restores the associated share of freight from its
+  source shipment, and a reversal negates the freight from its source movement.
 
 Approved credits and landed charges enter the existing accountant handoff once.
 Each line retains `purchasingCorrectionIds` and `sourceMovementIds`; quantities

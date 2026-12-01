@@ -59,30 +59,74 @@ export function residualAt(residual: bigint, balance: bigint, quantity: bigint) 
     abs = value < 0n ? -value : value
   return quantity ? sign * ((abs + quantity / 2n) / quantity) : 0n
 }
+
+type ShipmentFreight = { quantity: bigint; amount: bigint; returnedQuantity: bigint; returnedAmount: bigint }
+
+// Internal legs offset even while other units ship. Returns instead restore
+// their exact shipment's freight, and reversals negate the original posting.
+// After a stock addition, use the resulting on-hand value for later outflows.
+function landedMovementAmount(s: State, movement: Movement, value: FinishedLandedValue) {
+  const charge = decimal(value.amount, 'landed amount', { signed: true })
+  const quantity = decimal(value.quantity)
+  if (isLandedInternal(movement.kind)) return landedShare(charge, movement.quantity, quantity)
+
+  let stock = 0n, freight = 0n, basisQuantity = 0n, basisFreight = 0n
+  const posted = new Map<string, bigint>()
+  const shipments = new Map<string, ShipmentFreight>()
+  const returns = new Map<string, ShipmentFreight>()
+  for (const m of s.movements) {
+    if (m.sequence > movement.sequence) break
+    if (m.itemId !== movement.itemId || m.lotId !== movement.lotId || isLandedInternal(m.kind)) continue
+    const remaining = stock + m.quantity
+    let amount = 0n
+    if (m.id === value.movementId) {
+      amount = charge
+    } else if (m.reversesId && posted.has(m.reversesId)) {
+      amount = -posted.get(m.reversesId)!
+      const source = returns.get(m.reversesId)
+      if (source) {
+        source.returnedQuantity += m.quantity
+        source.returnedAmount += amount
+      }
+    } else if (m.documentKind === 'returns') {
+      const sourceId = s.returns.find(r => r.id === m.documentId)?.sources?.find((r: any) => r.returnMovementId === m.id)?.shipmentMovementId
+      const source = shipments.get(sourceId)
+      if (source) {
+        source.returnedQuantity += m.quantity
+        amount = landedShare(source.amount, source.returnedQuantity, source.quantity) - source.returnedAmount
+        source.returnedAmount += amount
+        returns.set(m.id, source)
+      }
+    } else if (m.quantity < 0n && basisQuantity > 0n) {
+      amount = landedShare(basisFreight, remaining, basisQuantity) - freight
+    }
+    if (m.kind === 'shipment') shipments.set(m.id, { quantity: -m.quantity, amount: -amount, returnedQuantity: 0n, returnedAmount: 0n })
+    posted.set(m.id, amount)
+    stock = remaining
+    freight += amount
+    if (m.quantity > 0n || m.reversesId) {
+      basisQuantity = stock
+      basisFreight = freight
+    }
+    if (m.id === movement.id) return amount
+  }
+  return 0n
+}
+
 export function valuedAmount(s: State, m: Movement, { landed = true } = {}): bigint {
   const value = line(s, m)
   const additions = landed ? landedValues(s, m) : []
-  if (!value && !additions.length) return times(m.quantity, m.unitCost)
-  let before = 0n, landedBefore = 0n
-  for (const prior of s.movements) {
-    if (prior.sequence >= m.sequence) break
-    if (prior.itemId !== m.itemId || prior.lotId !== m.lotId) continue
-    before += prior.quantity
-    if (additions.length && !isLandedInternal(prior.kind)) landedBefore += prior.quantity
-  }
   let amount = times(m.quantity, m.unitCost)
   if (value) {
+    let before = 0n
+    for (const prior of s.movements) {
+      if (prior.sequence >= m.sequence) break
+      if (prior.itemId === m.itemId && prior.lotId === m.lotId) before += prior.quantity
+    }
     const residual = decimal(value.roundingResidual ?? '0', 'rounding residual', { signed: true })
     const quantity = decimal(value.quantity)
     amount = times(m.quantity, decimal(value.unitCost)) + residualAt(residual, before + m.quantity, quantity) - residualAt(residual, before, quantity)
   }
-  // Internal legs offset at the same rate even when another location ships
-  // while stock is in transit. Only net consumption affects the COGS split.
-  const internal = isLandedInternal(m.kind)
-  for (const v of additions) {
-    const charge = decimal(v.amount, 'landed amount', { signed: true }), quantity = decimal(v.quantity)
-    amount += internal ? landedShare(charge, m.quantity, quantity)
-      : landedShare(charge, landedBefore + m.quantity, quantity) - landedShare(charge, landedBefore, quantity)
-  }
+  for (const addition of additions) amount += landedMovementAmount(s, m, addition)
   return amount
 }

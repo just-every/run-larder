@@ -63,11 +63,13 @@ export function PurchaseAccounting({ larder, po }: { larder: Larder; po: Rec }) 
         <Choose label="Charge kind" name="kind" options={choices(['freight', 'duty', 'insurance', 'handling'])} /><Choose label="Allocation basis" name="policy" options={choices(['quantity', 'value', 'weight'])} /><Field label="Signed charge amount" name="amount" inputMode="decimal" /><Field label="Charge reference" name="reference" /><Choose label="Corrects approved charge" name="correctsId" required={false} options={(po.landedCharges ?? []).filter((c: any) => c.status === 'approved').map((c: any) => ({ value: c.id, label: c.reference }))} />
         {sources.map(l => <div className="line" key={l.movementId}><label><input type="checkbox" name={`source.${l.movementId}`} /> {label(l)}</label><Field label={`Supplied weight for ${label(l)}`} name={`weight.${l.movementId}`} inputMode="decimal" required={false} /></div>)}<DecisionFields />
       </Form></details>}
-      {(po.landedCharges ?? []).map((charge: any) => <section aria-label={`Allocation ${charge.reference}`} key={charge.id}><h3>{charge.reference} · {charge.status}</h3><p>{charge.kind} · {charge.policy} · {po.currency} {charge.amount}</p><p>Cumulative shares are truncated to six decimal places. The last share receives the remainder.</p>
+      {(po.landedCharges ?? []).map((charge: any) => <section aria-label={`Allocation ${charge.reference}`} key={charge.id}><h3>{charge.reference} · {charge.status}</h3><p>{charge.kind} · {charge.policy} · {charge.currency ?? po.currency} {charge.amount}</p><p>Cumulative shares are truncated to six decimal places. The last share receives the remainder.</p>
         <Table head={['Receipt lot', 'Allocated', 'Stock', 'Shipped COGS', 'Open WIP']}>{charge.lines.map((l: any) => <tr key={l.movementId}><td>{byId(s, 'lots', l.lotId)?.code}</td><td>{l.amount}</td><td>{l.stock}</td><td>{l.cogs}</td><td>{l.wip}</td></tr>)}</Table>
         {charge.lines.filter((l: any) => l.finishedGoods?.length).map((l: any) => <FinishedGoodsAllocation key={l.movementId} s={s} lotId={l.lotId} outputs={l.finishedGoods} />)}
         <Details label="Allocation evidence and decision" value={charge} s={s} />
-        {owner && charge.status === 'draft' && <Form submit="Approve exact allocation" busy={larder.busy} onSubmit={d => run('po.landed.approve', d, { chargeId: charge.id })}><Field label="Approval reason" name="reason" /></Form>}
+        {charge.status === 'draft' && (charge.stateVersion !== s.version
+          ? <p>Stock or financial records changed. Prepare a fresh allocation for approval.</p>
+          : owner && <Form submit="Approve exact allocation" busy={larder.busy} onSubmit={d => run('po.landed.approve', d, { chargeId: charge.id })}><Field label="Approval reason" name="reason" /></Form>)}
       </section>)}
     </Card>
     <Card title="Supplier invoices">

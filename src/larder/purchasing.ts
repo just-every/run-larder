@@ -337,7 +337,7 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
       const through = amount * cumulative / total, allocation = through - assigned; assigned = through
       return { movementId: movement.id, itemId: movement.itemId, lotId: movement.lotId, weight: format(weight), quantity: format(movement.quantity), amount: format(allocation), ...traceLandedCost(c.s, movement, allocation) }
     })
-    charges.push({ ...stamp(), kind: oneOf(p.kind, ['freight', 'duty', 'insurance', 'handling'] as const, 'charge kind'), policy, amount: format(amount), reference: text(p.reference, 'charge reference', 120), evidence: attach(c, p.evidence), correctsId: p.correctsId ?? '', lines, stateVersion: c.s.version + 1, status: 'draft' })
+    charges.push({ ...stamp(), kind: oneOf(p.kind, ['freight', 'duty', 'insurance', 'handling'] as const, 'charge kind'), policy, currency: po.currency, amount: format(amount), reference: text(p.reference, 'charge reference', 120), evidence: attach(c, p.evidence), correctsId: p.correctsId ?? '', lines, stateVersion: c.s.version + 1, status: 'draft' })
     return saved()
   }
   if (type === 'po.landed.approve') {
@@ -347,7 +347,7 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     if (c.s.purchaseOrders.some(o => o.supplierId === po.supplierId && (o.landedCharges ?? []).some((x: any) => x.status === 'approved' && x.reference === charge.reference))) fail('DUPLICATE_CHARGE', 'That supplier charge is already approved.')
     if (charge.stateVersion !== c.s.version) fail('STALE', 'Stock or financial records changed; prepare a fresh allocation.')
     c.preparedBy = charge.by
-    Object.assign(charge, { status: 'approved', approval: stamp() })
+    Object.assign(charge, { status: 'approved', approval: { ...stamp(), inputVersion: charge.stateVersion, ownerOverride: charge.by === c.actor.id } })
     return saved()
   }
   return fail('COMMAND', 'Unknown purchasing accounting command.')
