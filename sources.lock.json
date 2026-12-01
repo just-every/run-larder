@@ -5413,7 +5413,7 @@
       "executable": false
     },
     "tests/browser/customization.spec.ts": {
-      "sha256": "9f2828b6deef81f1069682ca97fe196f1cbc401312d97805655fe6ce128315bc",
+      "sha256": "80d3facc308204fa29e99f1c0784cddb4a6cdf233686016491002f2e1b014172",
       "executable": false
     },
     "tests/browser/cutover.spec.ts": {

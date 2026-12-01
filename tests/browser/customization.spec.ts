@@ -1,6 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import branding from '../../src/branding.json'
-import { customization } from '../../src/larder/customization'
+import { readFileSync } from 'node:fs'
+
+const branding: { name: string; primaryColor: string; todayHeading?: string } =
+  JSON.parse(readFileSync(new URL('../../src/branding.json', import.meta.url), 'utf8'))
+const customization: typeof import('../../src/larder/customization').customization =
+  JSON.parse(readFileSync(new URL('../../src/larder/customization.json', import.meta.url), 'utf8'))
 
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 
@@ -40,7 +44,7 @@ test('LARDER-001 LARDER-008 LARDER-013 installed brand, contact category and rec
     await page.waitForURL(url => url.pathname === '/app')
   }
   await page.goto(origin + '/app#today')
-  const today = 'todayHeading' in branding ? String(branding.todayHeading) : 'What needs attention'
+  const today = branding.todayHeading ?? 'What needs attention'
   await expect(page.getByRole('heading', { name: today, exact: true })).toBeVisible()
   await expect(page.locator('.wordmark')).toContainText(branding.name)
   await expect.poll(() => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim().toLowerCase())).toBe(branding.primaryColor.toLowerCase())
