@@ -33,8 +33,12 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     { name: 'purchase order', heading: 'Purchase order email', url: `#make/po/${po.id}`, email: supplier.email },
   ]) {
     await page.setViewportSize({ width: name === 'quote' ? 1440 : 390, height: 1000 })
-    await page.goto(origin + '/app' + url)
-    await page.reload()
+    const openOrder = async () => {
+      await page.reload()
+      await expect(page.getByRole('navigation', { name: 'Larder' })).toBeVisible()
+      await page.evaluate(route => { window.location.hash = route }, url)
+    }
+    await openOrder()
     const review = page.getByRole('button', { name: `Review ${name} email`, exact: true })
     const send = page.getByRole('button', { name: `Send ${name}`, exact: true })
     if (name === 'purchase order') {
@@ -55,7 +59,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     await send.click()
     await expect(page.getByText('Captured in local outbox')).toBeVisible()
     await expect(page.getByRole('link', { name: `Download reviewed ${name}` })).toBeVisible()
-    await page.reload()
+    await openOrder()
     await expect(page.getByText('Captured in local outbox')).toBeVisible()
     await review.click()
     await expect(page.getByText('Check the email history for this document version.')).toBeVisible()
