@@ -1328,20 +1328,32 @@ handoff CSV rows leave `unit_amount` empty and retain `customer_unit_amount`,
 `customer_amount`, `customer_currency` and `usd_per_customer_unit` alongside the
 authoritative USD `amount`.
 
-`so.invoice` takes only `{orderId, version}`. An unscoped owner, manager or
-accounts person records all uninvoiced posted shipment movements and their
-corrections as an immutable local invoice in the order's `invoices` history.
-An unshipped order, a stale version, a second invoice of the same sources or
-caller-supplied amounts is refused. Ordinary command replay returns the same
-invoice, subject to current financial authority and scope. These records send
-nothing and do not establish provider acceptance, settlement or tax compliance;
-connected invoicing and payments remain DEMAND-007's separate obligations.
+`so.invoice` requires an unscoped owner, manager or accounts person. Send
+`{orderId, version}` to record all remaining posted shipment quantities and
+corrections, or add `lines: [{lineId, quantity}]` to record only the given
+base-unit quantities. Selection exceeding shipped, uninvoiced quantity fails
+with `INVOICE_EXCEEDS`. Each invoice line retains its shipment movement ID.
+Slices of a movement divide its issued cents by cumulative quantity, so the
+last slice reconciles to the original movement total.
+
+Send `{orders: [{orderId, version}]}` for Invoice all across up to 100 distinct
+orders. The command returns `invoices` with exactly one local invoice per
+selected order. Every order version and eligible source is checked in one
+atomic write. A stale or ineligible order refuses the whole request. Replay
+with the same command identity and content returns the original invoice or
+bulk outcome under current authority. Each document is retained in its order's
+`invoices` history. These are local records for shipped quantities and posted
+corrections. Provider invoicing and payment readback remain open in DEMAND-007.
 
 Handoff USD amounts, recognized margin revenue and local invoices use the same
 movement allocations. State exposes `salesMoney` for CAD orders with customer
 and USD quoted, net shipped and invoiced totals. Native order amounts label
 both currencies; exports preserve the customer-currency declaration, recorded
 rate, source movements and local invoices. Restoring those records is inert.
+State also exposes `salesInvoices` by order ID, with local invoice status,
+per-line invoiced and available shipped quantities, and Invoice all eligibility.
+Full coverage compares invoiced shipments still in effect with the order's
+uncancelled quantity on each line.
 
 ### Native member scope classification
 

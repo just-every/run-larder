@@ -1,6 +1,6 @@
 import { averageCost } from './stock'
-import { saleCurrency, saleAllocations } from './sales-money'
-import { cents } from './decimal'
+import { saleCurrency } from './sales-money'
+import { invoiceSales } from './sales-invoicing'
 // Quotes, confirmed orders, atomic reservation, pick/pack/ship and cancellation.
 import { assertLotNotHeld } from './quality'
 import { approvedCertificates } from './certificate-policy'
@@ -72,15 +72,7 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
     }
     case 'so.invoice': {
       allow(c, ['manager', 'accounts'])
-      if (Object.keys(p).some(key => !['orderId', 'version'].includes(key))) fail('INPUT', 'Invoice amounts and sources are computed from posted shipment movements; send only the order and its version.')
-      const order = get(c.s, 'salesOrders', p.orderId, 'order'); fresh(order, p.version)
-      const used = new Set((order.invoices ?? []).flatMap((invoice: any) => invoice.lines.map((line: any) => line.movementId)))
-      const lines = [...saleAllocations(c.s).values()].filter(line => line.orderId === order.id && !used.has(line.movementId))
-      if (!lines.length) fail('NOTHING_TO_INVOICE', 'No uninvoiced shipped quantity or posted correction is available.')
-      const total = (key: 'amount' | 'usdAmount') => cents(lines.reduce((n, line) => n + decimal(line[key], 'invoice amount', { signed: true }), 0n))
-      const invoice = { id: newId(), version: 1, reference: `${order.reference}-INV-${(order.invoices ?? []).length + 1}`, currency: order.currency ?? 'USD', usdRate: order.usdRate ?? '1', rateDate: order.rateDate ?? null, rateReference: order.rateReference ?? '', lines, amount: total('amount'), usdAmount: total('usdAmount'), createdAt: c.now, createdBy: c.actor.id, status: 'recorded locally; not sent or posted to external books' }
-      bump(order, { invoices: [...(order.invoices ?? []), invoice] })
-      return invoice as Row
+      return invoiceSales(c, p)
     }
     case 'so.reserve': {
       allow(c, ['manager', 'sales', 'warehouse'])

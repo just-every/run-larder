@@ -3,7 +3,7 @@ import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
 import { ScanPanel } from './scan'
 import { serialHint, serialTracked } from './serials'
-import { useState } from 'react'
+import { useState, type ChangeEvent } from 'react'
 import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, options, readLines, text } from './controls'
@@ -13,23 +13,52 @@ import { ConfigurationNote, ConfigureQuote } from './configure'
 import { FefoPick } from './lot-expiry'
 import { OrderChanges } from './order-changes'
 import { commercialValue } from './order-value'
-import { OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
+import { invoiceStatuses, salesInvoice, OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
 
 const reservedFor = (s: LarderState, orderId: string, lineId: string) => plus(...rows(s, 'reservations').filter(r => r.demandId === orderId && r.lineId === lineId).map(r => r.quantity))
 const openOf = (l: any) => minus(minus(l.quantity, l.shipped), l.cancelled)
 const statusTone = (status: string) => status === 'confirmed' || status === 'shipped' ? 'good' : status === 'part shipped' ? 'warn' : status === 'cancelled' ? 'bad' : 'neutral'
 
+const invoiceKey = (order: Rec) => `${order.id}:${order.version}`
+const mayInvoice = (s: LarderState) => {
+  const scope = s.actor.scope
+  return can(s, ['manager', 'accounts']) && !scope?.costs && scope?.locations == null
+}
+
+function InvoiceStatus({ status }: { status?: string }) {
+  return <Chip tone={status === 'Invoiced' ? 'good' : status === 'Partially invoiced' ? 'warn' : 'neutral'}>{status ?? 'Restricted'}</Chip>
+}
+
 export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   const s = larder.state!
   const statuses = useOrderStatusList(s, 'sales')
+  const [invoiceFilter, setInvoiceFilter] = useState('all'), [selectedOrders, setSelectedOrders] = useState<string[]>([])
   const order = id ? byId(s, 'salesOrders', id) : undefined
-  if (order) return <OrderWorkspace larder={larder} order={order} />
-  const list = statuses.list(rows(s, 'salesOrders'))
+  if (order) return <OrderWorkspace key={order.id} larder={larder} order={order} />
+  const list = statuses.list(rows(s, 'salesOrders')).filter(o => invoiceFilter === 'all' || salesInvoice(s, o.id)?.status === invoiceFilter)
+  const eligible = (o: Rec) => mayInvoice(s) && salesInvoice(s, o.id)?.canInvoiceAll === true
+  const selected = list.filter(o => eligible(o) && selectedOrders.includes(invoiceKey(o)))
+  async function invoiceAll() {
+    if (await larder.run('so.invoice', { orders: selected.map(o => ({ orderId: o.id, version: o.version })) })) setSelectedOrders([])
+  }
   return <div className="page">
     <header className="page-head"><p className="eyebrow">Orders</p><h1>Sales orders</h1></header>
     <WavePicking larder={larder} />
-    <Card title="Open and recent orders">{statuses.controls}{list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or move open orders in from Odoo.'}</Empty> :
-      <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Value']} numeric={[5]}>{list.map(o => <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td><td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>)}</Table>}
+    <Card title="Open and recent orders">{statuses.controls}
+      <div className="form-grid">
+        <Choose label="Invoice status" name="invoice-status" value={invoiceFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => { setInvoiceFilter(e.target.value || 'all'); setSelectedOrders([]) }} options={[{ value: 'all', label: 'All invoice statuses' }, ...invoiceStatuses.map(value => ({ value, label: value }))]} />
+      </div>
+      {list.some(eligible) && <div className="form-actions">
+        <button type="button" className="button" disabled={larder.busy || !selected.length} onClick={invoiceAll}>Invoice all</button>
+        <small className="muted">{selected.length ? `${selected.length} selected · ` : ''}Records a local invoice for each selected order.</small>
+      </div>}
+      {list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or move open orders in from Odoo.'}</Empty> :
+        <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Invoice status', 'Value']} numeric={[6]}>{list.map(o => {
+          const key = invoiceKey(o), checked = selectedOrders.includes(key)
+          return <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
+            <td><InvoiceStatus status={salesInvoice(s, o.id)?.status} />{eligible(o) && <label><input type="checkbox" checked={checked} disabled={larder.busy || (!checked && selected.length >= 100)} onChange={e => setSelectedOrders(e.target.checked ? [...selectedOrders, key] : selectedOrders.filter(id => id !== key))} /> Invoice {o.reference}</label>}</td>
+            <td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>
+        })}</Table>}
     </Card>
     {can(s, ['manager', 'sales']) && <Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
       <Choose label="Customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), r => r.name)} />
@@ -41,6 +70,27 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   </div>
 }
 
+function OrderInvoices({ larder, order }: { larder: Larder; order: Rec }) {
+  const s = larder.state!, summary = salesInvoice(s, order.id)
+  const lines = (order.lines as { id: string; itemId: string }[]).map((line, i) => ({
+    ...line, number: i + 1, available: summary?.lines?.find(l => l.lineId === line.id)?.available,
+  })).filter(line => positive(line.available))
+  const target = { orderId: order.id, version: order.version }
+  return <Card title="Invoices">
+    <InvoiceStatus status={summary?.status} />
+    {mayInvoice(s) && summary?.canInvoiceAll === true && <>
+      <p className="muted">Invoices are recorded locally from posted shipments.</p>
+      <button type="button" className="button" disabled={larder.busy} onClick={() => larder.run('so.invoice', target)}>Invoice all</button>
+      {!!lines.length && <details>
+        <summary>Invoice some…</summary>
+        <Form submit="Record selected quantities" busy={larder.busy} onSubmit={d => larder.run('so.invoice', { ...target, lines: lines.map(line => ({ lineId: line.id, quantity: text(d, line.id) })).filter(line => line.quantity && !isZero(line.quantity)) })}>
+          {lines.map(line => <Field key={line.id} label={`Line ${line.number}: ${itemName(s, line.itemId)} invoice quantity`} name={line.id} inputMode="decimal" required={false} hint={`${qty(line.available)} ${unitLabel(unitOf(s, line.itemId))} available to invoice`} />)}
+        </Form>
+      </details>}
+    </>}
+    {!!order.invoices?.length && <details><summary>Local invoice history</summary><ul>{order.invoices.map((invoice: any) => <li key={invoice.id}>{invoice.reference} · {invoice.currency} {money(invoice.amount).replace('$', '')}{invoice.currency !== 'USD' && ` · USD ${money(invoice.usdAmount).replace('$', '')}`} · {day(invoice.createdAt)}</li>)}</ul></details>}
+  </Card>
+}
 
 function Availability({ s, itemId, larder, order }: { s: LarderState; itemId: string; larder: Larder; order: Rec }) {
   const a = s.availability.find((x: any) => x.itemId === itemId), item = byId(s, 'items', itemId)
@@ -85,7 +135,6 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
           <p>{commercialValue(s, order)} · Recorded rate {order.usdRate} USD per {order.currency} on {day(order.rateDate)}</p>
           <p>Net shipped: {order.currency} {money(s.salesMoney?.[order.id]?.netAmount).replace('$', '')} · USD {money(s.salesMoney?.[order.id]?.netUsdAmount).replace('$', '')}</p>
           <p>Locally invoiced: {order.currency} {money(s.salesMoney?.[order.id]?.invoicedAmount).replace('$', '')} · USD {money(s.salesMoney?.[order.id]?.invoicedUsdAmount).replace('$', '')}. External books and delivery are separate.</p>
-          {!!order.invoices?.length && <details><summary>Local invoice history</summary><ul>{order.invoices.map((invoice: any) => <li key={invoice.id}>{invoice.reference}: {invoice.currency} {money(invoice.amount).replace('$', '')} · USD {money(invoice.usdAmount).replace('$', '')} · {day(invoice.createdAt)}</li>)}</ul></details>}
         </>}
         <Table head={['Product', 'Ordered', 'Reserved', 'Shipped', 'Short']} numeric={[1, 2, 3, 4]} stack={false}>{order.lines.map((l: any) => {
           const reserved = reservedFor(s, order.id, l.id), short = order.status === 'quote' ? '0' : minus(openOf(l), reserved)
@@ -101,6 +150,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
       {open && reservations.length > 0 && <footer className="action-bar"><div><strong>{order.reference}</strong><p><span>{partyName(s, order.customerId)}</span><small>Promised {day(order.promiseDate)} · {qty(plus(...reservations.map(r => r.quantity)))} reserved</small></p></div><a className="button primary" href="#pick">Continue to pick &amp; pack →</a></footer>}
       <NeedsList larder={larder} compact />
     </div>
+    <OrderInvoices larder={larder} order={order} />
     <QuoteReview larder={larder} order={order} />
     <OrderChanges larder={larder} order={order} />
     <div className="split">

@@ -36,7 +36,21 @@ If stock arrives later, press **Reserve stock** again. If the line is short, **D
 
 The order shows **Part shipped** until every line has gone, then **Shipped**. Each shipment is a line for your accountant's invoice in the next [handoff batch](handoff.md).
 
-## 4. Changes and returns
+## 4. Record invoices
+
+In **Invoices** on the order, select **Invoice some…** and enter the quantities
+to invoice in the units shown. The form shows what is available from posted
+shipments. **Invoice all** records the remaining shipped quantities and any
+outstanding corrections. Recorded documents appear under **Local invoice
+history**.
+
+On **Sales orders**, check each order to include and select **Invoice all** to
+record one invoice for each selected order. Use **Invoice status** to filter
+the list and **SO sort** to sort by invoice status. **Partially invoiced** means
+some of the order has been invoiced and the rest is still outstanding. These
+invoices are local records.
+
+## 5. Changes and returns
 
 Under **Changes and returns** on the order:
 
