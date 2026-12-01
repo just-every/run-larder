@@ -156,7 +156,8 @@ function RecallLineActions({ larder, line, recallInput, editable, busy }: {
     <Field label="Destruction record" name="note" maxLength={400} />
     {fileInput('Destruction evidence', 'evidence', true)}
   </>
-  if (!line.returns.length && !line.customerDestructions.length && !(editable && line.canDestroyAtCustomer)) return null
+  const canRecordCustomerDestruction = editable && line.customerDestructionAvailable !== '0'
+  if (!line.returns.length && !line.customerDestructions.length && !canRecordCustomerDestruction) return null
   return <details>
     <summary>Returns and destruction · {itemName(s, line.itemId)} · {byId(s, 'lots', line.lotId)?.code}</summary>
     {line.returns.map(ret => <section key={ret.movementId ?? ret.returnId} aria-label={`Return ${ret.reference}`}>
@@ -166,10 +167,10 @@ function RecallLineActions({ larder, line, recallInput, editable, busy }: {
         ...shipmentInput, returnMovementId: ret.movementId, note: text(d, 'note'),
       })}><Field label="Return link note" name="note" maxLength={400} /></Form>}
       {ret.destructions.map(d => <p key={d.id}>Destroyed after return · {d.quantity} {line.unit} · {d.note} · {d.byName} · {when(d.at)} <RecallEvidence files={d.evidence} /></p>)}
-      {editable && ret.inQuarantine !== '0' && <Form title={`Destroy from ${ret.reference}`} submit="Record returned stock destruction" busy={busy} onSubmit={d => recordDestruction(d, ret.movementId)}>{destructionFields()}</Form>}
+      {editable && ret.inQuarantine !== '0' && <Form title={`Destroy from ${ret.reference}`} submit="Record returned stock destruction" busy={busy} note={`Remaining on this receipt in quarantine · ${ret.inQuarantine} ${line.unit}`} onSubmit={d => recordDestruction(d, ret.movementId)}>{destructionFields()}</Form>}
     </section>)}
     {line.customerDestructions.map(d => <p key={d.id}>Destroyed at customer · {d.quantity} {line.unit} · {d.note} · {d.byName} · {when(d.at)} <RecallEvidence files={d.evidence} /></p>)}
-    {editable && line.canDestroyAtCustomer && <Form title="Destruction at customer" submit="Record customer destruction" busy={busy} onSubmit={d => recordDestruction(d)}>{destructionFields()}</Form>}
+    {canRecordCustomerDestruction && <Form title="Destruction at customer" submit="Record customer destruction" busy={busy} note={`Quantity eligible for customer destruction · ${line.customerDestructionAvailable} ${line.unit}`} onSubmit={d => recordDestruction(d)}>{destructionFields()}</Form>}
   </details>
 }
 

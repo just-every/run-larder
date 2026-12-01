@@ -250,7 +250,8 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   }
   const first = await dispatch('A', '3'), second = await dispatch('B', '2')
   await page.setViewportSize({ width: 1440, height: 1000 })
-  await open(page, 'make/quality')
+  await open(page, 'make')
+  await page.getByRole('link', { name: 'Quality', exact: true }).click()
   const workspace = card(page, 'Recall workspace')
   await workspace.getByText('Open a source-lot recall', { exact: true }).click()
   await workspace.getByLabel('Source lot', { exact: true }).selectOption(source.id)

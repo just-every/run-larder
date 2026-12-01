@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "fe3891267f0ff71d243b4b4e5022a120fe5e5849a9577f697ccce494fbd3f521",
+      "sha256": "54824b08cc9ede65e4f38a5c5cf8ad32d4b3be7e241fa90f4e33af498c08eaf6",
       "executable": false
     },
     "base-copies.json": {
@@ -2225,7 +2225,7 @@
       "executable": false
     },
     "src/larder/recall.ts": {
-      "sha256": "5d80771bc9935f6803681d10e47f2f5245c1c99da37fd92bdefd7bc60c8b377d",
+      "sha256": "ffa684edbe69a7062bb2c33b34328fa7550dfc6d3554dd9bc825f4b1a3c8c31d",
       "executable": false
     },
     "src/larder/receipt-job-allocation.ts": {
@@ -2369,7 +2369,7 @@
       "executable": false
     },
     "src/larder/stock.ts": {
-      "sha256": "93884859d9ac666597f9e5a08ff3be459a01d9c9aa8f4b698c0119750042eed0",
+      "sha256": "b544be4cf75cf5becff7e3fdba9f191655713d0e5df9b92440794ff2938a50ee",
       "executable": false
     },
     "src/larder/storage.ts": {
@@ -4961,7 +4961,7 @@
       "executable": false
     },
     "src/ui/make.tsx": {
-      "sha256": "5f4186d623753cf3f0735edaeb8229552ecb1f4d522828b0bfbb38036b3602d4",
+      "sha256": "15a75744569f08caa4a4b62875836a7128118955bacfe6d80991a63e6b61df62",
       "executable": false
     },
     "src/ui/more.tsx": {
@@ -5009,7 +5009,7 @@
       "executable": false
     },
     "src/ui/quality.tsx": {
-      "sha256": "7283627a4556914adfe26de1cbfc94fb62bf39207619878a9f1de08ae37aaffa",
+      "sha256": "d2975b38ce03425520572af2c3c0dfa9c5c698883406e5ae274893cdebd59737",
       "executable": false
     },
     "src/ui/quote-review.tsx": {
@@ -5305,7 +5305,7 @@
       "executable": false
     },
     "tests/api/quality.test.mjs": {
-      "sha256": "450e595cacdedf8ef564b0518e1fdd01ee20fba1a887929ef4652ff8bc0e03b6",
+      "sha256": "06a6af6150dd0f78c8453ca68062071287eeb06d06b3af0b72c90fcf1edda1f0",
       "executable": false
     },
     "tests/api/receiving.test.mjs": {
@@ -5449,7 +5449,7 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "629d0a57850499a8a63428c46fe14267e12c993b55bd83625c0c07bf8d8e6690",
+      "sha256": "38377086e3085cc362e5cdbdbfb313a6f4239f87a36595909fc3e05fb1713f9f",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {

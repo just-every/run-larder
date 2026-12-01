@@ -293,6 +293,7 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   const agent = await h.person('recall-agent@example.test', 'agent')
   const location = await h.command('location.save', { name: 'Recall shelf' })
   const safeLocation = await h.command('location.save', { name: 'Unaffected shelf' })
+  const returnLocation = await h.command('location.save', { name: 'Returns bay' })
   const raw = await h.command('item.save', { sku: 'RECALL-ING', name: 'Ingredient', kind: 'buy', baseUnit: 'kg' })
   const product = await h.command('item.save', { sku: 'RECALL-TIN', name: 'Finished tin', kind: 'make', baseUnit: 'each' })
   const supplier = await h.command('party.save', { name: 'Ingredient supplier', kind: 'supplier' })
@@ -325,6 +326,10 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   pending = await h.command('so.confirm', { orderId: pending.id, version: pending.version })
   let packed = await h.command('shipment.pick', { orderId: pending.id, lines: [{ lineId: pending.lines[0].id, locationId: location.id, lotId: lot('RECALL-B').id, quantity: '1' }] })
   packed = await h.command('shipment.pack', { shipmentId: packed.id, version: packed.version, packages: 1 })
+  // An older quarantine withdrawal can leave no precise attribution to a
+  // receipt. It must not be linked to the recall just because the lot matches.
+  const priorReturn = await warehouse.run('return.receive', { orderId: second.order.id, lineId: second.order.lines[0].id, quantity: '0.25', locationId: returnLocation.id, disposition: 'quarantine', reason: 'Earlier damaged return' })
+  await warehouse.run('quarantine.decide', { itemId: product.id, locationId: returnLocation.id, lotId: lot('RECALL-B').id, quantity: '0.25', decision: 'reject', reason: 'Earlier damaged stock removed' })
   const input = { lotId: bad, reason: 'Supplier reports contaminated ingredient', evidence: [evidence('Supplier batch warning')] }
   await manager.run('recall.open', { ...input, evidence: [] }, { error: 'INPUT' })
   assert.deepEqual((await h.state()).recalls, [])
@@ -374,19 +379,23 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   // Independent batches remain usable, even for the same SKU and location.
   const unaffected = await ship('Unaffected buyer', lot('RECALL-SAFE').id, '1', safeLocation.id)
   await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'restock', reason: 'Recalled return must remain held' }, { error: 'RECALL_HOLD' })
-  const returned = await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'quarantine', reason: 'Physical recall return recorded' })
+  const returned = await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: returnLocation.id, disposition: 'quarantine', reason: 'Physical recall return recorded' })
   const path = `/api/larder/recalls/${r.id}.json`
   const loadPack = async () => (await h.request(path)).json()
   const initial = await loadPack()
   const firstLine = initial.shipments.find(sh => sh.shipmentId === first.shipment.id).lines[0]
   const secondLine = initial.shipments.find(sh => sh.shipmentId === second.shipment.id).lines[0]
+  assert.equal(secondLine.returns[0].linkable, false)
+  assert.equal(secondLine.customerDestructionAvailable, '0.75')
+  await quality.run('recall.linkReturn', { recallId: r.id, version: r.version, shipmentMovementId: secondLine.movementId, returnMovementId: priorReturn.sources[0].returnMovementId, note: 'Try linking an earlier receipt already removed from quarantine' }, { error: 'RECALL_RETURN' })
   const returnMovementId = returned.sources[0].returnMovementId
   const action = values => ({ recallId: r.id, version: r.version, ...values })
   const acknowledgment = { customerId: first.customer.id, note: 'Buyer A confirmed receipt of the warning' }
   await warehouse.run('recall.acknowledge', action(acknowledgment), { error: 'FORBIDDEN' })
   await quality.run('recall.acknowledge', action({ ...acknowledgment, customerId: unaffected.customer.id }), { error: 'RECALL_CUSTOMER' })
   await quality.run('recall.acknowledge', action({ ...acknowledgment, version: r.version - 1 }), { error: 'STALE' })
-  r = await quality.run('recall.acknowledge', action(acknowledgment))
+  const acknowledgmentPayload = action(acknowledgment), acknowledgmentId = crypto.randomUUID()
+  r = await quality.run('recall.acknowledge', acknowledgmentPayload, { commandId: acknowledgmentId })
 
   const link = { shipmentMovementId: firstLine.movementId, returnMovementId, note: 'One tin received and isolated' }
   await quality.run('recall.linkReturn', action({ ...link, shipmentMovementId: secondLine.movementId }), { error: 'RECALL_RETURN' })
@@ -410,6 +419,7 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   assert.equal(physical[0].quantity, '-0.5')
   assert.equal(physical[0].status, 'quarantine')
   assert.equal(physical[0].lotId, lot('RECALL-A').id)
+  assert.equal(physical[0].locationId, returnLocation.id)
   assert.equal(physical[0].unitCost, beforeDisposal.movements.find(m => m.id === returnMovementId).unitCost)
 
   const report = { shipmentMovementId: firstLine.movementId, quantity: '0.25', note: 'Buyer A reported destruction on site', evidence: [evidence('Customer destruction confirmation')] }
@@ -448,6 +458,15 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   assert.equal(await file.text(), 'Supplier batch warning')
   const destructionFile = await target.request(`/api/larder/attachments/${r.destructions[0].evidence[0].id}`)
   assert.equal(await destructionFile.text(), 'Original destruction record')
+
+  // The original shipment location alone cannot authorize disclosure of the
+  // later cross-location return, including replay of a saved acknowledgment.
+  await h.command('member.scope', { operatorId: quality.id, locations: [location.id], reason: 'Returns are outside this quality member’s site' })
+  const denied = await h.request(path, { as: quality.cookie })
+  assert.equal(denied.status, 403)
+  assert.equal((await denied.text()).includes('Returns bay'), false)
+  await quality.run('recall.acknowledge', action(acknowledgment), { error: 'FORBIDDEN' })
+  await quality.run('recall.acknowledge', acknowledgmentPayload, { commandId: acknowledgmentId, error: 'FORBIDDEN' })
   await h.command('role.set', { operatorId: manager.id, role: 'viewer' })
   await manager.run('recall.expand', { recallId: r.id, version: r.version }, { error: 'FORBIDDEN' })
 })

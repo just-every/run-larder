@@ -1,6 +1,6 @@
 // TRACE-006 containment and shipment reconciliation.
 import { attach } from './attachments'
-import { decimal, format, sum } from './decimal'
+import { decimal, format, max, sum } from './decimal'
 import { bump, fresh, get, list, newId, nextReference, row, text, type Context, type Movement, type Row, type State } from './model'
 import { fail } from './problem'
 import { recallDestructions } from './recall-policy'
@@ -62,22 +62,21 @@ const shipmentReturns = (s: State, movementId: string) => s.returns.flatMap(r =>
   })),
 )
 
-function canLinkReturn(s: State, shipment: Movement, returned: ReturnType<typeof shipmentReturns>[number]) {
-  const m = returned.movement
-  if (!m || m.status !== 'quarantine' || m.lotId !== shipment.lotId || m.itemId !== shipment.itemId || netQuantity(s, m) !== decimal(returned.quantity)) return false
+function canLinkReturn(s: State, shipment: Movement, { movement: m, quantity }: ReturnType<typeof shipmentReturns>[number]) {
+  if (!m || m.status !== 'quarantine' || m.lotId !== shipment.lotId || m.itemId !== shipment.itemId || netQuantity(s, m) !== decimal(quantity)) return false
   // Older quarantine withdrawals without a source allocation can have consumed
   // this receipt. Current on-hand stock alone cannot prove these units remained.
   return !s.movements.some(x => x.sequence > m.sequence && x.status === 'quarantine' && x.quantity < 0n &&
     x.lotId === m.lotId && x.itemId === m.itemId && x.locationId === m.locationId &&
-    x.kind !== 'recall-destruction' && x.kind !== 'return-reversal')
+    x.kind !== 'recall-destruction')
 }
 
-function customerDestructionCapacity(s: State, shipment: Movement, order: Row, returns: ReturnType<typeof shipmentReturns>, destroyedAtCustomer: bigint) {
-  const issued = get(s, 'shipments', shipment.documentId).lines.find((line: any) => line.movementIds?.includes(shipment.id))
+function customerDestructionCapacity(s: State, movement: Movement, shipment: Row, returns: ReturnType<typeof shipmentReturns>, destroyedAtCustomer: bigint) {
+  const issued = shipment.lines.find((line: any) => line.movementIds?.includes(movement.id))
   // A return predating exact movement links may already have recovered these units.
-  if (s.returns.some(r => r.orderId === order.id && (!issued || r.lineId === issued.lineId) && !r.sources && r.status !== 'reversed')) return 0n
+  if (s.returns.some(r => r.orderId === shipment.orderId && (!issued || r.lineId === issued.lineId) && !r.sources && r.status !== 'reversed')) return 0n
   const received = sum(returns.map(r => r.movement ? netQuantity(s, r.movement) : decimal(r.quantity)))
-  return -netQuantity(s, shipment) - received - destroyedAtCustomer
+  return -netQuantity(s, movement) - received - destroyedAtCustomer
 }
 
 const signature = (c: Context, note: unknown): RecallSignature => ({
@@ -139,7 +138,7 @@ export function recall(c: Context, type: string, p: any): Row | undefined {
     }
 
     const destroyed = sum(prior.filter(d => !d.returnMovementId).map(d => decimal(d.quantity)))
-    if (quantity > customerDestructionCapacity(c.s, movement, affected.order, returns, destroyed)) {
+    if (quantity > customerDestructionCapacity(c.s, movement, affected.shipment, returns, destroyed)) {
       fail('RECALL_QUANTITY', 'Destruction exceeds the quantity that can still be reconciled at this customer.')
     }
     return bump(r, { destructions: [...(r.destructions ?? []), entry] })
@@ -161,12 +160,13 @@ export function recallPack(s: State, id: string) {
       const customerDestructions = destructions.filter(d => d.shipmentMovementId === m.id && !d.returnMovementId)
       const destroyedAtCustomer = sum(customerDestructions.map(d => decimal(d.quantity)))
       const receipts = shipmentReturns(s, m.id)
-      const returns = receipts.map(({ movement, ...record }) => {
+      const returns = receipts.map(receipt => {
+        const { movement, ...record } = receipt
         const link = links.find(l => l.returnMovementId === record.movementId)
         const dispositions = link ? destructions.filter(d => d.returnMovementId === record.movementId) : []
         const destroyed = sum(dispositions.map(d => decimal(d.quantity)))
         const recovered = link && movement ? netQuantity(s, movement) : 0n
-        return { ...record, link, linkable: shipped > 0n && !link && canLinkReturn(s, m, { ...record, movement }),
+        return { ...record, link, linkable: shipped > 0n && !link && canLinkReturn(s, m, receipt),
           locationId: movement?.locationId, inQuarantine: format(recovered - destroyed), destroyed: format(destroyed), destructions: dispositions }
       })
       const returnedInQuarantine = sum(returns.map(r => decimal(r.inQuarantine)))
@@ -175,7 +175,7 @@ export function recallPack(s: State, id: string) {
         quantity: format(-m.quantity), netShipped: format(shipped), returns, customerDestructions,
         returnedInQuarantine: format(returnedInQuarantine), destroyedAfterReturn: format(destroyedAfterReturn),
         destroyedAtCustomer: format(destroyedAtCustomer), unrecovered: format(shipped - returnedInQuarantine - destroyedAfterReturn - destroyedAtCustomer),
-        canDestroyAtCustomer: customerDestructionCapacity(s, m, order, receipts, destroyedAtCustomer) > 0n }
+        customerDestructionAvailable: format(max(0n, customerDestructionCapacity(s, m, shipment, receipts, destroyedAtCustomer))) }
     }),
   }))
   return { format: 'larder-recall-containment-v1', complete: false, asOfVersion: s.version, recall,
