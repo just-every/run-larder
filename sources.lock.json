@@ -493,7 +493,7 @@
       "executable": false
     },
     "package.json": {
-      "sha256": "5f7a03358cb4b3d6c1aafe5776eb749c943e81d3acad7b11254a8e94a74efa0e",
+      "sha256": "86724362e2e9831cffaffad463e6145ea26adabc4f202e0855f2b944dbb50e00",
       "executable": false
     },
     "packaging.json": {
@@ -501,7 +501,7 @@
       "executable": false
     },
     "pnpm-lock.yaml": {
-      "sha256": "46201bd04111ef8ebc4df1b6e969a7d6fe4cc9e10901fc8d944479c01533718c",
+      "sha256": "6c8cedad5ad11784f91ca0633014fdb13809e25c528a7258661b910d6a68b71c",
       "executable": false
     },
     "public/apple-touch-icon.png": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "cb4c874b3a3438c9afc5769d5f4d8bc9d2cefc1d0c0e5a1b064b118fb5ccfbc3",
+      "sha256": "9707e04afb126d0f8c87b9e8da7b9a38ed174c4ae07a3d8107a5e39f0c574dfb",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -1805,7 +1805,7 @@
       "executable": false
     },
     "src/larder/attachments.ts": {
-      "sha256": "e3d0c387a18d0fae8548e97daca40a5c992286a35427e9122d04f89d175ceb2f",
+      "sha256": "978cfe03af4c020475cd4237cb95533f126eb5ca7a0358a22eb16fe0900362ac",
       "executable": false
     },
     "src/larder/audit-erasure.ts": {
@@ -1817,7 +1817,7 @@
       "executable": false
     },
     "src/larder/audit.ts": {
-      "sha256": "a41b520e7df543f2e18b6a177cd77cd88c86fb3f3c3870c34529c0f01993cfd0",
+      "sha256": "ca67206fa1128e2114818dfb111a9ebdfe76502c922fb72f0a76f0562792a996",
       "executable": false
     },
     "src/larder/availability.ts": {
@@ -2060,6 +2060,14 @@
       "sha256": "0ce713a4becc619eea9248f6f7cef4433974cf13c3a3861ee0c5dc235bfcfa17",
       "executable": false
     },
+    "src/larder/label-formats.ts": {
+      "sha256": "e671589ceda5f317b379712d913cecd065f33ae06db9e7c4de84ee6c5f947420",
+      "executable": false
+    },
+    "src/larder/labels.ts": {
+      "sha256": "c9e3656a1c3b37b8f61c6332f411c08396978400849737ba1b82df50c6a66748",
+      "executable": false
+    },
     "src/larder/lot-dates.ts": {
       "sha256": "c320c1900c0af5646db9ce6b488f6ae5c561e190d7298b3429ee8a9c3c487f97",
       "executable": false
@@ -2097,7 +2105,7 @@
       "executable": false
     },
     "src/larder/model.ts": {
-      "sha256": "75af628e010b1605b937a20173378c51ac7d49c66b655d56d1edaf240a66bb2a",
+      "sha256": "e2df4217b827051b2790677450457513d93c5333a1db3d8d886f1c78b489778a",
       "executable": false
     },
     "src/larder/mrp.ts": {
@@ -2178,6 +2186,10 @@
     },
     "src/larder/planning.ts": {
       "sha256": "2a079b33147db886c3d3f6fb9541ce474365f6f79310ec2001f0063353537bef",
+      "executable": false
+    },
+    "src/larder/print-codes.ts": {
+      "sha256": "6b80c11d5258d42cd82ab7e4ecf409b2f40c26e078fa923a0ade3a617ceb1376",
       "executable": false
     },
     "src/larder/problem.ts": {
@@ -2281,7 +2293,7 @@
       "executable": false
     },
     "src/larder/scan.ts": {
-      "sha256": "419cd90acdb25c54c91e5fb81d275daec3fc3158edd0ae4a975a7280585cf1ed",
+      "sha256": "b908513a187889ff8a84e56318410a32cece0dce6ca53ad91b624bc052b3c806",
       "executable": false
     },
     "src/larder/scheduling/booking-guards.ts": {
@@ -2409,7 +2421,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "833f9f52d8838bdeb1b795e0d329f5c51334652a67ae8898102984e3fd96a893",
+      "sha256": "641617698a44c6c8861cbf7cad39786b381aabacd4b944503e22f78c4cd9a19c",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -5004,6 +5016,10 @@
       "sha256": "93a3f4c02ca2f8645be619c469456c7ed3e95fdfeeaefcf52f4625612bdfe562",
       "executable": false
     },
+    "src/ui/print-document.tsx": {
+      "sha256": "d83a4cf11ae6b8b2f22ba1d32857ce81514e77cb6a3926216ff26317c4f44f38",
+      "executable": false
+    },
     "src/ui/purchase-accounting.tsx": {
       "sha256": "87f08b2476f62e011b058984d2d667431c48fde1db1f737866f1c5f1fe9ee21a",
       "executable": false
@@ -5109,7 +5125,7 @@
       "executable": false
     },
     "src/ui/stock.tsx": {
-      "sha256": "d9bc341c3ad37277da01933f82be4b420a940b84d8007c91785d6a34f11ee45b",
+      "sha256": "bc09b9a8675817a224d60ae4385024e60866beab21062d6bd202b48848a325f8",
       "executable": false
     },
     "src/ui/styles/base.css": {
@@ -5193,7 +5209,7 @@
       "executable": false
     },
     "src/ui/work-operations.tsx": {
-      "sha256": "aa735c7ba75998458dcf78666bfadd2e73cd953225aac5a1c3ea3754f8f655cb",
+      "sha256": "290517b3a76d6d3c6f4da7750b37c3e81d13ac0f9bcea39e7c68e2385e5be322",
       "executable": false
     },
     "src/ui/work-transfers.tsx": {
@@ -5265,11 +5281,15 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "0b5a248ce574e2e4bf63c5639518e2e410f22c8740cd5fea5dec500a91ccf772",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
       "sha256": "b3d4570347d36aa9c773d488b462a6e8d9d6b3db09c7aee4805bb6038874c0b1",
+      "executable": false
+    },
+    "tests/api/labels.test.mjs": {
+      "sha256": "700df6217c9efe367e61a1b799ff48e78a4ff7c78476066d7c557c18dc473495",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {
@@ -5428,6 +5448,10 @@
       "sha256": "dffebdbd0857e8c5a86fff4c7eedbaa4362cde2a1649579173e9b37c11607aaf",
       "executable": false
     },
+    "tests/browser/labels.spec.ts": {
+      "sha256": "59abaf6261657b85dc46d02d08789722196ff8f1225458258549cacee8fa4ecb",
+      "executable": false
+    },
     "tests/browser/maintenance.spec.ts": {
       "sha256": "bfe734ad3b4323135e48dcd2b9945e7885d9dfb04efa5f55e68d94c7e310a30b",
       "executable": false
@@ -5502,6 +5526,10 @@
     },
     "tests/native-agent-journey.mjs": {
       "sha256": "ddea389a8e592187d24a222f5ec9f456174cc78de4796d7de0f134821f16443d",
+      "executable": false
+    },
+    "tests/print-proof.mjs": {
+      "sha256": "9b62774f92385de290eeb2a551582607456eecfb03ae29f34e29a40733d407a0",
       "executable": false
     },
     "tests/runtime.mjs": {

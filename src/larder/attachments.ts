@@ -15,6 +15,10 @@ export function attach(c: Context, input: any): { id: string; name: string; sha2
   if (typeof input.base64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(input.base64)) fail('EVIDENCE', 'The file content is not valid base64.')
   const bytes = Uint8Array.from(atob(input.base64), ch => ch.charCodeAt(0))
   if (bytes.length === 0 || bytes.length > 1048576) fail('EVIDENCE', 'Evidence files must be between 1 byte and 1 MiB.')
+  return keepAttachment(c, name, contentType, bytes)
+}
+
+export function keepAttachment(c: Context, name: string, contentType: string, bytes: Uint8Array) {
   const a = { id: newId(), name, contentType, size: bytes.length, sha256: sha256(bytes), bytes, createdBy: c.actor.id, createdAt: c.now }
   c.attachments.push(a)
   return { id: a.id, name: a.name, sha256: a.sha256, size: a.size }

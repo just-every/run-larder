@@ -76,6 +76,8 @@ import { commandTime } from './clock'
 import { lotTrace, traceCsv } from './trace'
 import { serials, serialSearch } from './serials'
 import { resolveScan } from './scan'
+import { printedCode } from './print-codes'
+import { printDocument, printFileAllowed, requirePrintRole } from './labels'
 import { subcontract } from './subcontract'
 import { rework } from './rework'
 import { production } from './production'
@@ -159,7 +161,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   refuseCommercialFacts(type, payload)
   if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
   if ((type.startsWith('costing.') || type.startsWith('reports.')) && !costingReaders.includes(actor.role)) forbidden('Only accounts or managers may use costing.')
-  if (blindSessions(await load(env.DB), actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
+  const initial = await load(env.DB)
+  if (blindSessions(initial, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
+  if (type === 'print.document') {
+    requirePrintRole(actor, payload.kind)
+    refuseHidden(payload.documentId, visibleState(initial, scopeOf(actor)).hidden)
+  }
   if (type === 'count.schedule') {
     const counter = await env.DB.prepare(`SELECT ${roleSql} AS role FROM oa_operators o WHERE o.id=? AND o.status='active'`).bind(payload.counterId).first<{ role: string }>()
     if (counter?.role !== 'warehouse') fail('INPUT', 'Assign an active warehouse person.')
@@ -225,6 +232,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     if (type === 'import.undo') enforceRetention(before, s, payload.importId)
     let result: Row | undefined = roleCommand(c, type, payload)
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
+    if (type === 'print.document') result = await printDocument(c, payload)
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
     enforceScope(c, before)
     if (!c.people && s.schedulePolicies.length && recoveryInputsChanged(before, s)) c.people = (await people(env, actor)).people as any
@@ -344,7 +352,15 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (path === '/planning/pegging') return json(await read(s => materialPegging(s, url.searchParams)))
     if (path === '/planning/supply-changes') return json(await read(s => supplyChanges(s)))
     // FLOOR-008: resolve a scanned code, checked against the receipt, issue or pick it is for; never moves stock.
-    if (path === '/scan') return json(await read(s => resolveScan(s, url.searchParams.get('code') ?? '', url.searchParams.get('use') || undefined, url.searchParams.get('id') ?? '', new Date().toISOString().slice(0, 10))))
+    if (path === '/scan') {
+      const code = url.searchParams.get('code') ?? '', use = url.searchParams.get('use') || undefined, id = url.searchParams.get('id') ?? ''
+      const resolve = (s: import('./model').State) => resolveScan(s, code, use, id, new Date().toISOString().slice(0, 10))
+      const printed = printedCode(code)
+      if (!printed) return json(await read(resolve))
+      const visible = visibleState(await load(env.DB), scope)
+      refuseHidden([printed.id, id], visible.hidden)
+      return json(resolve(visible.state))
+    }
     // TRACE-002 serial search: a scoped member never sees a serial or record outside their locations.
     if (path === '/serials') {
       const all = await load(env.DB), seen = scope.locations === null ? undefined : visibleState(all, scope)
@@ -398,9 +414,10 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (exported) return json(exportBatch(await load(env.DB), exported[1]))
     const file = /^\/attachments\/([-0-9a-f]{36})$/.exec(path)
     if (file) {
-      const financialState = await load(env.DB)
+      const s = await load(env.DB)
       const a = await env.DB.prepare('SELECT name,content_type,bytes FROM larder_attachments WHERE id=?').bind(file[1]).first<any>()
-      if (a && !attachmentAllowed(financialState, actor, file[1])) forbidden('This evidence is unavailable under your current authority.')
+      const issued = s.printRuns.find(run => run.attachmentId === file[1])
+      if (a && !(issued ? printFileAllowed(s, actor, issued) : attachmentAllowed(s, actor, file[1]))) forbidden('This file is unavailable under your current authority.')
       if (!a) throw new Problem('NOT_FOUND', 'No such attachment.', null, 404)
       return new Response(new Uint8Array(a.bytes), { headers: { ...headers, 'content-type': a.content_type, 'content-disposition': `attachment; filename="${String(a.name).replace(/[^\w.\- ]/g, '_')}"` } })
     }
