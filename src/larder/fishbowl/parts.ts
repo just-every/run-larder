@@ -44,7 +44,7 @@ function trackingMode(values: Record<string, string | undefined>, customTracking
 }
 
 export function mapFishbowlParts(s: State, file: { name: string; content: string }, kind: Part['kind']) {
-  const records = parseCsvRows(file.content, file.name)
+  const records = parseCsvRows(file.content, file.name, { keepEmptyRecords: true })
   const header = (records.shift()?.cells ?? []).map(h => h.trim())
   const missing = required.filter(column => !header.includes(column))
   if (missing.length) fail('KIT_SHAPE', `${file.name}: Fishbowl Part CSV is missing ${missing.join(', ')}.`, { file: file.name, missing })

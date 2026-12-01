@@ -2021,7 +2021,7 @@
       "executable": false
     },
     "src/larder/fishbowl/parts.ts": {
-      "sha256": "fbcf693b0e3cebd72fd3da43d0a617e926357fd6e9e3c3fe97cdf85d813e01a2",
+      "sha256": "1164c474aa382c7cea548290762383d474c8b07c3074b89b0c058ee83cf79b27",
       "executable": false
     },
     "src/larder/follow-up-criteria.ts": {
@@ -2149,7 +2149,7 @@
       "executable": false
     },
     "src/larder/odoo/csv.ts": {
-      "sha256": "9914725832ff7cee8a75f4b0cf0cc8495365f5074809a27e273071c85e2839df",
+      "sha256": "dee106187c29e308ccf2ee12132fc1e7f551018205e0cdc2908a8ae6a768934d",
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
