@@ -5457,7 +5457,7 @@
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {
-      "sha256": "ea25a1ce781789469e26a79650598c03ae2a44f5006c11a0f9d66b23935c80c0",
+      "sha256": "9c02dbe352832cd316245225b5166f58dc0d86a8c993045c88d5054f2bf9a44a",
       "executable": false
     },
     "tests/browser/resource-proof.ts": {

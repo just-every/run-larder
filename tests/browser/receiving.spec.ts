@@ -103,8 +103,11 @@ test('Receiving a short delivery allocates accepted stock and sends an approved 
   await page.getByLabel('Received by', { exact: true }).selectOption('email')
   await page.getByLabel('Supplier reference', { exact: true }).fill('ETA reply')
   await page.getByLabel('Confirmed delivery', { exact: true }).fill(day(9))
+  const confirmation = page.waitForResponse(response => response.url().endsWith('/api/larder/commands') && response.request().postDataJSON()?.type === 'po.confirm')
   await page.getByRole('button', { name: 'Save confirmation', exact: true }).click()
-  await expect(approved).not.toContainText('Supplier-confirmed date pending')
+  const confirmed = await (await confirmation).json()
+  expect(confirmed.ok, JSON.stringify(confirmed.error)).toBe(true)
+  await expect(approved).not.toContainText('Supplier-confirmed date pending', { timeout: 30_000 })
   await expect(page.getByText('Part received', { exact: true })).toBeVisible()
   await shot(page, 'sent-expedite', 'MRP-005')
 
