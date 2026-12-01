@@ -109,7 +109,7 @@ function supplierReply(c: Context, type: string, p: any): Row {
   const { expectedDate, source, reference } = review
   Object.assign(line, { expectedDate, confirmedDate: expectedDate, confirmation: { date: expectedDate, source, reference, by: c.actor.id, at: c.now } })
   po.history.push({ at: c.now, by: c.actor.id, change: 'supplier reply approved', from: review.previousDate, to: expectedDate, source, note: reference, line: line.id, replyId: review.id, schedulesBefore, schedulesAfter: structuredClone(po.lines) })
-  po.supplierReference = reference
+  po.supplierReference ||= reference
   bump(po, { confirmedDate: expectedDate, expectedDate: purchaseNextDate(po), status: status(po) })
   return bump(review, { status: 'approved', approvedBy: c.actor.id, approvedRole: c.actor.role, approvedAt: c.now, approvedCommandId: c.commandId, appliedPoVersion: po.version })
 }

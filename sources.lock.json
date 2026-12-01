@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf8dde198045854162e7bb1b28b3a30db53d8cfd2cc27f96528fcbc56dbc7169",
+      "sha256": "c4538a295ef0d4b0dff5b49973595bc223a6083694130f6e48c5c1e00163d73c",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "eb3e4ae69714b81681145b6c250795173aef9d3431ae3bbb9f298d4646ce4d9d",
+      "sha256": "55e8ede65132438d34070d20ea9a66782f348688871de775163ccffa6b8e88c8",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "19245fede43f3dc14e9c738065327b3c262de59c9cd0ba99ef22695a134836a8",
+      "sha256": "74adf630e2fa5dc0aed13ab8a0c1050f9db6be360427975298421a189b8f1121",
       "executable": false
     },
     "DEMO.md": {
@@ -269,7 +269,7 @@
       "executable": false
     },
     "docs/make-and-buy.md": {
-      "sha256": "2cd85e5060b2e78d0ba01a3f746ff9d988716051d8862f46b883cf69cf3bbb4c",
+      "sha256": "e5d0436deb5c92bcef0aebbd0b0216fdf8fecd0759c869b3693d627c251028a2",
       "executable": false
     },
     "docs/move-in.md": {
@@ -2205,7 +2205,7 @@
       "executable": false
     },
     "src/larder/purchasing.ts": {
-      "sha256": "a31de3d6e9b875185aadac7bd12e6f46c50ba33515e6f61baa2179c4c3a41d87",
+      "sha256": "05d48772941bb79f59a6d6f9c65f8a8da307f47b59b75df233ee71e3fe6dcfb6",
       "executable": false
     },
     "src/larder/quality-holds.ts": {
@@ -5337,7 +5337,7 @@
       "executable": false
     },
     "tests/api/supplier-replies.test.mjs": {
-      "sha256": "ab9ba01e925e400ec4ae8dc07ca2f768b56bbf35eb6ac2a08635ae4cbc9cdb96",
+      "sha256": "ab439544e05d7d33504e5a9f0da0a9182f733a89fafec399d7775bfd6127fa32",
       "executable": false
     },
     "tests/api/supply-changes.test.mjs": {
@@ -5486,6 +5486,10 @@
     },
     "tests/browser/subcontract.spec.ts": {
       "sha256": "621fd19b5eaa9b97582cb34b5d4390e3e2884fa24fa7d73d0be42d7cc07e513d",
+      "executable": false
+    },
+    "tests/browser/supplier-replies.spec.ts": {
+      "sha256": "7483faa3b95bc16ab15b7f0e4d4ca4ab92e060ce49366d9efd627d7b95def44c",
       "executable": false
     },
     "tests/browser/trace.spec.ts": {

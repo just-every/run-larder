@@ -23,7 +23,9 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
     { itemId: material.id, quantity: '3', unitPrice: '2' },
     { itemId: other.id, quantity: '2', unitPrice: '5', expectedDate: day(5) },
   ] })
-  const po = await h.command('po.approve', { poId: draft.id, version: draft.version })
+  const approved = await h.command('po.approve', { poId: draft.id, version: draft.version })
+  const po = await buyer.run('po.confirm', { poId: approved.id, version: approved.version, lineId: approved.lines[0].id,
+    source: 'portal', supplierReference: 'Original supply reference', confirmedDate: day(3) })
   const shortage = async () => {
     const res = await h.request('/api/larder/planning/materials')
     assert.equal(res.status, 200)
@@ -58,6 +60,13 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   assert.equal(refreshed.version, preview.version + 1)
   assert.deepEqual([refreshed.message, refreshed.evidence, refreshed.impact[0].afterShort], [message, preview.evidence, '2'])
   await buyer.run('po.reply.approve', approval, { error: 'STALE' })
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await installation(); t.after(() => restored.close())
+  const restore = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restore.status, 200, await restore.text())
+  await restored.command('po.reply.approve', { reviewId: refreshed.id, version: refreshed.version }, { error: 'STALE' })
+  assert.equal(await (await restored.request(href)).text(), message)
+
   const before = await h.state(), outbound = h.outboundCount()
   const current = { reviewId: refreshed.id, version: refreshed.version }
   const commandId = randomUUID()
@@ -71,6 +80,8 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   assert.deepEqual([changed.version, changed.expectedDate, changed.lines[0].confirmedDate, changed.lines[0].received, changed.history.length],
     [po.version + 1, day(5), day(12), '0', po.history.length + 1])
   assert.deepEqual(changed.lines[1], po.lines[1])
+  assert.equal(changed.supplierReference, po.supplierReference)
+  assert.equal(changed.lines[0].confirmation.reference, payload.reference)
   assert.deepEqual([changed.history.at(-1).replyId, changed.history.at(-1).from, changed.history.at(-1).to], [preview.id, day(3), day(12)])
   assert.deepEqual(after.supplierReplies.find(r => r.id === preview.id), applied)
   assert.deepEqual([after.salesOrders, after.receipts, after.movements, after.positions, after.reservations],
