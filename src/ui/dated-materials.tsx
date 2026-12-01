@@ -3,7 +3,7 @@ import type { materialDates } from '../larder/material-dates'
 import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState } from './api'
 import type { Larder } from './app'
 import { Card, Empty, Field, Form, Table, text } from './controls'
-import { day, positive, qty, words } from './format'
+import { day, perUnit, positive, qty, words } from './format'
 
 type Projection = ReturnType<typeof materialDates>
 type Requirement = Projection['requirements'][number]
@@ -65,7 +65,7 @@ function DraftAction({ larder, plan, r, onStale }: { larder: Larder; plan: Mater
       if (result) window.location.hash = `make/${buy ? 'po' : 'wo'}/${result.id}`
       return result
     }}>
-      {buy && <Field label="Unit price (USD)" name="unitPrice" inputMode="decimal" />}
+      {buy && <Field label="Unit price (USD)" name="unitPrice" inputMode="decimal" hint={`Price ${perUnit(unitOf(s, r.itemId))}`} />}
       <Field label="Draft reason" name="reason" maxLength={400} />
     </Form>
   </details>
@@ -73,21 +73,25 @@ function DraftAction({ larder, plan, r, onStale }: { larder: Larder; plan: Mater
 
 export function DatedMaterialShortages({ larder }: { larder: Larder }) {
   const s = larder.state!
+  const { refresh } = larder
   const [plan, setPlan] = useState<MaterialPlan | null>(null), [error, setError] = useState('')
   const [review, setReview] = useState(0), [stale, setStale] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    fetch('/api/larder/planning/materials', { signal: controller.signal, credentials: 'same-origin', cache: 'no-store' })
-      .then(async res => {
-        const body = await res.json() as MaterialPlan & { error?: { message?: string } }
-        if (!res.ok) throw new Error(body.error?.message ?? 'Dated shortages could not load.')
-        if (!controller.signal.aborted) setPlan(body)
-      })
-      .catch(e => { if (!controller.signal.aborted) setError(e.message) })
+    async function load() {
+      const [res] = await Promise.all([
+        fetch('/api/larder/planning/materials', { signal: controller.signal, credentials: 'same-origin', cache: 'no-store' }),
+        refresh(),
+      ])
+      const body = await res.json() as MaterialPlan & { error?: { message?: string } }
+      if (!res.ok) throw new Error(body.error?.message ?? 'Dated shortages could not load.')
+      if (!controller.signal.aborted) setPlan(body)
+    }
+    void load().catch(e => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
-  }, [review])
+  }, [refresh, review])
 
-  const needsReview = stale || (plan !== null && plan.version < s.version)
+  const needsReview = stale || (plan !== null && plan.version !== s.version)
   const restricted = plan?.requirements.some(r => 'restricted' in r)
   const shortages = plan?.requirements.filter((r): r is Requirement => !('restricted' in r) && (positive(r.shortage) || r.linkedSupply.length > 0)) ?? []
   return <Card title="Dated material shortages" aside={<button className="button" disabled={larder.busy || (!plan && !error)} onClick={() => {

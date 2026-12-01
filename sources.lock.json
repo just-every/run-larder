@@ -4897,7 +4897,7 @@
       "executable": false
     },
     "src/ui/dated-materials.tsx": {
-      "sha256": "027933fc230e4690dacde3e51c2855e9f633f7ffe41b0ed14fb29a45ed74542e",
+      "sha256": "d9e37a61e5dfdbce0cb56232c7637ac4046d1ecdc0763af10adc2a523b971c26",
       "executable": false
     },
     "src/ui/dispatch.tsx": {
@@ -5269,7 +5269,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "f6639c7eddab994a44dba219a9d4a59d48a130496d6b79abce643605ede2545d",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5393,7 +5393,7 @@
       "executable": false
     },
     "tests/browser/dated-materials.spec.ts": {
-      "sha256": "e8d4d05ce8856950fe94d4cf182d3eb4f865d5ba12bf03b567854e9b61212250",
+      "sha256": "26a005eaef64f284da9a415bc11580a799c0ea91ece2b07d5a2fae019241c795",
       "executable": false
     },
     "tests/browser/dispatch.spec.ts": {
