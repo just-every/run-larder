@@ -77,12 +77,13 @@ const resaleEvidenceMessages: Record<string, string> = {
 }
 
 function OrderTaxEvidence({ larder, order }: { larder: Larder; order: Rec }) {
+  const state = larder.state!
   const certificate = order.resaleCertificate
-  const canEdit = order.status === 'quote' && can(larder.state!, ['manager', 'sales'])
+  const canEdit = order.status === 'quote' && can(state, ['manager', 'sales'])
   const save = (fields: object) => larder.run('so.taxEvidence', { orderId: order.id, version: order.version, ...fields })
   return <Card title="Sales tax and resale evidence" aside={<Chip tone="warn">Tax unresolved</Chip>}>
     <p>Ship-to jurisdiction <strong>{order.shipToJurisdiction || 'Unspecified'}</strong></p>
-    <p>{resaleEvidenceMessages[order.salesTax?.evidenceStatus ?? 'missing-certificate']}</p>
+    <p>{resaleEvidenceMessages[state.salesTax?.[order.id]?.evidenceStatus ?? 'missing-certificate']}</p>
     {certificate && <p><a href={`/api/larder/attachments/${certificate.evidence.id}`} download>{certificate.evidence.name}</a>
       {' · '}{certificate.jurisdiction}{' · Expires '}{day(certificate.expiresOn)} (UTC)</p>}
     {canEdit && <>

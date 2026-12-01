@@ -311,8 +311,8 @@ codes. The certificate belongs to the quote's customer. Its original file
 confirmation. The expiry date is inclusive in UTC. The existing authenticated
 attachment route serves the original file.
 
-Sales order reads include `salesTax` with `status: "unresolved"` and an
-`evidenceStatus` of `missing-certificate`, `expired-certificate`,
+`GET /api/larder/state` includes a `salesTax` map keyed by sales order ID. Each
+entry has `status: "unresolved"` and an `evidenceStatus` of `missing-certificate`, `expired-certificate`,
 `missing-jurisdiction`, `jurisdiction-mismatch` or `matching-certificate`.
 Larder checks the evidence against the current UTC date on each read.
 Tax awaits a provider calculation.

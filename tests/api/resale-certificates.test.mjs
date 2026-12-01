@@ -14,7 +14,10 @@ test('US-002 resale evidence follows confirmation and missing, expired or mismat
   const line = { itemId: item.id, quantity: '2' }
   const quote = (customerId = customer.id) => sales.run('so.quote', { customerId, promiseDate: '2026-10-02', lines: [line] })
   const args = order => ({ orderId: order.id, version: order.version })
-  const readOrder = async order => (await h.state(sales.cookie)).salesOrders.find(o => o.id === order.id)
+  const readOrder = async order => {
+    const state = await h.state(sales.cookie)
+    return { ...state.salesOrders.find(o => o.id === order.id), salesTax: state.salesTax[order.id] }
+  }
   const check = (order, evidenceStatus) => assert.deepEqual(order.salesTax, { status: 'unresolved', evidenceStatus })
   const bytes = 'Tabletop Retail — Ohio resale certificate'
   const evidence = { name: 'ohio-resale.txt', contentType: 'text/plain', base64: Buffer.from(bytes).toString('base64') }
@@ -49,12 +52,16 @@ test('US-002 resale evidence follows confirmation and missing, expired or mismat
   const detail = await h.request(`/api/larder/v1/resources/orders/${confirmed.id}`, { as: sales.cookie })
   assert.equal(detail.status, 200)
   const orderResource = await detail.json()
-  check(orderResource.data, 'matching-certificate')
+  assert.deepEqual(orderResource.data.resaleCertificate, onQuote.resaleCertificate)
   assert.deepEqual(orderResource.files, [{ ...file, href: `/api/larder/attachments/${file.id}` }])
   const downloaded = await h.request(orderResource.files[0].href, { as: sales.cookie })
   assert.equal(downloaded.status, 200)
   assert.equal(await downloaded.text(), bytes)
   assert.equal((await h.request(orderResource.files[0].href, { as: '' })).status, 401)
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const archived = archive.records.salesOrders.find(order => order.id === confirmed.id)
+  assert.deepEqual(archived.resaleCertificate, onQuote.resaleCertificate)
+  assert.equal(Buffer.from(archive.attachments.find(a => a.id === file.id).bytes, 'base64').toString(), bytes)
   await sales.run('so.taxEvidence', { ...args(confirmed), shipToJurisdiction: 'PA' }, { error: 'STATE' })
 
   for (const [document, expected, customerId] of [
