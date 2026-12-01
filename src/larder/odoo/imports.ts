@@ -47,7 +47,7 @@ function previewFingerprint(plan: ImportPlan, valuation: Valuation | null, itemV
 }
 
 // A non-USD source records its currency and the rate to USD it was converted at, with when and from where.
-function sourceCurrency(input: any, day = date): Currency {
+function sourceCurrency(input: any, day: (value: unknown, label: string) => string): Currency {
   if (input === undefined || input === null || input.code === undefined || input.code === 'USD') return usdCurrency
   const code = typeof input.code === 'string' && /^[A-Z]{3}$/.test(input.code) ? input.code : fail('INPUT', 'Name the source currency as a three-letter code such as AUD.', { field: 'currency.code' })
   return { code, rateToUsd: format(decimal(input.rateToUsd, 'conversion rate to USD', { positive: true })), recordedOn: day(input.recordedOn, 'rate date'), source: text(input.source, 'rate source', 200) }

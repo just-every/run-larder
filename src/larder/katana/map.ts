@@ -148,12 +148,11 @@ export function mapKatana(context: Context, files: MoveInFile[], currency: Curre
   }
   const item = (sku: string) => {
     const planned = plan.items.find(i => i.sourceId === sku)
-    const found = planned ?? existingItem(sku)
-    if (!found || blockedItems.has(sku) || ('archived' in found && found.archived)) return fail('ROW', `SKU ${sku || '(blank)'} is missing, archived or rejected. Review its Katana item card.`)
-    if (!planned) {
-      const sourceUnit = importedUnits.get(found.importId)?.get(sku)
-      if (found.sku !== sku || sourceUnit !== found.baseUnit) fail('ROW', `The original Katana item card for ${sku} does not match the SKU or base unit in Larder.`)
-    }
+    if (planned) return planned
+    const found = existingItem(sku)
+    if (!found || blockedItems.has(sku) || found.archived) return fail('ROW', `SKU ${sku || '(blank)'} is missing, archived or rejected. Review its Katana item card.`)
+    const sourceUnit = importedUnits.get(found.importId)?.get(sku)
+    if (found.sku !== sku || sourceUnit !== found.baseUnit) fail('ROW', `The original Katana item card for ${sku} does not match the SKU or base unit in Larder.`)
     return found
   }
 

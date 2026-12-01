@@ -2077,7 +2077,7 @@
       "executable": false
     },
     "src/larder/katana/map.ts": {
-      "sha256": "aa017a53e6b2457cfad9c9c1af659bcdfeb6fee2dc368c0fbea371da6902b871",
+      "sha256": "8ec8271cb9b90346b6280b4aeee07cc272e97700dd40e4efc7964f1c1b1437e3",
       "executable": false
     },
     "src/larder/katana/shape.ts": {
@@ -2145,7 +2145,7 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "fb050baf0b415f9e67dfc285ef54f83e78ab596b2017635cb8b2f84f64b3e37d",
+      "sha256": "68a58bfb3b845fabb0822d1aa34e3b7adcd49740ed79c9cdc9964be3b694cf49",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
