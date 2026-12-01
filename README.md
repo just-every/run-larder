@@ -40,6 +40,12 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
+Already cloned this repository? Run the commands from its root. If `rer` is
+missing, run `npx -y @runeditrun/rer cli install` and
+`export PATH="$HOME/.local/bin:$PATH"`. If automatic pnpm or Node downloads
+fail, use the [pinned runtime recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download)
+and retry the original command.
+
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
 copy cached at `~/.rer/node/node-vVERSION-PLATFORM-ARCH/`; when needed on
