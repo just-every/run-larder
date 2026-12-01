@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -9,6 +9,14 @@ async function command(page: Page, type: string, payload: object) {
   const body = await res.json(); expect(body.ok, JSON.stringify(body.error)).toBe(true); return body.result
 }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function submitEvidence(page: Page, button: Locator, type: string) {
+  const reply = page.waitForResponse(response => response.url().endsWith('/api/larder/commands') && response.request().postDataJSON()?.type === type)
+  await button.click()
+  const body = await (await reply).json()
+  expect(body.ok, JSON.stringify(body.error)).toBe(true)
+  await settled(page)
+  return body.result
+}
 async function shot(page: Page, name: string) {
   if (!process.env.LARDER_SCREENSHOTS) return
   await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })
@@ -91,12 +99,8 @@ test('TRACE-004 define and approve a fill-weight plan, record passing and failin
     const release = form(page, `Release hold Fill weight ${tag}`)
     await release.getByLabel('Release reason', { exact: true }).fill('Refilled and retested')
     await release.locator('input[type=file]').setInputFiles({ name: `retest-${tag}.txt`, mimeType: 'text/plain', buffer: Buffer.from('Retest passed') })
-    const releaseReply = page.waitForResponse(response => response.url().endsWith('/api/larder/commands') && response.request().postDataJSON()?.type === 'quality.release')
-    await release.getByRole('button', { name: 'Release after passing retest', exact: true }).click()
-    const released = await (await releaseReply).json()
-    expect(released.ok, JSON.stringify(released.error)).toBe(true)
-    expect(released.result.status).toBe('released')
-    await settled(page)
+    const released = await submitEvidence(page, release.getByRole('button', { name: 'Release after passing retest', exact: true }), 'quality.release')
+    expect(released.status).toBe('released')
     await expect(card(page, 'Quality checks')).toContainText(`after a passing retest: Refilled and retested · evidence retest-${tag}.txt`)
     await expect(card(page, 'Quality checks')).toContainText(`lot BX-${tag} (Released)`)
     await expect(badResults.locator('tr')).toHaveCount(3)
@@ -159,15 +163,16 @@ test('TRACE-005 contain part of a lot, record CAPA and supplier action, release 
     await disposition.getByLabel('Disposition quantity', { exact: true }).fill('2')
     await disposition.getByLabel('Passing case inspection', { exact: true }).selectOption((await disposition.getByLabel('Passing case inspection', { exact: true }).locator('option').last().getAttribute('value'))!)
     await disposition.getByLabel('Disposition reason', { exact: true }).fill('Two inspected units passed')
-    await upload(disposition); await disposition.getByRole('button', { name: 'Approve disposition', exact: true }).click(); await settled(page)
+    await upload(disposition); await submitEvidence(page, disposition.getByRole('button', { name: 'Approve disposition', exact: true }), 'nonconformance.release')
     await expect(region).toContainText('still held 2'); await expect(region).toContainText('release 2'); await screen('passing-only-release', region)
     await disposition.getByLabel('Decision', { exact: true }).selectOption('reject')
     await disposition.getByLabel('Disposition quantity', { exact: true }).fill('2')
     await disposition.getByLabel('Disposition reason', { exact: true }).fill('Remaining units rejected')
-    await upload(disposition); await disposition.getByRole('button', { name: 'Approve disposition', exact: true }).click(); await settled(page)
+    await upload(disposition); await submitEvidence(page, disposition.getByRole('button', { name: 'Approve disposition', exact: true }), 'nonconformance.reject')
     const close = form(page, `Close ${n.reference}`)
     await close.getByLabel('Effectiveness check', { exact: true }).fill('Next batch inspected: no repeat defects')
-    await upload(close); await close.getByRole('button', { name: 'Verify effectiveness and close', exact: true }).click(); await expect(region).toContainText(`${n.reference} · Case item ${tag} · closed`); await settled(page)
+    await upload(close); await submitEvidence(page, close.getByRole('button', { name: 'Verify effectiveness and close', exact: true }), 'nonconformance.close')
+    await expect(region).toContainText(`${n.reference} · Case item ${tag} · closed`)
     await open(page, 'make/quality')
     await expect(region).toContainText(`${n.reference} · Case item ${tag} · closed`)
     await expect(region).toContainText('Effectiveness verified: Next batch inspected: no repeat defects'); await expect(region).toContainText('nc-evidence.txt')
