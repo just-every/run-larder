@@ -9,6 +9,7 @@ import { TimeClock, TimeLocks } from './time-clock'
 import { can, personName, rows, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Choose, Chip, Field, Form, text } from './controls'
+import { ReportWorkedTime, type QueueReport } from './dispatch-reports'
 import { minus, positive, qty, when, words } from './format'
 
 const predecessorsOf = (step: any): number[] => step.dependsOn ?? (step.sequence > 1 ? [step.sequence - 1] : [])
@@ -28,7 +29,7 @@ export function operationReadiness(s: LarderState, w: Rec, step: any) {
   return { task, centres, predecessors, needsAck, acknowledged, wrongOperator, gates, reasons: gates.map(gate => gate.message) }
 }
 
-export function WorkOperations({ larder, w, sequence: onlySequence }: { larder: Larder; w: Rec; sequence?: number }) {
+export function WorkOperations({ larder, w, sequence: onlySequence, queueReport }: { larder: Larder; w: Rec; sequence?: number; queueReport?: QueueReport }) {
   const s = larder.state!, actor = s.actor, operate = can(s, ['manager', 'production', 'operator']), released = w.status === 'released'
   const states: any[] = w.operationStates ?? []
   if (!w.routing?.length) return null
@@ -110,8 +111,9 @@ export function WorkOperations({ larder, w, sequence: onlySequence }: { larder: 
         </Form>}
         {task.events?.length > 0 && <details><summary>Step {sequence} execution history</summary><ul className="history">{task.events.map((event: any, i: number) => <li key={i}>{words(event.type)} · {personName(s, event.by)} · {when(event.at)} · station {event.station || 'not recorded'} · {event.reason}</li>)}</ul></details>}
         {released && <WorkDowntime larder={larder} w={w} task={task} sequence={sequence} />}
-        {released && <WorkLedgerControls larder={larder} w={w} task={task} sequence={sequence} />}
+        {released && <WorkLedgerControls larder={larder} w={w} task={task} sequence={sequence} queueReport={queueReport} />}
         {released && <TimeClock larder={larder} w={w} sequence={sequence} />}
+        {queueReport && released && operate && assignment?.operatorId === actor.id && status !== 'done' && <ReportWorkedTime target={payload} reference={w.reference} queue={queueReport} />}
       </fieldset>
     })}
   </section>

@@ -133,6 +133,8 @@ async function command(env: Bindings, actor: Actor, request: Request): Promise<R
   if (raw.length > 4 * 1024 * 1024) throw new Problem('SIZE', 'A command is limited to 4 MiB.', null, 413)
   let body: any
   try { body = JSON.parse(raw) } catch { throw new Problem('JSON', 'Malformed JSON.', null, 400) }
+  if (body?.expectedActorId !== undefined && body.expectedActorId !== actor.id)
+    throw new Problem('AUTH', 'Sign in as the person who captured this report to send it.', null, 401)
   return executeCommand(env, actor, body)
 }
 

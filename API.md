@@ -376,6 +376,14 @@ Lot `dates` are `{manufacturedOn?, expiresOn?, retestOn?, supplierShelfLifeDays?
 
 State includes `dispatch` with each released operation’s assigned person, live start gates, readiness and as-of time. The Make & buy → Shop-floor dispatch screen shows the same checks and the pinned instructions/drawings.
 
+### Offline tablet reporting (MOB-002, partial)
+
+An open Dispatch screen can capture worked time and operation good and scrap quantities without a connection. Reports stay pending in the tablet's browser for the signed-in operator until the command door confirms acceptance. On reconnect, a changed job requires review before the operator can submit against its current version.
+
+- `time.record` takes `{workOrderId, version, sequence, phase, startedAt, stoppedAt, reason}`. The assigned person records a completed setup, run, or cleanup interval using ISO UTC timestamps. The server checks the current job version, assignment, released and incomplete operation, unlocked period, and non-overlapping span of up to sixteen hours. An accepted interval appears in clocked time with the operator and reason.
+- Dispatch uses `wo.operation.report` for operation good and scrap quantities. Accepted reports update the operation ledger. Job output and stock movement keep their own commands.
+- Dispatch sends `expectedActorId` alongside the command ID and payload. The HTTP command door rejects a mismatched current session. A retry after a lost response sends the same command ID and payload to recover its saved result. After a stale-version refusal, an explicit resend uses the reviewed version and a new command ID.
+
 `wo.operation.assign {workOrderId,version,sequence,operatorId}` is owner/manager-only and checks an active operator/production/manager/owner target in the handler and atomic transaction. Every new start requires that assignment plus `{workCentre,station,reason}`. Completion requires the same assigned starter and `{reason}`. Existing pause/resume record the task’s station and equipment as well as the named operator/reason. These commands never post stock/output. An older active task without assignment requires an explicit manager assignment to its recorded starter with `reason`; the absent historical station remains not recorded. Native shared-station sign-out revokes the session; the next operator uses their own native sign-in.
 
 ## Inventory policies (DEMAND-004)

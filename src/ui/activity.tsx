@@ -16,6 +16,7 @@ export const actions: Record<string, string> = {
   'wo.operation.pause': 'Paused an operation for lost time', 'wo.operation.resume': 'Resumed an operation',
   'wo.operation.report': 'Reported actual operation quantities', 'wo.operation.hold': 'Held completed operation units', 'wo.operation.holdRelease': 'Released an operation hold', 'wo.operation.backorder': 'Backordered uncompleted operation units', 'wo.operation.backorderResume': 'Resumed a manufacturing backorder',
   'wo.operation.progress': 'Reported operation progress and remaining effort', 'wo.operation.escalationAck': 'Acknowledged an in-app downtime escalation',
+  'time.record': 'Reported time worked on an operation',
   'wo.reserve': 'Reserved materials', 'wo.issue': 'Issued materials', 'wo.output': 'Recorded output', 'wo.close': 'Closed a work order',
   'handoff.prepare': 'Prepared a handoff batch', 'handoff.acknowledge': 'Recorded the accountant’s acknowledgement', 'exception.resolve': 'Resolved an exception',
   'proposal.prepare': 'Prepared a proposal', 'proposal.approve': 'Approved a proposal', 'proposal.reject': 'Declined a proposal', 'role.set': 'Set a role',

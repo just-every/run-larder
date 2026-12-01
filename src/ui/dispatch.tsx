@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { can, itemName, personName, rows, unitOf, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Empty, Table } from './controls'
+import { DispatchReports, useDispatchReports } from './dispatch-reports'
 import { day, qty, words } from './format'
 import { operationReadiness, WorkOperations } from './work-operations'
 
@@ -10,6 +11,7 @@ import { operationReadiness, WorkOperations } from './work-operations'
 export function Dispatch({ larder, onSignOut }: { larder: Larder; onSignOut: () => void | Promise<void> }) {
   const s = larder.state!, supervisor = can(s, ['manager'])
   const [scope, setScope] = useState('mine'), [filter, setFilter] = useState('all')
+  const reports = useDispatchReports(larder)
   const all = rows(s, 'workOrders').filter(w => w.status === 'released').flatMap(w => (w.routing ?? []).map((step: any) => {
     const task = w.operationStates?.find((t: any) => t.sequence === step.sequence) ?? { status: 'pending' }
     const readiness = operationReadiness(s, w, step)
@@ -25,6 +27,7 @@ export function Dispatch({ larder, onSignOut }: { larder: Larder; onSignOut: () 
       <div className="actions"><button className="button" type="button" disabled={larder.busy} onClick={() => void larder.refresh().catch(() => larder.setNotice('Records could not refresh. Reload before working.'))}>Refresh dispatch</button></div>
       <p className="muted">{larder.loadedAt ? `Loaded ${larder.loadedAt.toLocaleTimeString()}. Refresh to see another operator’s latest work.` : 'Loading current work.'}</p>
     </Card>
+    {(can(s, ['manager', 'production', 'operator']) || reports.entries.length > 0) && <DispatchReports larder={larder} reports={reports} />}
     <Card title="Operation queue">
       <div className="form-grid">
         {supervisor && <Choose label="Dispatch assignments" name="dispatchScope" value={scope} onChange={(e: any) => setScope(e.target.value)} options={[{ value: 'mine', label: 'Assigned to me' }, { value: 'all', label: 'All operations' }]} />}
@@ -38,7 +41,7 @@ export function Dispatch({ larder, onSignOut }: { larder: Larder; onSignOut: () 
       <p><strong>{itemName(s, w.itemId)}</strong> · job quantity {qty(w.quantity)} {unitOf(s, w.itemId)} · good output {qty(w.output)} · scrap {qty(w.scrap)}</p>
       <p>Assigned operator: {task.assignment ? personName(s, task.assignment.operatorId) : 'Unassigned'}</p>
       <DispatchMaterials larder={larder} w={w} />
-      <WorkOperations larder={larder} w={w} sequence={step.sequence} />
+      <WorkOperations larder={larder} w={w} sequence={step.sequence} queueReport={reports.queue} />
     </Card>)}
   </div>
 }

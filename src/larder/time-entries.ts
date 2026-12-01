@@ -27,6 +27,12 @@ function overlapping(s: State, operatorId: string, from: string, to: string | nu
   return s.timeEntries.find(e => e.operatorId === operatorId && e.id !== except && e.status !== 'withdrawn' && ms(e.startedAt) < ms(to ?? now) && ms(e.stoppedAt ?? now) > ms(from))
 }
 
+function checkSpan(startedAt: string, stoppedAt: string, now: string) {
+  if (ms(stoppedAt) <= ms(startedAt)) fail('IMPOSSIBLE', 'The stop must be after the start.')
+  if (ms(stoppedAt) > ms(now)) fail('IMPOSSIBLE', 'A stop cannot be in the future.')
+  if (ms(stoppedAt) - ms(startedAt) > longest) fail('IMPOSSIBLE', 'One entry cannot span more than sixteen hours.')
+}
+
 export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   if (type === 'time.lock' || type === 'time.reopen') {
     allow(c, ['accounts'])
@@ -40,7 +46,7 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
     if (lock.status !== 'locked') fail('STATE', 'This period is already open.')
     return bump(lock, { status: 'reopened', reopenedBy: c.actor.id, reopenedAt: c.now, reopenReason: text(p.reason, 'reopen reason', 400) })
   }
-  if (!['time.start', 'time.pause', 'time.resume', 'time.stop', 'time.correct', 'time.decide'].includes(type)) return
+  if (!['time.start', 'time.record', 'time.pause', 'time.resume', 'time.stop', 'time.correct', 'time.decide'].includes(type)) return
   if (type === 'time.decide') {
     // A supervisor decides a correction with a reason; the person who asked never decides their own.
     const entry = get(c.s, 'timeEntries', p.entryId, 'time entry'), request = entry.corrections?.find((x: any) => x.id === p.correctionId) ?? fail('NOT_FOUND', 'Choose the correction to decide.')
@@ -58,15 +64,25 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
     return bump(entry, {})
   }
   allow(c, ['manager', 'production', 'operator'])
-  if (type === 'time.start') {
+  if (type === 'time.start' || type === 'time.record') {
     const w = get(c.s, 'workOrders', p.workOrderId, 'work order')
+    if (type === 'time.record') fresh(w, p.version)
     if (w.status !== 'released') fail('STATE', 'Clock time only against released work.')
     const step = w.routing.find((r: any) => r.sequence === p.sequence) ?? fail('NOT_FOUND', 'Choose an operation on this released work order.')
     const task = w.operationStates?.find((t: any) => t.sequence === step.sequence)
     if (task?.status === 'done') fail('STATE', 'This operation is complete.')
     // An operator clocks only operations assigned to them, like every other operator door.
-    if (c.actor.role === 'operator' && task?.assignment?.operatorId !== c.actor.id) fail('ASSIGNMENT', 'Operators clock only operations assigned to them.')
+    if ((c.actor.role === 'operator' || type === 'time.record') && task?.assignment?.operatorId !== c.actor.id) fail('ASSIGNMENT', 'Operators clock only operations assigned to them.')
     const phase = oneOf(p.phase, phases, 'phase')
+    if (type === 'time.record') {
+      const startedAt = timestamp(p.startedAt, 'start time'), stoppedAt = timestamp(p.stoppedAt, 'stop time')
+      checkSpan(startedAt, stoppedAt, c.now)
+      const l = locked(c.s, startedAt)
+      if (l) fail('PERIOD_LOCKED', `The period through ${l.through} is locked.`)
+      if (overlapping(c.s, c.actor.id, startedAt, stoppedAt, c.now)) fail('OVERLAP', 'You have other recorded time in that span.')
+      const recordReason = text(p.reason, 'time report reason', 400)
+      return row(c, 'timeEntries', { workOrderId: w.id, reference: w.reference, sequence: step.sequence, operatorId: c.actor.id, phase, startedAt, stoppedAt, status: 'closed', pauses: [], corrections: [], station: '', recordReason })
+    }
     const mine = c.s.timeEntries.find(e => e.operatorId === c.actor.id && live(e))
     if (mine) fail(mine.workOrderId === w.id && mine.sequence === step.sequence && mine.phase === phase ? 'DUPLICATE' : 'OVERLAP', mine.workOrderId === w.id && mine.sequence === step.sequence && mine.phase === phase ? 'You are already clocked on this phase; a second tap adds nothing.' : 'Stop your current clock entry before starting another; one person works one thing at a time.', { entryId: mine.id })
     const l = locked(c.s, c.now)
@@ -91,9 +107,7 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   // time.correct: a missed or wrong stop (or start) is asked for with a reason and decided by a supervisor.
   if (entry.operatorId !== c.actor.id && !['owner', 'manager'].includes(c.actor.role)) fail('FORBIDDEN', 'Ask for corrections only to your own time; a supervisor may correct anyone\'s.')
   const startedAt = p.startedAt === undefined ? entry.startedAt : timestamp(p.startedAt, 'start time'), stoppedAt = timestamp(p.stoppedAt, 'stop time')
-  if (ms(stoppedAt) <= ms(startedAt)) fail('IMPOSSIBLE', 'The stop must be after the start.')
-  if (ms(stoppedAt) > ms(c.now)) fail('IMPOSSIBLE', 'A stop cannot be in the future.')
-  if (ms(stoppedAt) - ms(startedAt) > longest) fail('IMPOSSIBLE', 'One entry cannot span more than sixteen hours.')
+  checkSpan(startedAt, stoppedAt, c.now)
   if (overlapping(c.s, entry.operatorId, startedAt, stoppedAt, c.now, entry.id)) fail('OVERLAP', 'This person has other recorded time in that span; one person cannot work two things at once.')
   const l = locked(c.s, startedAt) ?? locked(c.s, entry.startedAt)
   if (l) fail('PERIOD_LOCKED', `The period through ${l.through} is locked; accounts must reopen it first.`, { lockId: l.id })

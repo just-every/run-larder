@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1803,15 +1803,16 @@ Core · target · **partial** · Cites BASE-PUBLIC-003, BASE-ACCESSIBILITY-001, 
 
 #### MOB-002 — iOS and Android shop-floor apps
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-6, D-8 · Register R-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-6, D-8 · Register R-8
 
 **Requirement.** Native iOS/Android apps provide secure dispatch, camera/barcode capture, documents, time/quantity reporting and assigned alerts with device/session revocation. Offline captured work is visibly pending and version-checked on reconnect; it cannot claim posted stock, shipment or approval before server acceptance.
 
 **Acceptance.**
 1. On iOS/Android emulator fixtures execute a shift, lose connectivity while reporting time/quantity, change the job elsewhere and reconnect; resolve conflict once and revoke the lost device.
+2. In tablet Dispatch, capture worked time and good and scrap quantities during an outage. Change the job from another session, reconnect, and review the conflict. Retry after a lost response and verify that only one report was recorded.
 
-**Evidence.** None.
-**Gap.** iOS and Android shop-floor apps workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/browser/dispatch.spec.ts` — “MOB-002 tablet Dispatch keeps offline time and quantities pending, resolves a changed job and retries an accepted report once”; `tests/api/dispatch.test.mjs` — “MOB-002 recorded time checks the job version, reporting person, period and overlap through the command door”
+**Gap.** Browser tablet Dispatch captures reports on an already open screen, reconciles against the current job version, and retains unconfirmed entries on the tablet. Native iOS/Android apps, their emulator journey, device revocation, and physical-device shift observation remain outstanding.
 
 #### OPS-001 — Durable scheduling and sync jobs
 

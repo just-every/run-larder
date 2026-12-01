@@ -92,6 +92,37 @@ test('FLOOR-001 assigned dispatch gates, station/reason history, authority, repl
 
 const canonical = value => value === null || typeof value !== 'object' ? JSON.stringify(value) : Array.isArray(value) ? '[' + value.map(canonical).join(',') + ']' : '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + canonical(value[key])).join(',') + '}'
 
+test('MOB-002 recorded time checks the job version, reporting person, period and overlap through the command door', async t => {
+  const h = await installation({ now: '2026-12-10T16:00:00.000Z' }); t.after(() => h.close())
+  const operator = await h.person('offline-operator@example.test', 'operator')
+  const other = await h.person('offline-other@example.test', 'production')
+  const raw = await h.command('item.save', { sku: 'OFF-BLANK', name: 'Blank', kind: 'buy', baseUnit: 'each' })
+  const part = await h.command('item.save', { sku: 'OFF-PART', name: 'Part', kind: 'make', baseUnit: 'each' })
+  await h.command('bom.revise', { itemId: part.id, components: [{ itemId: raw.id, quantity: '1' }], routing: [{ name: 'Sand', workCentre: 'Bench', minutes: 2 }] })
+  const draft = await h.command('wo.draft', { itemId: part.id, quantity: '4', requiredBy: '2026-12-10', reason: 'Offline report test' })
+  const released = await h.command('wo.release', { workOrderId: draft.id, version: draft.version })
+  const work = await h.command('wo.operation.assign', { workOrderId: draft.id, version: released.version, sequence: 1, operatorId: operator.id })
+  const payload = { workOrderId: work.id, version: work.version, sequence: 1, phase: 'setup', startedAt: '2026-12-10T15:00:00Z', stoppedAt: '2026-12-10T15:20:00Z', reason: 'Fixture setup during outage' }
+  const input = { commandId: crypto.randomUUID(), type: 'time.record', expectedActorId: operator.id, payload }
+  const post = as => h.request('/api/larder/commands', { method: 'POST', as, body: input })
+  assert.equal((await post('')).status, 401)
+  assert.equal((await post(other.cookie)).status, 401)
+  await other.run('time.record', payload, { error: 'ASSIGNMENT' })
+  await operator.run('time.record', { ...payload, version: released.version }, { error: 'STALE' })
+  await operator.run('time.record', { ...payload, stoppedAt: '2026-12-10T17:00:00Z' }, { error: 'IMPOSSIBLE' })
+  await h.command('time.lock', { through: '2026-12-09', reason: 'Payroll period closed' })
+  await operator.run('time.record', { ...payload, startedAt: '2026-12-09T15:00:00Z', stoppedAt: '2026-12-09T15:20:00Z' }, { error: 'PERIOD_LOCKED' })
+  assert.deepEqual((await h.state()).timeEntries, [])
+  const response = await post(operator.cookie)
+  assert.equal(response.status, 200)
+  const { result } = await response.json()
+  assert.deepEqual([result.status, result.operatorId, result.startedAt, result.stoppedAt, result.recordReason], ['closed', operator.id, '2026-12-10T15:00:00.000Z', '2026-12-10T15:20:00.000Z', payload.reason])
+  await operator.run('time.record', payload, { error: 'OVERLAP' })
+  await h.command('order.rank', { kind: 'work', orderId: work.id, version: work.version, rank: 3 })
+  assert.deepEqual((await (await post(operator.cookie)).json()).result, result)
+  assert.deepEqual((await h.state()).timeEntries, [result])
+})
+
 test('CAP-003 pinned material, predecessor, overlap, actual transfer-batch and QC gates agree at dispatch/start and survive restart/restore', async t => {
   const h = await installation(); t.after(() => h.close())
   const first = await h.person('machining@example.test', 'operator'), second = await h.person('coating@example.test', 'operator')

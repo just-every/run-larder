@@ -1446,6 +1446,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 **Acceptance.**
 1. On iOS/Android emulator fixtures execute a shift, lose connectivity while reporting time/quantity, change the job elsewhere and reconnect; resolve conflict once and revoke the lost device.
+2. In tablet Dispatch, capture worked time and good and scrap quantities during an outage. Change the job from another session, reconnect, and review the conflict. Retry after a lost response and verify that only one report was recorded.
 
 #### OPS-001 — Durable scheduling and sync jobs
 
@@ -1971,8 +1972,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2114,7 +2115,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `GOV-013` | Audit retention and purge authority | target | partial | `tests/api/audit-retention.test.mjs` — “GOV-013 the export states the life-of-installation period and no purge authority, every role is refused at command, HTTP and database, and an erasure replaces personal values and leaves the entry and an audit of the replacement”; `tests/api/audit-retention.test.mjs` — “GOV-013 a sole owner who is the data subject still runs the erasure, it is audited, and they are addressable only by id afterwards”; `tests/native-agent-journey.mjs` — retained agent custody refuses native erasure without an effect | Native-only erasure remains covered by the cited journeys. With retained agent artifacts, AGENT_CUSTODY closes erasure and its transaction fence; Base has no client-scoped custody/redaction hook for retained calls, pending approvals and audit. Agent-artifact erasure is undeclared and must not be reported complete. |
 | `HTTP-001` | Preserve Base public and private paths | target | done | `tests/browser/journey.spec.ts` — “HTTP-001 MRP-001 public Lobby, health and docs stay separate from private app and exports” |  |
 | `MOB-001` | Responsive accessible manufacturing | target | partial | `src/ui/make.tsx`; `tests/browser/journey.spec.ts` | Current order/stock/material/shipment journeys run at both widths; new target screens and full accessibility acceptance are absent. |
-| `MOB-002` | iOS and Android shop-floor apps | target | missing |  | iOS and Android shop-floor apps workflow and its acceptance journey are not implemented. |
+| `MOB-002` | iOS and Android shop-floor apps | target | partial | `tests/browser/dispatch.spec.ts` — “MOB-002 tablet Dispatch keeps offline time and quantities pending, resolves a changed job and retries an accepted report once”; `tests/api/dispatch.test.mjs` — “MOB-002 recorded time checks the job version, reporting person, period and overlap through the command door” | Browser tablet Dispatch captures reports on an already open screen, reconciles against the current job version, and retains unconfirmed entries on the tablet. Native iOS/Android apps, their emulator journey, device revocation, and physical-device shift observation remain outstanding. |
 | `OPS-001` | Durable scheduling and sync jobs | target | missing |  | No reference dataset generator, durable job runner, measured-limits report or restart/cancel/budget controls exist. |
 | `LINK-001` | General ledger and wholesale boundaries | target | missing |  | General ledger and wholesale boundaries workflow and its acceptance journey are not implemented. |
 | `LINK-002` | CRM identity and workflow boundaries | target | missing |  | CRM identity and workflow boundaries workflow and its acceptance journey are not implemented. |

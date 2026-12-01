@@ -12,6 +12,11 @@ function reply(v: unknown): Reply {
   throw new Error('The server response did not confirm the outcome.')
 }
 
+export async function sendCommand(command: { commandId: string; type: string; payload: object; expectedActorId?: string }, signal?: AbortSignal) {
+  const res = await fetch('/api/larder/commands', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(command), signal })
+  return reply(await res.json())
+}
+
 // Loads the operational state and sends commands with a durable identity: a
 // lost response is retried with the same identity, which can never apply twice.
 export function useLarder() {
@@ -36,8 +41,7 @@ export function useLarder() {
     const signature = JSON.stringify({ type, payload })
     if (pending.current?.signature !== signature) pending.current = { signature, commandId: crypto.randomUUID() }
     try {
-      const res = await fetch('/api/larder/commands', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ commandId: pending.current.commandId, type, payload }) })
-      const body = reply(await res.json())
+      const body = await sendCommand({ commandId: pending.current.commandId, type, payload })
       if (!body.ok) {
         if (!['UNCONFIRMED', 'BUSY', 'IMPORT_PUBLICATION'].includes(body.error.code)) pending.current = null
         setError(body.error.message); setDetails(body.error.details ?? null)

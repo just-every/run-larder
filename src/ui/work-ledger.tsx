@@ -2,6 +2,7 @@
 import { can, personName, rows, unitOf, type Rec } from './api'
 import type { Larder } from './app'
 import { Choose, Field, Form, Table, text } from './controls'
+import type { QueueReport } from './dispatch-reports'
 import { day, money, qty, when, words } from './format'
 
 const buckets = [['upstream', 'Upstream'], ['waiting', 'Waiting'], ['running', 'Running'], ['completed', 'Completed'], ['movedOn', 'Handed on'], ['held', 'Held'], ['scrapped', 'Scrapped'], ['backordered', 'Backordered']] as const
@@ -31,7 +32,7 @@ export function WorkLedger({ larder, w }: { larder: Larder; w: Rec }) {
   </section>
 }
 
-export function WorkLedgerControls({ larder, w, task, sequence }: { larder: Larder; w: Rec; task: any; sequence: number }) {
+export function WorkLedgerControls({ larder, w, task, sequence, queueReport }: { larder: Larder; w: Rec; task: any; sequence: number; queueReport?: QueueReport }) {
   const s = larder.state!, ledger = s.operationLedgers?.[w.id]?.steps.find((x: any) => x.sequence === sequence), supervisor = can(s, ['manager'])
   if (!ledger || !can(s, ['manager', 'production', 'operator'])) return null
   const mine = supervisor || task.startedBy === s.actor.id && task.assignment?.operatorId === s.actor.id
@@ -41,7 +42,10 @@ export function WorkLedgerControls({ larder, w, task, sequence }: { larder: Lard
     <h4>Quantities and holds</h4>
     {(task.reports ?? []).length > 0 && <details><summary>Step {sequence} quantity reports</summary><ul className="history">{task.reports.map((r: any) => <li key={r.id}>{qty(r.good)} good · {qty(r.scrap)} scrap{r.scrapReason ? ` (${r.scrapReason})` : ''} · {personName(s, r.by)} · {when(r.at)} · {r.reason}</li>)}</ul></details>}
     {(task.holds ?? []).length > 0 && <ul className="history">{task.holds.map((h: any) => <li key={h.id}>Hold {qty(h.quantity)} {unit} · {words(h.status)}{h.disposition ? ` (${h.disposition})` : ''} · {personName(s, h.by)} {when(h.at)}: {h.reason}{h.releasedAt ? ` · released by ${personName(s, h.releasedBy)} ${when(h.releasedAt)}: ${h.releaseReason}` : ''}</li>)}</ul>}
-    {task.status === 'running' && mine && <Form title={`Step ${sequence} actual quantities`} submit={`Record step ${sequence} quantities`} busy={larder.busy} note="Actual completed and scrapped units. These never post finished output or stock." onSubmit={data => larder.run('wo.operation.report', { ...payload, good: text(data, 'good') || '0', scrap: text(data, 'scrap') || '0', scrapReason: text(data, 'scrapReason'), reason: text(data, 'reason') })}>
+    {task.status === 'running' && mine && <Form title={`Step ${sequence} actual quantities`} submit={`Record step ${sequence} quantities`} busy={larder.busy} note="Record additional good and scrapped units for this step." onSubmit={data => {
+      const report = { ...payload, good: text(data, 'good') || '0', scrap: text(data, 'scrap') || '0', scrapReason: text(data, 'scrapReason'), reason: text(data, 'reason') }
+      return queueReport ? queueReport({ reference: w.reference, type: 'wo.operation.report', payload: report }) : larder.run('wo.operation.report', report)
+    }}>
       <Field label={`Step ${sequence} good units completed`} name="good" required={false} inputMode="decimal" hint={`Additional units in ${unit}.`} />
       <Field label={`Step ${sequence} scrap units`} name="scrap" required={false} inputMode="decimal" />
       <Field label={`Step ${sequence} scrap reason`} name="scrapReason" required={false} />

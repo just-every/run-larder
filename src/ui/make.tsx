@@ -42,7 +42,7 @@ export function MakeBuy({ larder, section = 'plan', id }: { larder: Larder; sect
     {section === 'subcontract' && <Subcontract larder={larder} />}
     {section === 'policies' && <InventoryPolicies larder={larder} />}
     {section === 'quality' && <QualityPlans larder={larder} />}
-    {section === 'dispatch' && <Dispatch larder={larder} onSignOut={() => void signOut()} />}
+    {section === 'dispatch' && <Dispatch key={s.actor.id} larder={larder} onSignOut={() => void signOut()} />}
     {section === 'plan' && <><Shortages larder={larder} /><Replenishment larder={larder} /></>}
     {section === 'po' && (id && byId(s, 'purchaseOrders', id) ? <Purchase larder={larder} po={byId(s, 'purchaseOrders', id)!} /> : <Purchases larder={larder} />)}
     {section === 'wo' && (id && byId(s, 'workOrders', id) ? <Work larder={larder} w={byId(s, 'workOrders', id)!} /> : <Works larder={larder} />)}
