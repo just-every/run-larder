@@ -5469,7 +5469,7 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "38f4fed1e07bde6b69e711de04748b4a33541cee2c22c4582a7c96d01db64fba",
+      "sha256": "b8abe1e33c3a96237d380f77d17a09c6abccbb3bf8440114274422362bf8d7d6",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {
