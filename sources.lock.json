@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "98502d06fd0a87f044435c1fc8af73b415227f3eee825e9d973c48113be551ad",
+      "sha256": "7e69225ffd2c844575dd7eb58f369eaccb96553184dbef548fb1df81697aab03",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -5405,7 +5405,7 @@
       "executable": false
     },
     "tests/browser/documents.spec.ts": {
-      "sha256": "5896b317872479f629184a06c6d3b966df653dbc72dc7dc1ddc8ab2bed797b39",
+      "sha256": "fa32930a6ddbcaa642db917cff10a8c2b38487a43e1db633824b9466230dba30",
       "executable": false
     },
     "tests/browser/downtime.spec.ts": {

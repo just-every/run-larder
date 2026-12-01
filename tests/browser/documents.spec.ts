@@ -52,6 +52,7 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
   const purchasePage = origin + `/app#make/po/${draft.id}`
   const purchaseDocument = origin + `/api/larder/documents/purchase-order/${draft.id}`
   await page.goto(purchasePage)
+  await page.reload()
   await expect(page.getByRole('heading', { name: `${draft.reference} Draft` })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Preview purchase order' })).toHaveCount(0)
   expect((await page.request.get(purchaseDocument)).status()).toBe(404)

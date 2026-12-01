@@ -324,7 +324,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       const all = await load(env.DB), { state, hidden } = visibleState(all, scope)
       refuseHidden(document[2], hidden)
       const displayName = await larderBusinessPresentation(env).resolve('display_name', '')
-      return commercialDocument(state, document[1] as DocumentKind, document[2], typeof displayName === 'string' ? displayName : '', actor.role === 'owner')
+      return await commercialDocument(state, document[1] as DocumentKind, document[2], typeof displayName === 'string' ? displayName : '', actor.role === 'owner')
     }
     if (scoped && (path.startsWith('/audit') || path.startsWith('/archive') || path.startsWith('/handoffs/') || path.startsWith('/imports/'))) forbidden('This download needs an unscoped owner or manager.')
     const sourcePath = /^\/costing\/explanations\/([^/]+)\/sources\/([^/]+)$/.exec(path)
