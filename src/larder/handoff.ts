@@ -6,6 +6,7 @@ import { fail } from './problem'
 import { saleAllocations } from './sales-money'
 import { shipmentPrice } from './sales-terms'
 import { allow } from './roles'
+import { closedCostPeriod, requireOpenCostDate } from './costing/period-lock'
 import { bump, fresh, get, list, newId, nextReference, optionalText, row, text, type Context, type Movement, type Row, type State } from './model'
 
 const internal = new Set(['transfer', 'release', 'transfer-reversal', 'release-reversal', 'batch-release'])
@@ -73,7 +74,21 @@ export function handoffLines(s: State) {
   return [...movementLines,...valuationLines,...purchasingCorrections(s)]
 }
 
-export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount']
+export function handoffCloseEvidence(s: State, after: string, through: string) {
+  const included = (date: string) => date > after && date <= through
+  const pending = handoffLines(s).filter(l => included(l.date)).length
+  const batches = s.handoffs.flatMap(h => {
+    const acknowledgements = new Map<string, any>(h.reconciliation?.map((a: any) => [a.lineId, a]))
+    const lines = h.lines.filter((l: any) => included(l.date)).map((l: any) => {
+      const ack = acknowledgements.get(l.id)
+      return { lineId: l.id, date: l.date, amount: l.amountCents, ledgerId: ack?.ledgerId ?? '', ledgerAmount: ack?.amount ?? null, matched: ack?.state === 'matched' }
+    })
+    return lines.length ? [{ handoffId: h.id, reference: h.reference, lines }] : []
+  })
+  return { pending, unmatched: batches.reduce((n, batch) => n + batch.lines.filter((l: any) => !l.matched).length, 0), batches }
+}
+
+export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount', 'corrects_costing_month']
 export function handoffCsv(h: Row) {
   const cell = (v: unknown) => {
     // Spreadsheet formula prefixes are neutralised; negative numbers stay numbers.
@@ -81,7 +96,7 @@ export function handoffCsv(h: Row) {
     if (/^[=+@\t\r]/.test(t) || /^-(?!\d)/.test(t)) t = "'" + t
     return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
   }
-  return [handoffColumns.join(','), ...h.lines.map((l: any) => [l.id, l.date, l.type, l.document, l.party, l.partyReference, l.itemSku, l.itemName, l.quantity, l.unitAmount, l.amountCents, l.corrects?.reference ?? '', l.corrects?.lineId ?? '', 'USD', l.currency ?? '', l.customerAmount ?? '', l.usdRate ?? '', l.customerUnitAmount ?? ''].map(cell).join(','))].join('\r\n') + '\r\n'
+  return [handoffColumns.join(','), ...h.lines.map((l: any) => [l.id, l.date, l.type, l.document, l.party, l.partyReference, l.itemSku, l.itemName, l.quantity, l.unitAmount, l.amountCents, l.corrects?.reference ?? '', l.corrects?.lineId ?? '', 'USD', l.currency ?? '', l.customerAmount ?? '', l.usdRate ?? '', l.customerUnitAmount ?? '', l.correctsCostingMonth ?? ''].map(cell).join(','))].join('\r\n') + '\r\n'
 }
 
 function reconcile(h: Row) {
@@ -99,13 +114,26 @@ export function handoff(c: Context, type: string, p: any): Row | undefined {
       const lines = handoffLines(c.s)
       if (!lines.length) fail('NOTHING_TO_HAND_OFF', 'Every movement is already in a handoff batch.')
       const total = lines.reduce((n, l) => n + decimal(l.amount, 'amount', { signed: true }), 0n)
-      return row(c, 'handoffs', { reference: nextReference(c.s.handoffs, 'HO'), frontier: c.s.movements.at(-1)?.sequence ?? 0, lines, total: format(total), note: optionalText(p.note, 'note', 400), acknowledgements: [], reconciliation: null, status: 'sent' })
+      const id = newId(), reference = nextReference(c.s.handoffs, 'HO')
+      const postedCorrections = new Map<string, { handoffId: string; reference: string; lineId: string }>()
+      for (const batch of [...c.s.handoffs, { id, reference, lines }]) {
+        for (const line of batch.lines) for (const key of line.purchasingCorrectionIds ?? []) {
+          postedCorrections.set(key, { handoffId: batch.id, reference: batch.reference, lineId: line.id })
+        }
+      }
+      for (const line of lines) {
+        if (!('correctsChargeId' in line) || !line.correctsChargeId) continue
+        const key = line.purchasingCorrectionIds[0].replace(/^[^:]+/, line.correctsChargeId)
+        line.corrects = postedCorrections.get(key) ?? line.corrects
+      }
+      return row(c, 'handoffs', { id, reference, frontier: c.s.movements.at(-1)?.sequence ?? 0, lines, total: format(total), note: optionalText(p.note, 'note', 400), acknowledgements: [], reconciliation: null, status: 'sent' })
     }
     case 'handoff.acknowledge': {
       allow(c, ['manager', 'accounts'])
       const h = get(c.s, 'handoffs', p.handoffId, 'handoff'); fresh(h, p.version)
       for (const e of list(p.entries, 'entries', 5000)) {
-        if (!h.lines.some((l: any) => l.id === e.lineId)) fail('NOT_FOUND', 'An acknowledged line is not in this batch.', { lineId: e.lineId })
+        const line = h.lines.find((l: any) => l.id === e.lineId) ?? fail('NOT_FOUND', 'An acknowledged line is not in this batch.', { lineId: e.lineId })
+        requireOpenCostDate(c.s, line.date)
         const amount = cents(decimal(String(e.amount ?? ''), 'acknowledged amount', { signed: true }))
         h.acknowledgements.push({ lineId: e.lineId, ledgerId: text(e.ledgerId, 'ledger reference', 120), amount, note: optionalText(e.note, 'note', 400), by: c.actor.id, at: c.now })
       }
@@ -119,6 +147,8 @@ export function handoff(c: Context, type: string, p: any): Row | undefined {
 // Credit and landed-cost decisions are separate financial lines, never stock movements.
 function purchasingCorrections(s: State) {
   const done = new Set(s.handoffs.flatMap(h => h.lines.flatMap((l: any) => l.purchasingCorrectionIds ?? [])))
+  const receipts = handedOff(s)
+  const movements = new Map(s.movements.map(m => [m.id, m]))
   return s.purchaseOrders.flatMap(po => {
     const base = { movementIds: [], quantity: '0', unitAmount: '0', itemSku: '', itemName: '', party: s.parties.find(p => p.id === po.supplierId)?.name ?? '', document: po.reference, corrects: null }
     const credits = (po.supplierClaims ?? []).flatMap((r: any) => r.credits.filter((x: any) => !done.has(x.id)).map((x: any) => ({ ...base, id: newId(), purchasingCorrectionIds: [x.id], sourceMovementIds: [r.movementId], billId: x.billId, claimId: r.id, type: 'Supplier credit (payable correction; no stock quantity)', partyReference: x.reference, amount: format(-decimal(x.amount)), amountCents: cents(-decimal(x.amount)), date: x.at.slice(0, 10) })))
@@ -128,7 +158,9 @@ function purchasingCorrections(s: State) {
         cumulative += decimal(l[k], 'correction', { signed: true })
         const through = decimal(cents(cumulative), 'rounded correction', { signed: true }), amountCents = cents(through - presented)
         presented = through
-        return { ...base, id: newId(), purchasingCorrectionIds: [`${x.id}:${l.movementId}:${k}`], sourceMovementIds: [l.movementId], type: `Landed cost ${k.toUpperCase()} correction (no stock quantity)`, partyReference: x.reference, amount: l[k], amountCents, date: x.approval.at.slice(0, 10), correctsChargeId: x.correctsId, allocationPolicy: x.policy }
+        const source = movements.get(l.movementId)
+        const closed = source && closedCostPeriod(s, source.createdAt)
+        return { ...base, corrects: closed ? receipts.get(l.movementId) ?? null : null, correctsCostingMonth: closed?.month ?? '', id: newId(), purchasingCorrectionIds: [`${x.id}:${l.movementId}:${k}`], sourceMovementIds: [l.movementId], type: `Landed cost ${k.toUpperCase()} correction (no stock quantity)`, partyReference: x.reference, amount: l[k], amountCents, date: x.approval.at.slice(0, 10), correctsChargeId: x.correctsId, allocationPolicy: x.policy }
       })).filter((l: any) => !done.has(l.purchasingCorrectionIds[0]))
     })
     return [...credits, ...landed]

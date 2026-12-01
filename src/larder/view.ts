@@ -66,6 +66,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   records.reworkOrders = s.reworkOrders.map(r => readsWages(actor, r) ? r : withoutWages(r))
   const wages = wageCarriers(s, actor), job = <T>(w: Row, value: T) => wages.jobs.has(w.id) ? redactCosts(value) : value
   records.workOrders = records.workOrders.map(w => job(w, w))
+  records.costPeriods = !isScoped(actor) && rateReaders.includes(actor.role) ? records.costPeriods : []
   records.handoffs = records.handoffs.map(h => names(h, wages.movements) ? redactCosts(h) : h)
   return {
     version: s.version, actor, ...records, salesMoney: saleTotals(s), supplierPerformance: supplierPerformance(s),

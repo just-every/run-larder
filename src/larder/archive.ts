@@ -15,7 +15,7 @@ import { archiveContent, readArchiveRequest, currencyDeclarations, checkMigratio
 const FORMAT = 'larder-archive-v1'
 // These are native USD records. Original source history and supplier quote
 // currencies are independent declarations and must never be rewritten here.
-const functionalMoney = ['businessProfiles', 'items', 'salesOrders', 'purchaseOrders', 'workOrders', 'laborRates', 'jobCharges', 'costLinks', 'costValuations', 'marginCharges', 'handoffs'] as const
+const functionalMoney = ['businessProfiles', 'items', 'salesOrders', 'purchaseOrders', 'workOrders', 'laborRates', 'jobCharges', 'costLinks', 'costValuations', 'marginCharges', 'handoffs', 'costPeriods'] as const
 function checkFunctionalMoney(records: Partial<Record<(typeof functionalMoney)[number], any[]>>) {
   for (const kind of functionalMoney) for (const record of records[kind] ?? []) {
     // A customer sale declares its native price separately from USD costs.

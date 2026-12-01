@@ -5,6 +5,7 @@ import { fail, forbidden } from '../problem'
 import { allow, approver } from '../roles'
 import { attach } from '../attachments'
 import { bump, fresh, get, oneOf, row, text, type Context, type Row, type State } from '../model'
+import { approveCostPeriod } from './periods'
 import { jobCosts } from './jobs'
 import { valuedRate, valuedAmount, residualAt } from './valuation'
 
@@ -15,6 +16,7 @@ export function costing(c: Context, type: string, p: any): Row | undefined {
   allow(c, ['manager', 'accounts'])
   if (c.actor.scope?.costs) forbidden('Costs and wages are restricted.')
   const reason = text(p.reason, 'costing reason', 400)
+  if (type === 'costing.period.approve') return approveCostPeriod(c, p, reason)
   if (type === 'costing.close') {
     allow(c, [])
     const work = get(c.s, 'workOrders', p.workOrderId)

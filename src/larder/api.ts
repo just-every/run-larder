@@ -13,6 +13,8 @@ import { variance } from './costing/variance'
 import { finishVariance } from './costing/variance-model'
 import { coProducts, voidBatchReviews } from './co-products'
 import { performanceReport, reportScheduling } from './costing/performance'
+import { costPeriodReport, requirePeriodReviewer } from './costing/periods'
+import { guardCostPeriod } from './costing/period-lock'
 import { costing, costingReaders } from './costing/commands'
 import { marginReport, varianceReport, reportCsv } from './costing/margins'
 import { wipReport } from './costing/wip'
@@ -156,6 +158,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'business.save' && actor.role !== 'owner') forbidden('Only the owner configures the business identity.')
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
   gateCommand(actor, type, payload)
+  if (type === 'costing.period.approve') {
+    if (!['owner', 'accounts'].includes(actor.role)) forbidden('Only accounts or the owner may close a costing period.')
+    requirePeriodReviewer(actor)
+  }
   refuseCommercialFacts(type, payload)
   if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
   if ((type.startsWith('costing.') || type.startsWith('reports.')) && !costingReaders.includes(actor.role)) forbidden('Only accounts or managers may use costing.')
@@ -227,6 +233,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
     enforceScope(c, before)
+    guardCostPeriod(c, before, payload)
     if (!c.people && s.schedulePolicies.length && recoveryInputsChanged(before, s)) c.people = (await people(env, actor)).people as any
     observeRecovery(c, before, type, payload)
     observeFollowUps(c)
@@ -324,6 +331,11 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       const source = analysis.evidence.sources.find((s: any) => s.key === decodeURIComponent(sourcePath[2]))
       if (!source) fail('NOT_FOUND', 'That cited source was not found.')
       return json(source)
+    }
+    if (path === '/costing/periods') {
+      if (!costingReaders.includes(actor.role)) forbidden('Only accounts or managers may read cost reports.')
+      if (scoped) return json({ restricted: 'restricted' })
+      return json(costPeriodReport(await load(env.DB), url.searchParams.get('month'), commandTime()))
     }
     if (/^\/costing\/(margins|variances|performance|wip)(\.csv)?$/.test(path)) {
       if (!costingReaders.includes(actor.role)) forbidden('Only accounts or managers may read cost reports.')

@@ -1,4 +1,5 @@
 import { supplierTerms, quotedLines, validateQuoteLines, purchaseDate, purchaseNextDate } from './supplier-terms'
+import { requireOpenCostDate } from './costing/period-lock'
 import { commercialClassification, purchaseTerms } from './commercial-classification'
 import { plansFor, receiptInspections } from './quality-holds'
 // Purchase orders: draft, approve, supplier confirmation, revised delivery,
@@ -321,6 +322,8 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     const policy = oneOf(p.policy, ['quantity', 'value', 'weight'] as const, 'allocation policy'), amount = decimal(p.amount, 'landed charge', { signed: true })
     if (amount === 0n) fail('INPUT', 'A landed charge must be nonzero.')
     if ((amount < 0n || p.correctsId) && !charges.some((x: any) => x.id === p.correctsId && x.status === 'approved')) fail('INPUT', 'A negative correction must name an approved charge.')
+    if (p.correctsId && charges.some((x: any) => x.status === 'approved' && x.reversal && x.correctsId === p.correctsId))
+      fail('STATE', 'That landed charge has already been reversed in full.')
     const seen = new Set<string>()
     const sources = list(p.sources).map((x: any) => {
       if (seen.has(x.movementId)) fail('INPUT', 'List each receipt movement once.'); seen.add(x.movementId)
@@ -352,7 +355,24 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     if (charge.status !== 'draft') fail('STATE', 'Approve a draft charge once.')
     if (c.s.purchaseOrders.some(o => o.supplierId === po.supplierId && (o.landedCharges ?? []).some((x: any) => x.status === 'approved' && x.reference === charge.reference))) fail('DUPLICATE_CHARGE', 'That supplier charge is already approved.')
     if (charge.stateVersion !== c.s.version) fail('STALE', 'Stock or financial records changed; prepare a fresh allocation.')
+    requireOpenCostDate(c.s, c.now)
     Object.assign(charge, { status: 'approved', approval: stamp() })
+    return saved()
+  }
+  if (type === 'po.landed.reverse') {
+    allow(c, [])
+    const original = charges.find((x: any) => x.id === p.chargeId && x.status === 'approved') ?? fail('NOT_FOUND', 'Choose an approved landed charge on this order.')
+    if (original.correctsId || charges.some((x: any) => x.status === 'approved' && x.correctsId === original.id))
+      fail('STATE', 'Only an original, uncorrected landed charge can be reversed in full.')
+    const reference = text(p.reference, 'reversal reference', 120)
+    if (c.s.purchaseOrders.some(o => o.supplierId === po.supplierId && (o.landedCharges ?? []).some((x: any) => x.status === 'approved' && x.reference === reference))) fail('DUPLICATE_CHARGE', 'That supplier charge is already approved.')
+    requireOpenCostDate(c.s, c.now)
+    const negate = (value: string) => format(-decimal(value, 'recorded amount', { signed: true }))
+    charges.push({
+      ...stamp(), status: 'approved', approval: stamp(), kind: original.kind, policy: original.policy,
+      reference, evidence: attach(c, p.evidence), correctsId: original.id, reversal: true, amount: negate(original.amount),
+      lines: original.lines.map((line: any) => ({ ...line, amount: negate(line.amount), stock: negate(line.stock), wip: negate(line.wip), cogs: negate(line.cogs) })),
+    })
     return saved()
   }
   return fail('COMMAND', 'Unknown purchasing accounting command.')
