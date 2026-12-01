@@ -169,7 +169,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "9725b37a244b18c604f6229470cd51d8b6e757bba80fb5a5de2de073f5ac59ac",
+      "sha256": "802c9c92bacd0d0b98ca75716ee4e71f00341b481ff7af2e3bbb038469b9dc48",
       "executable": false
     },
     ".gitignore": {
@@ -201,7 +201,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "39ddd5eed1cb41ad054ea45ddcdf98c7b28de74ec4bbfb7cfd5c17fe47e85840",
+      "sha256": "3483254853fc1086e77f341a4b9a6be7db6c9e63ecc5558d5b291d0e8ec72b03",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1525,11 +1525,11 @@
       "executable": false
     },
     "scripts/verify-app.mjs": {
-      "sha256": "4c3a87c809e2b671a555dc36171b60675f87be96362de7d2269d9f5e1c3100b6",
+      "sha256": "76c625fe8333398adad9a73fb33a8afd5356ab7fab1cf0e29b7eeef65e4a4008",
       "executable": false
     },
     "scripts/verify-ci.mjs": {
-      "sha256": "70c11f74ba4bf98771115dc86c990a273a5fa5b5949ac325dfa8320611921de9",
+      "sha256": "db5c2f5a09396fe77a5fa2fcd2cf078535158df5f3c04205c8e043e3889e573e",
       "executable": false
     },
     "scripts/verify-evidence.mjs": {
@@ -1541,7 +1541,7 @@
       "executable": false
     },
     "scripts/verify-plan.mjs": {
-      "sha256": "45fe2ab9c5cbc72d0186bf77fab32c985605caae6ecee50676dd618612c3e78f",
+      "sha256": "79fd4b32672f46d4f528802876dc4006d2cf408eb671756e9bd45dc1271492e6",
       "executable": false
     },
     "SEED-COMMAND-CONTRACT.md": {

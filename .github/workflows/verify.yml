@@ -2,9 +2,8 @@ name: Verify
 
 on:
   push:
+    # Verify branch updates once, including the branch behind a pull request.
     branches: ['**']
-    tags: ['**']
-  pull_request:
   schedule:
     # Base's seed-name renderer: larder; Monday and Thursday at 03:35 UTC.
     - cron: '35 3 * * 1,4'

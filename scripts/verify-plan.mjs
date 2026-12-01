@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { setTimeout as wait } from 'node:timers/promises';
 import { githubEvidence } from './verify-evidence.mjs';
 import { lightReaders } from './verify-light.mjs';
+import { verificationShards } from './verify-app.mjs';
 
 const shaShape = value => /^[a-f0-9]{40}$/.test(value ?? '');
 const commitShape = value => shaShape(value?.sha) && shaShape(value?.commit?.tree?.sha) && Array.isArray(value.parents)
@@ -18,7 +19,7 @@ export async function planVerification({ env = process.env, fetch = globalThis.f
  if (!['push', 'nightly', 'all'].includes(tier)) throw Error('Unknown verification tier');
  const result = full('No qualifying push evidence');
  const finish = decision => ({ ...decision, tier, matrix: { include: (decision.skip || decision.coverage === 'light' ? []
-  : tier === 'all' ? [...plan.push, ...plan.nightly] : plan[tier]).map(({ name, browser }) => ({ name, browser })) } });
+  : verificationShards(plan, tier)).map(({ name, browser }) => ({ name, browser })) } });
  if (env.GITHUB_REF?.startsWith('refs/tags/')) return finish(full('Release tags require all coverage'));
  try {
   const api = githubEvidence(env, fetch), current = await api.run(env.GITHUB_RUN_ID);

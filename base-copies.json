@@ -42,7 +42,7 @@
       },
       "acknowledged": {
         ".github/workflows/verify.yml": {
-          "sha256": "9725b37a244b18c604f6229470cd51d8b6e757bba80fb5a5de2de073f5ac59ac",
+          "sha256": "802c9c92bacd0d0b98ca75716ee4e71f00341b481ff7af2e3bbb038469b9dc48",
           "mode": "100644"
         }
       }
@@ -1166,7 +1166,16 @@
       },
       "originFiles": [
         "export/verify-app.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/verify-app.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "scripts/verify-app.mjs": {
+          "sha256": "76c625fe8333398adad9a73fb33a8afd5356ab7fab1cf0e29b7eeef65e4a4008",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/verify-ci.mjs",
@@ -1180,7 +1189,16 @@
       },
       "originFiles": [
         "export/verify-ci.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/verify-ci.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "scripts/verify-ci.mjs": {
+          "sha256": "db5c2f5a09396fe77a5fa2fcd2cf078535158df5f3c04205c8e043e3889e573e",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/verify-evidence.mjs",
@@ -1231,7 +1249,16 @@
       },
       "originFiles": [
         "export/verify-plan.mjs"
-      ]
+      ],
+      "adapted": {
+        "scripts/verify-plan.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "scripts/verify-plan.mjs": {
+          "sha256": "79fd4b32672f46d4f528802876dc4006d2cf408eb671756e9bd45dc1271492e6",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/base/actor.ts",
