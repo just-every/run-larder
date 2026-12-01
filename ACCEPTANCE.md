@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 30 | 35 | 151 |
+| Core | 86 | 31 | 34 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 43 | 35 | 164 |
+| Full target | 86 | 44 | 34 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1933,15 +1933,15 @@ Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE
 
 #### AGENT-007 — Forecast and inventory policy improvement
 
-Core · push-further · **missing** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-2, D-3, D-4, D-6, D-8
+Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** An agent compares demand, forecast errors, lead times and yields to propose effective-dated inventory policies, backtests service/cash effects and follows observed results without rewriting forecasts. Reversible internal policy preparation is standard; purchasing consequences add money and commitment, decided by the company’s policy. Under the held company policy, a person takes the decision steps in the journey below.
 
 **Acceptance.**
 1. Backtest two policies on actual demand/receipts, review service/cash outcomes, approve one for next month and inspect observed results without modifying past forecasts.
 
-**Evidence.** None.
-**Gap.** Forecast and inventory policy improvement workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/inventory.test.mjs` — “AGENT-007 backtest two purchased batches on fixed demand and lead times, approve a future revision and preserve past forecasts”; `tests/browser/inventory.spec.ts` — “AGENT-007 compare purchased batch fill and value, then approve a scheduled revision at 1440/390”
+**Gap.** The native planner screen compares two batch sizes for one purchased SKU using dispatched demand and accepted receipt lead times. Independent approval schedules the selected revision and retains the comparison and past forecasts. Retained source links enforce location scope on saved comparisons and survive archive restore. Agent policy calls, forecast-error and yield recommendations, and observed post-adoption results remain open.
 
 #### AGENT-008 — Recall and quality investigation
 

@@ -20,6 +20,60 @@ async function shot(page: Page, stage: string, region?: ReturnType<Page['locator
   if (region) await region.screenshot({ path }); else await page.screenshot({ path, fullPage: true })
 }
 
+test('AGENT-007 compare purchased batch fill and value, then approve a scheduled revision at 1440/390', async ({ page }) => {
+  if (!process.env.LARDER_OPEN) throw new Error('Private native entry required.')
+  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+  if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 })
+    const suffix = crypto.randomUUID().slice(0, 6), name = `Purchased latches ${suffix}`
+    const bin = await command(page, 'location.save', { name: `Latch bin ${suffix}` })
+    const item = await command(page, 'item.save', { sku: `LATCH-${suffix}`, name, kind: 'buy', baseUnit: 'each', standardCost: '10',
+      catalogLocations: [{ locationId: bin.id, reorderPoint: '0', maxStock: '3', defaultBin: bin.id }] })
+    const active = await command(page, 'inventory.policy', { itemId: item.id, locationId: bin.id, mode: 'make-to-stock',
+      effectiveOn: day(), batchSize: '2', orderMultiple: '1', reason: 'Current latch policy' })
+    const supplier = await command(page, 'party.save', { name: `Latch supplier ${suffix}`, kind: 'supplier' })
+    const draft = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: day(), reason: 'Recorded stock', lines: [{ itemId: item.id, quantity: '5', unitPrice: '10' }] })
+    const po = await command(page, 'po.approve', { poId: draft.id, version: draft.version })
+    await command(page, 'receipt.create', { poId: po.id, supplierReference: po.reference, lines: [{ lineId: po.lines[0].id, locationId: bin.id, quantity: '5' }] })
+    const customer = await command(page, 'party.save', { name: `Latch customer ${suffix}`, kind: 'customer' })
+    const quote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: day(), lines: [{ itemId: item.id, quantity: '5' }] })
+    const order = await command(page, 'so.confirm', { orderId: quote.id, version: quote.version, reserve: true })
+    const picked = await command(page, 'shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: bin.id, quantity: '5' }] })
+    const packed = await command(page, 'shipment.pack', { shipmentId: picked.id, version: picked.version, packages: 1 })
+    await command(page, 'shipment.ship', { shipmentId: packed.id, version: packed.version, carrier: 'Local dispatch' })
+
+    await page.goto(origin + '/app#make/policies'); await page.reload(); await settled(page)
+    const form = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Backtest replenishment policies', exact: true }) })
+    await form.getByLabel('Backtest SKU', { exact: true }).selectOption(item.id)
+    await form.getByLabel('Backtest settings location', { exact: true }).selectOption(bin.id)
+    await form.getByLabel('History start', { exact: true }).fill(day(-1))
+    await form.getByLabel('History end', { exact: true }).fill(day())
+    await form.getByLabel('First batch size', { exact: true }).fill('2')
+    await form.getByLabel('Second batch size', { exact: true }).fill('5')
+    await act(page, form.getByRole('button', { name: 'Compare batch sizes', exact: true }))
+    const review = page.locator('section.card').filter({ has: page.getByRole('heading', { name: `Batch comparison · ${name}`, exact: true }) })
+    const batches = review.locator('tbody tr')
+    await expect(batches.nth(0).locator('td').nth(1)).toHaveAttribute('data-label', 'Order-day fill rate')
+    await expect(batches.nth(0).locator('td').nth(1)).toHaveText(/^0%/)
+    await expect(batches.nth(0)).toContainText('$40.00')
+    await expect(batches.nth(1).locator('td').nth(1)).toHaveText(/^100%/)
+    await expect(batches.nth(1)).toContainText('$50.00')
+    expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await review.getByLabel('Reviewed batch size', { exact: true }).selectOption('5')
+    await review.getByLabel('Batch policy effective date', { exact: true }).fill(day(30))
+    await review.getByLabel('Batch policy approval reason', { exact: true }).fill('Service improves with the larger batch')
+    const approved = await act(page, review.getByRole('button', { name: 'Approve batch policy', exact: true }))
+    expect(approved.effectiveOn).toBe(day(30))
+    await page.reload(); await settled(page)
+    await expect(review).toContainText('Revision 2 · batch size 5 · effective')
+    await expect(review.getByRole('button', { name: 'Approve batch policy', exact: true })).toHaveCount(0)
+    const picker = page.getByLabel('Inventory policy revision', { exact: true })
+    await expect(picker.locator(`option[value="${active.id}"]`)).toHaveCount(1)
+    await expect(picker.locator(`option[value="${approved.policyId}"]`)).toHaveCount(0)
+  }
+})
+
 test('DEMAND-004 compare same demand under stock/order policies, approve exact batches, inspect customer pegs and inventory floors at 1440/390', async ({ page }) => {
   if (!process.env.LARDER_OPEN) throw new Error('Private native entry required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
