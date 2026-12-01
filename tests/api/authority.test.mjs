@@ -1387,18 +1387,20 @@ async function billedServiceOrder(h, w) {
   return { po, order, receive }
 }
 
-test('a cost-restricted member reads no purchase, service-order or cutover total that a hidden price can be recovered from', async t => {
+test('a cost-restricted member cannot recover prices from purchase, service-order or cutover totals or the supplier bill', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const clerk = await h.person('synthetic-larder-604@example.test', 'warehouse')
+  const accounts = await h.person('synthetic-larder-607@example.test', 'accounts')
   await h.command('member.scope', { operatorId: clerk.id, locations: null, costsRestricted: true })
-  let { po, order, receive } = await billedServiceOrder(h, w)
+  const { po, order, receive } = await billedServiceOrder(h, w)
   // Purchase 3 × 7.4141; service 5 × 2.3131; 2 walnut consumed; 2 units of service accrued; billed 5.0001; Odoo says 1.5 is on order.
-  const secrets = ['7.4141', '22.2423', '2.3131', '11.5655', '17.95705', '4.6262', '11.291625', '5.0001', '0.3739', '5.9141']
+  const billedAmount = '5.0001'
+  const secrets = ['7.4141', '22.2423', '2.3131', '11.5655', '17.95705', '4.6262', '11.291625', billedAmount, '0.3739', '5.9141']
   const found = text => secrets.filter(x => text.includes(x))
   const received = await h.send('subcontract.receive', receive, { as: clerk.cookie })
   assert.equal(received.res.status, 200, JSON.stringify(received.body)); assert.deepEqual(found(JSON.stringify(received.body)), [])
-  order = await h.command('subcontract.bill', { orderId: order.id, version: received.body.result.version, amount: '5.0001', reference: 'synthetic-larder-605', evidence: evidence('Supplier invoice') })
+  const billed = await accounts.run('subcontract.bill', { orderId: order.id, version: received.body.result.version, amount: billedAmount, reference: 'synthetic-larder-605', evidence: evidence(`Supplier invoice: USD ${billedAmount}`) })
   const files = await Promise.all((await readdir('fixtures/odoo')).filter(n => n.endsWith('.csv')).map(async name => ({ name, content: await readFile(`fixtures/odoo/${name}`, 'utf8') })))
   const preview = await h.command('import.preview', { label: 'Parallel run', files, opening: { countedOn: '2026-10-01', valuationBasis: 'standard-cost', countedBy: 'Olive' } })
   let plan = await h.command('cutover.plan', { label: 'Parallel run', importIds: [preview.id] })
@@ -1411,18 +1413,11 @@ test('a cost-restricted member reads no purchase, service-order or cutover total
   assert.deepEqual([seen.purchaseOrders.find(p => p.id === po.id).exposure, mine.exposure, mine.serviceAccrued, mine.receipts[0].material, mine.receipts[0].service, mine.bill.expected, mine.bill.difference], Array(7).fill('restricted'))
   assert.deepEqual([mine.quantity, mine.good, mine.scrap, mine.bill.reference], ['5', '1', '1', 'synthetic-larder-605'])
   assert.deepEqual(compared.map(d => [d.metric, d.larder]), [['openPurchaseValueUsd', 'restricted'], ['openPurchaseOrders', '1']])
-})
-
-test('a cost-restricted member cannot download a supplier bill, while its other service evidence stays open', async t => {
-  const h = await installation(); t.after(() => h.close())
-  const w = await workshop(h)
-  const clerk = await h.person('synthetic-larder-606@example.test', 'warehouse'), accounts = await h.person('synthetic-larder-607@example.test', 'accounts')
-  let { order, receive } = await billedServiceOrder(h, w)
-  order = await h.command('subcontract.receive', receive)
-  order = await accounts.run('subcontract.bill', { orderId: order.id, version: order.version, amount: '4.6262', reference: 'synthetic-larder-608', evidence: evidence('Supplier invoice: USD 4.6262') })
-  await h.command('member.scope', { operatorId: clerk.id, locations: null, costsRestricted: true })
-  const bill = (await h.state(clerk.cookie)).subcontractOrders.find(o => o.id === order.id).bill.evidence.id, slip = order.receipts[0].evidence.id
-  const download = async (id, as) => { const res = await h.request(`/api/larder/attachments/${id}`, { as }); return [res.status, (await res.text()).includes('4.6262')] }
+  const bill = mine.bill.evidence.id, slip = billed.receipts[0].evidence.id
+  const download = async (id, as) => {
+    const res = await h.request(`/api/larder/attachments/${id}`, { as })
+    return [res.status, (await res.text()).includes(billedAmount)]
+  }
   assert.deepEqual([await download(bill, clerk.cookie), await download(slip, clerk.cookie)], [[403, false], [200, false]])
   // The owner, the accounts person and the member once the restriction is lifted open it.
   await h.command('member.scope', { operatorId: clerk.id, locations: null, costsRestricted: false })

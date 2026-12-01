@@ -1725,12 +1725,12 @@ test('CAP-008 three original jobs retain demand and revisions in an inert nestin
   for (const key of ['workGroups', 'scheduleBookings', 'schedulePolicies', 'movements', 'version']) assert.deepEqual(protectedAfter[key], protectedBefore[key], key)
 })
 
-test('CAP-008 invalid nesting and incompatible or changed jobs leave no partial review or attachment', async t => {
+test('CAP-008 invalid or stale nesting leaves work, stock and attachments intact', async t => {
   const h = await installation(); t.after(() => h.close())
   const f = await nestingWorkshop(h)
   await h.command('nest.prepare', { ...f.prepare, members: [f.prepare.members[0], f.prepare.members[0]] }, { error: 'DUPLICATE_WORK' })
   await h.command('nest.prepare', { ...f.prepare, members: f.prepare.members.map((m, i) => i ? m : { ...m, sequence: 99 }) }, { error: 'OPERATION' })
-  const group = await h.command('nest.prepare', f.prepare)
+  const importGroup = await h.command('nest.prepare', f.prepare)
   const invalid = [
     [{ ...f.report, jobs: f.report.jobs.slice(1) }, 'ALLOCATION'],
     [{ ...f.report, jobs: [f.report.jobs[0], f.report.jobs[0], f.report.jobs[2]] }, 'ALLOCATION'],
@@ -1741,14 +1741,36 @@ test('CAP-008 invalid nesting and incompatible or changed jobs leave no partial 
     [{ ...f.report, source: { ...f.report.source, quantity: '11' } }, 'INSUFFICIENT_STOCK'],
   ]
   const before = await h.state(), archive = await (await h.request('/api/larder/archive')).json()
-  for (const capacity of [null, false, [], { asOf: 'not-a-time', days: 7 }, { asOf: '2026-11-01T00:00:00Z', days: 61 }]) await h.command('nest.import', { groupId: group.id, version: group.version, file: f.file(f.report), capacity }, { error: 'INPUT' })
-  for (const [report, error] of invalid) await h.command('nest.import', { groupId: group.id, version: group.version, file: f.file(report) }, { error })
+  for (const capacity of [null, false, [], { asOf: 'not-a-time', days: 7 }, { asOf: '2026-11-01T00:00:00Z', days: 61 }]) await h.command('nest.import', { groupId: importGroup.id, version: importGroup.version, file: f.file(f.report), capacity }, { error: 'INPUT' })
+  for (const [report, error] of invalid) await h.command('nest.import', { groupId: importGroup.id, version: importGroup.version, file: f.file(report) }, { error })
   const after = await h.state()
   for (const key of Object.keys(archive.records)) assert.deepEqual(after[key], before[key], key)
   for (const key of ['version', 'movements', 'reservations', 'commands']) assert.deepEqual(after[key], before[key], key)
   assert.deepEqual((await (await h.request('/api/larder/archive')).json()).attachments, archive.attachments)
+
+  // Approval also refuses to post an invalid nest or one whose inputs changed.
+  const duplicateGroup = await h.command('nest.prepare', f.prepare)
+  const duplicateReport = { ...f.report, offcut: { ...f.report.offcut, code: f.lot.code } }
+  const duplicateReview = await h.command('nest.import', { groupId: duplicateGroup.id, version: duplicateGroup.version, file: f.file(duplicateReport) })
+  const original = await h.state()
+  await h.command('nest.approve', { groupId: duplicateReview.id, version: duplicateReview.version, reason: 'Duplicate recovery code' }, { error: 'DUPLICATE_LOT' })
+  const unchanged = await h.state()
+  for (const key of ['workOrders', 'movements', 'reservations', 'lots', 'workGroups']) assert.deepEqual(unchanged[key], original[key], key)
+  const group = await h.command('nest.prepare', f.prepare)
+  // The review can describe observed usage, but it cannot take another job's reservation.
+  const impossible = { ...f.report, jobs: f.report.jobs.map((j, i) => ({ ...j, materialQuantity: i ? '1' : '6', goodMaterialQuantity: '1' })) }
+  const review = await h.command('nest.import', { groupId: group.id, version: group.version, file: f.file(impossible) })
+  const beforeApproval = await h.state()
+  await h.command('nest.approve', { groupId: review.id, version: review.version, reason: 'Cannot take reserved material' }, { error: 'RESERVED_STOCK' })
+  const afterApproval = await h.invariant()
+  for (const k of ['workGroups', 'movements', 'reservations', 'workOrders', 'lots']) assert.deepEqual(afterApproval[k], beforeApproval[k], k)
+  await h.command('item.save', { sku: 'synthetic-larder-10', name: 'Concurrent record', kind: 'buy', baseUnit: 'each' })
+  await h.command('nest.approve', { groupId: review.id, version: review.version, reason: 'Stale review' }, { error: 'STALE' })
+
+  // Issuing a component also invalidates a group that is still awaiting import.
+  const pending = await h.command('nest.prepare', f.prepare)
   await h.command('wo.issue', { workOrderId: f.jobs[0].id, lines: [{ itemId: f.sheet.id, locationId: f.loc.id, lotId: f.lot.id, quantity: '1' }] })
-  await h.command('nest.import', { groupId: group.id, version: group.version, file: f.file(f.report) }, { error: 'STALE' })
+  await h.command('nest.import', { groupId: pending.id, version: pending.version, file: f.file(f.report) }, { error: 'STALE' })
   const current = (await h.state()).workOrders.find(w => w.id === f.jobs[0].id)
   await h.command('nest.prepare', { ...f.prepare, members: f.prepare.members.map((m, i) => i ? m : { ...m, version: current.version }) }, { error: 'STATE' })
 })
@@ -1818,28 +1840,6 @@ test('CAP-008 owner-approved nesting consumes once, recovers a traced offcut and
   assert.deepEqual((await target.state()).workGroups, (await h.state()).workGroups)
   assert.deepEqual((await target.state()).movements, (await h.state()).movements)
   assert.deepEqual((await target.state()).lots.find(l => l.id === recovered.id).dates, f.lot.dates)
-})
-
-test('CAP-008 stale or impossible physical nesting approval leaves every job and offcut unposted', async t => {
-  const h = await installation(); t.after(() => h.close())
-  const f = await nestingWorkshop(h)
-  const duplicateGroup = await h.command('nest.prepare', f.prepare)
-  const duplicateReport = { ...f.report, offcut: { ...f.report.offcut, code: f.lot.code } }
-  const duplicateReview = await h.command('nest.import', { groupId: duplicateGroup.id, version: duplicateGroup.version, file: f.file(duplicateReport) })
-  const original = await h.state()
-  await h.command('nest.approve', { groupId: duplicateReview.id, version: duplicateReview.version, reason: 'Duplicate recovery code' }, { error: 'DUPLICATE_LOT' })
-  const unchanged = await h.state()
-  for (const key of ['workOrders', 'movements', 'reservations', 'lots', 'workGroups']) assert.deepEqual(unchanged[key], original[key], key)
-  const group = await h.command('nest.prepare', f.prepare)
-  // The review can describe observed usage, but it cannot take another job's reservation.
-  const impossible = { ...f.report, jobs: f.report.jobs.map((j, i) => ({ ...j, materialQuantity: i ? '1' : '6', goodMaterialQuantity: '1' })) }
-  const review = await h.command('nest.import', { groupId: group.id, version: group.version, file: f.file(impossible) })
-  const before = await h.state()
-  await h.command('nest.approve', { groupId: review.id, version: review.version, reason: 'Cannot take reserved material' }, { error: 'RESERVED_STOCK' })
-  const after = await h.invariant()
-  for (const k of ['workGroups', 'movements', 'reservations', 'workOrders', 'lots']) assert.deepEqual(after[k], before[k], k)
-  await h.command('item.save', { sku: 'synthetic-larder-10', name: 'Concurrent record', kind: 'buy', baseUnit: 'each' })
-  await h.command('nest.approve', { groupId: review.id, version: review.version, reason: 'Stale review' }, { error: 'STALE' })
 })
 
 
