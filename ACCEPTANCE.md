@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -939,15 +939,15 @@ Core · target · **done** · Cites BASE-INPUT-001, BASE-ROLE-001 · Rules D-2, 
 
 #### FLOOR-009 — Zebra and printable labels
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-9
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-9
 
 **Requirement.** Operators print Zebra ZPL and PDF labels for bins, items, lots, serials, WIP travelers and packages with buyer templates and reprint audit. Codes resolve to authorized live records; label printing alone never posts stock or a shipment.
 
 **Acceptance.**
 1. Generate/read back a Zebra lot label and PDF traveler, reprint with reason and scan the rendered label on another station fixture; verify no stock change until its authorized movement.
 
-**Evidence.** None.
-**Gap.** Zebra and printable labels workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/labels.test.mjs` — “FLOOR-009 issued Zebra labels and pinned PDF travelers reprint with attribution and scan within scope without posting stock”; `tests/browser/labels.spec.ts` — “FLOOR-009 download and reprint the stock label and job traveler, then scan the label at a second station at 1440/390”
+**Gap.** Stock issues fixed-format Zebra lot labels and Work issues Letter PDF job travelers with pinned operations. Each reprint records its actor and reason. Buyer templates and labels for bins, items, serials and packages remain open. Physical printer and scanner proof stays in R-9.
 
 #### FLOOR-010 — Standard-cost and variance allocation
 

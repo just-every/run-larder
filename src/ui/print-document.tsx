@@ -9,15 +9,18 @@ export function PrintDocument({ larder, kind, record, children }: { larder: Lard
   const reprint = rows(s, 'printRuns').some(run => run.kind === kind && run.id === record?.id)
   const name = kind === 'lot' ? 'Zebra label' : 'PDF traveler'
   return <Form title={kind === 'traveler' ? 'Job traveler' : undefined} busy={larder.busy}
-    submit={reprint ? `Reprint ${name}` : `Download ${name}`} onSubmit={async data => {
+    submit={reprint ? `Reprint ${name}` : `Download ${name}`} onSubmit={async (data, form) => {
       if (!record) return false
       const issued = await larder.run('print.document', { kind, documentId: record.id, version: record.version, reason: text(data, 'reason') })
       if (!issued) return false
       const link = document.createElement('a')
       link.href = `/api/larder/attachments/${issued.attachmentId}`
       link.download = ''
+      document.body.append(link)
       link.click()
-      return true
+      link.remove()
+      const reason = form.elements.namedItem('reason') as HTMLInputElement
+      reason.value = ''
     }}>
     {children}
     <Field label="Reprint reason" name="reason" maxLength={240} required={reprint}

@@ -406,6 +406,30 @@ Every subsequent command takes `orderId, version`. `subcontract.dispatch` takes 
 
 `GET /api/larder/scan?code=<scanned text>` resolves a code to the item (SKU or barcode; UPC, EAN and GTIN-14 compare as 14 digits), bin, job, sales order, purchase order, lot or serial it names. A GS1 element string, raw (an optional `]C1`, `]d2` or `]Q3` prefix and FNC1 sent as GS) or with parenthesized identifiers, is split into GTIN (01 or 02), lot (10), production (11), best-before (15) and expiry (17) dates, serial (21) and count (30 or 37); a wrong check digit or impossible date is `SCAN_GS1`. Adding `use=receipt|issue|pick&id=<purchase order, job or sales order>` checks the code against that document and returns the matching `lineId`; `use=transfer&id=<bin>` requires the lot or serial to be available in that bin, and `use=output&id=<job>` requires the job's own product and returns the label's serial, batch and expiry: an item not on it is `SCAN_WRONG_ITEM`; a lot under quality hold or recall is `QUALITY_HOLD` or `RECALL_HOLD`, one only in quarantine is `SCAN_HELD`; an expired, used up, shipped or closed code is `SCAN_STALE`; a serial already received or on an open pick is `SCAN_DUPLICATE`. A receipt scan returns the GS1 lot, serial and dates to record. The door never moves stock; the screens post scanned lines through `receipt.create`, `wo.issue`, `shipment.pick` and `transfer.create`. A blind counter never calls this door: the blind workspace lists each counted item's SKU and barcode (identity, never a quantity) and the count screen matches scans in the browser.
 
+## Lot labels and job travelers (FLOOR-009, partial)
+
+Send `print.document` through the command door with `kind` (`lot` or
+`traveler`), `documentId`, the current `version` and a reason for each
+reprint. Owners, managers, production staff and operators can print both
+formats. Warehouse staff can print lot labels. The document must be within
+the person's location scope. A traveler uses the job's pinned BOM and
+operations after release.
+
+The result names the issued file in `attachmentId`. The issuing person
+downloads it at `GET /api/larder/attachments/<id>` under their current
+authority. Each new issuance retains its actor, time, source version and
+reason. Owners and unscoped managers can find the entries with
+`GET /api/larder/audit?type=print.document&ref=<document-id>`. Retrying the
+same command returns the same file identity and audit entry.
+
+Stock downloads 4 × 2 inch, 203 dpi Zebra ZPL. Work downloads a US Letter PDF
+traveler with the pinned operation list and room for paper sign-off. Both
+formats carry a QR code for the authenticated scan door. The lot code
+distinguishes lots with the same supplier code and supports issue, pick and
+transfer checks. The traveler identifies the job and can confirm it on that
+job's output form. Issuing documents and scanning codes leave the stock
+ledger, reservations and shipments unchanged.
+
 ## Serial numbers (TRACE-002)
 
 A serial-tracked item moves only as named serials, each a one-unit lot (`serial: true`) that TRACE-001's trace, holds, recalls and the archive already carry. `receipt.create`, `wo.output`, `wo.issue`, `shipment.pick` and `return.receive` take `serials` (a list, or text separated by commas or new lines) with exactly one serial per whole unit. A receipt or output refuses a code the item has used before (`DUPLICATE_SERIAL`), an output report records one serialized unit (`SERIAL_QUANTITY` otherwise) with its exact component allocation, issue and pick name serials in stock at that location (`SERIAL_SHIPPED` or `SERIAL_NOT_IN_STOCK` otherwise, and `SERIAL_PICKED` for one already on an open pick), and a return names serials that left on that order line (`SERIAL_NOT_SHIPPED`). Every other physical door refuses a serial item it cannot name (`SERIAL_REQUIRED`). `serial.service` appends a service, warranty repair or inspection record with the customer then holding the unit.

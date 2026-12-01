@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { BinaryBitmap, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
+import { BinaryBitmap, DecodeHintType, HybridBinarizer, QRCodeReader, RGBLuminanceSource } from '@zxing/library'
 import { PDFArray, PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib'
 import QRCode from 'qrcode'
 
@@ -21,7 +21,7 @@ export function readZebra(zpl) {
     }
   }
   const image = new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(pixels, width, height)))
-  return new QRCodeReader().decode(image).getText()
+  return new QRCodeReader().decode(image, new Map([[DecodeHintType.PURE_BARCODE, true]])).getText()
 }
 
 export async function readTraveler(bytes) {

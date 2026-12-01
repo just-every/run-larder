@@ -74,14 +74,13 @@ export async function jobTraveler(work: Row, item: Row, code: string) {
   }
   y = Math.min(y - 12, bottom - 28)
   line('Pinned operations', 15)
-  if (!work.routing?.length) line('No operations are specified on this revision.')
+  line(work.routing?.length ? 'Open the work order in Larder for pinned instructions and drawings.' : 'No operations are specified on this revision.')
   for (const [index, step] of (work.routing ?? []).entries()) {
     y -= 12
     line(`Step ${step.sequence ?? index + 1}`, 13)
     line(step.name, 12)
     const centers = step.eligibleCentres?.length ? step.eligibleCentres : step.workCentre ? [step.workCentre] : []
     if (centers.length) line(`Work centers: ${centers.join(', ')}`)
-    line('Check the pinned instructions and drawings in Larder.')
     line('Completed by __________________    Date __________    Quantity __________')
   }
   return pdf.save()

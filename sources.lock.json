@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf8dde198045854162e7bb1b28b3a30db53d8cfd2cc27f96528fcbc56dbc7169",
+      "sha256": "8d856762b0daf966226a1130d07445bfa4fa1f42124e0fdc92ba08a882c3bd16",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "eb3e4ae69714b81681145b6c250795173aef9d3431ae3bbb9f298d4646ce4d9d",
+      "sha256": "a17ec155301ce579f2c62267a8df569ff503579b1f93db3cd13be61e4c33a09b",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "19245fede43f3dc14e9c738065327b3c262de59c9cd0ba99ef22695a134836a8",
+      "sha256": "42f3e66f5e0a8cd6dbc111b3caded7bdfc32db89824b6a49c44ad099720eb6d9",
       "executable": false
     },
     "DEMO.md": {
@@ -289,7 +289,7 @@
       "executable": false
     },
     "docs/stock.md": {
-      "sha256": "3c5a84ef9fdb52206ea8c40cc380cb3298751dd6563739089b22ae98625c25fe",
+      "sha256": "9928300c8da208f6940a446ea554e58b7d1b92cc5b817d3605549ef0868005ef",
       "executable": false
     },
     "docs/verify.md": {
@@ -2061,11 +2061,11 @@
       "executable": false
     },
     "src/larder/label-formats.ts": {
-      "sha256": "e671589ceda5f317b379712d913cecd065f33ae06db9e7c4de84ee6c5f947420",
+      "sha256": "4a2de14318f6c3c71a6f3df2236356290273fdc6f1746c1dd24bd131b72e373d",
       "executable": false
     },
     "src/larder/labels.ts": {
-      "sha256": "c9e3656a1c3b37b8f61c6332f411c08396978400849737ba1b82df50c6a66748",
+      "sha256": "e3454da0149404930c136282c532636d1910398e349da3500c26dcc413b46a09",
       "executable": false
     },
     "src/larder/lot-dates.ts": {
@@ -5017,7 +5017,7 @@
       "executable": false
     },
     "src/ui/print-document.tsx": {
-      "sha256": "d83a4cf11ae6b8b2f22ba1d32857ce81514e77cb6a3926216ff26317c4f44f38",
+      "sha256": "e6a9f6be719a727ad9412ad614cb00bbb0b8f0756249f705bbbaf56b2b53f3ba",
       "executable": false
     },
     "src/ui/purchase-accounting.tsx": {
@@ -5529,7 +5529,7 @@
       "executable": false
     },
     "tests/print-proof.mjs": {
-      "sha256": "9b62774f92385de290eeb2a551582607456eecfb03ae29f34e29a40733d407a0",
+      "sha256": "2a8f022d9552669559e076c7e914a3b2075e198be7d8081529e9f8b985faaa43",
       "executable": false
     },
     "tests/runtime.mjs": {
