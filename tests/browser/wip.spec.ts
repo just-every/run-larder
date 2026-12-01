@@ -1,11 +1,13 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { installation, parse } from '../api/harness.mjs'
 import { february, februaryCosts, monthEndWork, wipCsvSection, wipStart } from '../api/wip-fixture.mjs'
+import { freePort, freshCopy, setupLocal, startDev, stopDev } from './runtime.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
-async function command(page: Page, type: string, payload: object) {
-  const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
+async function command(page: Page, type: string, payload: object, base = origin) {
+  const r = await page.request.post(base + '/api/larder/commands', { headers: { Origin: base }, data: { commandId: crypto.randomUUID(), type, payload } })
   const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result
 }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
@@ -73,27 +75,47 @@ test('FLOOR-003 six of ten complete, four handed on, two held and four backorder
   await page.setViewportSize({ width: 390, height: 900 }); await expect(row(1, 'Backordered')).toBeVisible()
 })
 
-test('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page }) => {
-  const h = await installation({ now: wipStart })
+test('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page: owner, browser }) => {
+  const parent = await mkdtemp(join(process.env.LARDER_WORK_DIR || tmpdir(), 'larder-wip-'))
+  const root = join(parent, 'installation')
+  let runtime: Awaited<ReturnType<typeof startDev>> | undefined
+  let context: Awaited<ReturnType<typeof browser.newContext>> | undefined
   try {
-    const { accounts, work, issue } = await monthEndWork(h)
-    if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
-    await page.goto(process.env.LARDER_OPEN)
-    await page.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
-    if (new URL(page.url()).pathname === '/setup') {
-      await page.getByRole('checkbox').check()
-      await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
-      await page.waitForURL(u => u.pathname === '/app')
+    const h = await installation({ now: wipStart })
+    const { work, issue, archive } = await (async () => {
+      try {
+        const fixture = await monthEndWork(h)
+        return { ...fixture, archive: await (await h.request('/api/larder/archive')).json() }
+      } finally {
+        await h.close()
+      }
+    })()
+    // Restore the dated source records through the normal HTTP door so the
+    // browser and its download use the same fresh, live installation.
+    await freshCopy(process.cwd(), root)
+    const port = await freePort()
+    await setupLocal(root, port)
+    runtime = await startDev(root, port)
+    const base = runtime.origin
+    await owner.goto(runtime.entry)
+    await owner.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
+    if (new URL(owner.url()).pathname === '/setup') {
+      await owner.getByRole('checkbox').check()
+      await owner.getByRole('button', { name: 'Finish setup', exact: true }).click()
+      await owner.waitForURL(u => u.pathname === '/app')
     }
-    // Use the real browser app and the public HTTP doors of the dated,
-    // independently authenticated installation for the historical records.
-    await page.route(/\/api\/larder\/(?:state$|costing\/wip\?)/, async route => {
-      const url = new URL(route.request().url())
-      const response = await h.request(url.pathname + url.search, { as: accounts.cookie })
-      const headers = Object.fromEntries([...response.headers].filter(([key]) => ['content-type', 'content-disposition'].includes(key)))
-      await route.fulfill({ status: response.status, headers, body: Buffer.from(await response.arrayBuffer()) })
-    })
-    await page.goto(origin + '/app#handoff')
+    const restored = await owner.request.post(base + '/api/larder/archive/restore', { headers: { Origin: base }, data: archive })
+    expect(restored.status()).toBe(200)
+    const email = 'browser-wip-accounts@example.test'
+    const invited = await owner.request.post(base + '/auth/invite', { headers: { Origin: base }, data: { email, displayName: 'WIP accounts', role: 'member' } })
+    expect(invited.status()).toBe(202)
+    context = await browser.newContext({ storageState: await owner.context().storageState() })
+    const page = await context.newPage()
+    await page.goto(base + '/auth/dev/enter?as=' + encodeURIComponent(email))
+    await page.waitForURL(u => u.pathname === '/app')
+    const { operator } = await (await page.request.get(base + '/auth/session')).json()
+    await command(owner, 'role.set', { operatorId: operator.id, role: 'accounts' }, base)
+    await page.goto(base + '/app#handoff')
     await page.reload()
     await page.getByRole('navigation', { name: 'Cost reports' }).getByRole('link', { name: 'Work in progress', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Work in progress', exact: true })).toBeVisible()
@@ -128,12 +150,9 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
     await expect(exportLink).toHaveAttribute('download', '')
     const csvPath = '/api/larder/costing/wip.csv?' + february + '&workOrderId=' + work.id
     await expect(exportLink).toHaveAttribute('href', csvPath)
-    // Attachment requests bypass page routing. Read the UI's download URL
-    // from the same authenticated installation that served the report.
-    const csvResponse = await h.request(csvPath, { as: accounts.cookie })
-    expect(csvResponse.status).toBe(200)
-    expect(csvResponse.headers.get('content-disposition')).toContain('attachment')
-    const csv = await csvResponse.text()
+    const [download] = await Promise.all([page.waitForEvent('download'), exportLink.click()])
+    expect(download.suggestedFilename()).toBe('larder-costs.csv')
+    const csv = await readFile(await download.path(), 'utf8')
     const [exported] = wipCsvSection(csv, 'totals')
     expect(exported).toEqual(februaryCosts)
     expect(parse(exported.openingCost) + parse(exported.additionsCost) - parse(exported.transfersCost) - parse(exported.writeOffCost)).toBe(closing)
@@ -141,7 +160,14 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
       expect.objectContaining({ movementIds: [issue.id] }),
       expect.objectContaining({ labor: expect.objectContaining({ hourlyRate: '20', rateVersion: 1 }) }),
     ]))
+    await command(owner, 'member.scope', { operatorId: operator.id, costsRestricted: true }, base)
+    await page.reload()
+    await expect(page.getByRole('status').filter({ hasText: 'Work in progress requires access to costs and wages.' })).toBeVisible()
+    await expect(exportLink).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'WIP roll-forward', exact: true })).toHaveCount(0)
   } finally {
-    await h.close()
+    await context?.close()
+    await stopDev(root, runtime)
+    await rm(parent, { recursive: true, force: true, maxRetries: 5 })
   }
 })

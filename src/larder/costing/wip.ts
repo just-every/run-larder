@@ -145,14 +145,17 @@ export function wipReport(s: State, q: URLSearchParams) {
   const rows = [...new Set(selected.map(e => e.documentId))].map(documentId => {
     const all = selected.filter(e => e.documentId === documentId)
     const period = all.filter(inPeriod)
-    const opening = total(all.filter(e => !inPeriod(e)).map(signed))
+    const beforePeriod = all.filter(e => !inPeriod(e))
+    const opening = total(beforePeriod.map(signed))
     const additions = total(period.filter(e => e.kind === 'addition').map(e => e.amount))
     const transfers = total(period.filter(e => e.kind === 'transfer').map(e => e.amount))
     const writeOffs = total(period.filter(e => e.kind === 'write-off').map(e => e.amount))
     const closing = opening + additions - transfers - writeOffs
     const first = all.find(e => e.kind === 'addition' && e.amount > 0n)?.at.slice(0, 10) ?? to
     const ageDays = Math.max(0, Math.round((Date.parse(to) - Date.parse(first)) / 86400000))
-    return { documentId, documentKind: all[0].documentKind, reference: all[0].reference, openingCost: format(opening), additionsCost: format(additions), transfersCost: format(transfers), writeOffCost: format(writeOffs), closingCost: format(closing), ageDays: closing ? ageDays : 0, ageBasis: 'Days since first recorded addition, not FIFO layers', agingBucket: !closing ? 'settled' : ageDays <= 30 ? '0–30 days' : ageDays <= 60 ? '31–60 days' : ageDays <= 90 ? '61–90 days' : 'over 90 days', transactionIds: period.map(e => e.id), missing: [...new Set(missing.filter(x => x.documentId === documentId).map(x => x.reason))] }
+    // Retain the opening sources in the scope comparison even if hidden
+    // movements sum to zero and the visible monetary figures agree.
+    return { documentId, documentKind: all[0].documentKind, reference: all[0].reference, openingCost: format(opening), additionsCost: format(additions), transfersCost: format(transfers), writeOffCost: format(writeOffs), closingCost: format(closing), ageDays: closing ? ageDays : 0, ageBasis: 'Days since first recorded addition, not FIFO layers', agingBucket: !closing ? 'settled' : ageDays <= 30 ? '0–30 days' : ageDays <= 60 ? '31–60 days' : ageDays <= 90 ? '61–90 days' : 'over 90 days', openingTransactionIds: beforePeriod.map(e => e.id), transactionIds: period.map(e => e.id), missing: [...new Set(missing.filter(x => x.documentId === documentId).map(x => x.reason))] }
   })
   const costKeys = ['openingCost', 'additionsCost', 'transfersCost', 'writeOffCost', 'closingCost'] as const
   const totals = Object.fromEntries(costKeys.map(key => [key, format(total(rows.map(r => d(r[key]))))]))

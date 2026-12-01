@@ -330,7 +330,15 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       let report
       if (path.startsWith('/costing/wip')) {
         const wip = await read(s => wipReport(s, url.searchParams))
-        if (scope.locations !== null) {
+        if (scope.costs) {
+          // Aging, transaction presence and missing evidence can reveal whether
+          // a job carries value even after its monetary fields are redacted.
+          wip.totals = Object.fromEntries(Object.keys(wip.totals).map(key => [key, 'restricted']))
+          wip.rows = []
+          wip.transactions = []
+          wip.openingTransactions = []
+          wip.missing = []
+        } else if (scope.locations !== null) {
           // A transaction can survive the location projection while its job's
           // roll-forward is restricted. Keep source drills within visible jobs.
           const visibleJobs = new Set(wip.rows.filter(row => row.reference).map(row => row.documentId))

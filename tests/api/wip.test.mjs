@@ -179,7 +179,7 @@ test('WIP report and CSV enforce live cost and location scopes and deny invalid 
   await h.command('wo.issue', { workOrderId: w.id, lines: [{ itemId: raw.id, locationId: loc.id, quantity: '1' }] })
   const path = '/api/larder/costing/wip?from=2026-01-01&to=2026-01-31'
   for (const as of ['', viewer.cookie]) assert.ok([401, 403].includes((await h.request(path, { as })).status))
-  for (const query of ['from=2026-02-01&to=2026-01-01', 'from=2026-02-30&to=2026-03-01', 'from=bad&to=2026-01-31', '']) assert.equal((await h.request('/api/larder/costing/wip?' + query)).status, 409)
+  for (const query of ['from=2026-02-01&to=2026-01-01', 'from=2026-02-30&to=2026-03-01', 'from=2026-13-01&to=2026-12-31', 'from=bad&to=2026-01-31', '']) assert.equal((await h.request('/api/larder/costing/wip?' + query)).status, 409)
   assert.equal((await h.request(path, { as: manager.cookie })).status, 200)
   await h.command('member.scope', { operatorId: manager.id, costsRestricted: true })
   for (const route of [path, path.replace('/wip?', '/wip.csv?')]) {
@@ -205,6 +205,32 @@ test('WIP partial batches conserve the source movement micro-dollar rounding res
   for (let i = 0; i < 3; i++) w = await h.command('wo.output', { workOrderId: w.id, version: w.version, quantity: '1', locationId: loc.id, lot: `synthetic-larder-819-precision-${i}`, allocations: [{ movementId: issue.id, quantity: '0.000001' }] })
   const r = await h.request('/api/larder/costing/wip?from=2026-02-01&to=2026-02-28'), report = await r.json()
   assert.equal(r.status, 200); assert.equal(report.totals.additionsCost, '0.000002'); assert.equal(report.totals.transfersCost, '0.000002'); assert.equal(report.totals.closingCost, '0')
+})
+
+test('WIP hides mixed-location job sources even when a hidden opening issue has zero cost', async t => {
+  const h = await installation({ now: wipStart }); t.after(() => h.close())
+  const accounts = await h.person('mixed-wip@example.test', 'accounts')
+  const bench = await h.command('location.save', { name: 'WIP bench' })
+  const annex = await h.command('location.save', { name: 'WIP annex' })
+  const input = await h.command('item.save', { sku: 'MIXED-RAW', name: 'Blank', kind: 'buy', baseUnit: 'each' })
+  const product = await h.command('item.save', { sku: 'MIXED-MADE', name: 'Part', kind: 'make', baseUnit: 'each' })
+  await h.command('bom.revise', { itemId: product.id, components: [{ itemId: input.id, quantity: '1' }] })
+  for (const [loc, unitCost] of [[bench, '5'], [annex, '0']]) {
+    await h.command('opening.record', { locationId: loc.id, countedOn: '2026-01-31', valuationBasis: 'owner-estimate', countedBy: 'Olive', evidence: evidence(), lines: [{ itemId: input.id, quantity: '1', unitCost }] })
+  }
+  const draft = await h.command('wo.draft', { itemId: product.id, quantity: '2', requiredBy: '2026-03-15', reason: 'Mixed WIP' })
+  await h.command('wo.release', { workOrderId: draft.id, version: draft.version })
+  await h.command('wo.issue', { workOrderId: draft.id, lines: [bench, annex].map(loc => ({ itemId: input.id, locationId: loc.id, quantity: '1' })) })
+  const reportPath = '/api/larder/costing/wip?' + february
+  const full = await (await h.request(reportPath, { as: accounts.cookie })).json()
+  assert.equal(full.totals.openingCost, '5')
+  assert.equal(full.openingTransactions.length, 2)
+  await h.command('member.scope', { operatorId: accounts.id, locations: [bench.id] })
+  const scoped = await (await h.request(reportPath, { as: accounts.cookie })).json()
+  assert.deepEqual(scoped.rows, [{ restricted: 'restricted (includes other locations)' }])
+  assert.deepEqual(scoped.openingTransactions, [])
+  const csv = await (await h.request(reportPath.replace('/wip?', '/wip.csv?'), { as: accounts.cookie })).text()
+  assert.deepEqual(wipCsvSection(csv, 'openingTransactions'), [])
 })
 
 test('COST-002 accounts reconciles a partial job across month-end with approved retained-rate labor and matching CSV', async t => {
@@ -252,15 +278,27 @@ test('COST-002 accounts reconciles a partial job across month-end with approved 
   assert.deepEqual(march.totals, { openingCost: '78.7', additionsCost: '-38', transfersCost: '-7.6', writeOffCost: '-3.8', closingCost: '52.1' })
   assert.deepEqual(await report(february), feb)
   const archive = await (await h.request('/api/larder/archive')).json()
+  const archiveCsv = await (await h.request('/api/larder/archive.csv')).text()
+  for (const kind of ['timeEntries', 'laborCalendars', 'laborRates', 'workOrders']) {
+    assert.deepEqual(wipCsvSection(archiveCsv, 'records.' + kind).slice(1), archive.records[kind])
+  }
   const restored = await installation(); t.after(() => restored.close())
+  const reportPath = csvPath.replace('/wip.csv?', '/wip?')
+  assert.equal((await restored.request(reportPath, { as: accounts.cookie })).status, 401)
+  assert.equal((await restored.request(csvPath, { as: accounts.cookie })).status, 401)
+  assert.deepEqual((await (await restored.request(reportPath)).json()).rows, [])
   assert.equal((await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })).status, 200)
-  assert.deepEqual(await (await restored.request('/api/larder/costing/wip?' + february + '&workOrderId=' + work.id)).json(), feb)
+  assert.deepEqual(await (await restored.request(reportPath)).json(), feb)
 
   await h.command('member.scope', { operatorId: accounts.id, costsRestricted: true })
   const restricted = await report(february)
-  assert.equal(restricted.totals.additionsCost, 'restricted')
-  assert.equal(restricted.openingTransactions.find(e => e.labor).labor.hourlyRate, 'restricted')
-  assert.equal(restricted.transactions.find(e => e.labor).labor.burdenRate, 'restricted')
-  const restrictedCsv = await (await h.request(csvPath, { as: accounts.cookie })).text()
-  assert.equal(wipCsvSection(restrictedCsv, 'transactions').find(e => e.labor).labor.cost, 'restricted')
+  assert.deepEqual(restricted.totals, Object.fromEntries(Object.keys(februaryCosts).map(key => [key, 'restricted'])))
+  const restrictedDownload = await h.request(csvPath, { as: accounts.cookie })
+  assert.equal(restrictedDownload.status, 200)
+  const restrictedCsv = await restrictedDownload.text()
+  assert.deepEqual(wipCsvSection(restrictedCsv, 'totals'), [restricted.totals])
+  for (const section of ['rows', 'openingTransactions', 'transactions', 'missing']) {
+    assert.deepEqual(restricted[section], [])
+    assert.deepEqual(wipCsvSection(restrictedCsv, section), [])
+  }
 })

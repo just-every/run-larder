@@ -135,10 +135,11 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
   const permitted = can(s, ['manager', 'accounts'])
   const scope = (s.actor as any).scope
   const restricted = scope?.costs === true
+  const wipRestricted = report === 'wip' && restricted
   const selection = JSON.stringify([report, query, s.actor.id, scope, permitted])
   const { data, error } = result?.selection === selection ? result : {}
   useEffect(() => {
-    if (!permitted) return
+    if (!permitted || wipRestricted) return
     let active = true
     fetch(`/api/larder/costing/${report}${query}`, { cache: 'no-store' })
       .then(async (r) => {
@@ -150,7 +151,7 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
         if (active) setResult({ selection, error: e.message })
       })
     return () => { active = false }
-  }, [report, query, s.version, permitted, selection])
+  }, [report, query, s.version, permitted, wipRestricted, selection])
   return (
     <div className="page cost-reports">
       <header className="page-head">
@@ -175,6 +176,8 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
       </nav>
       {!permitted ? (
         <Empty>Only accounts and authorized managers can open these reports.</Empty>
+      ) : wipRestricted ? (
+        <p role="status">Work in progress requires access to costs and wages.</p>
       ) : (
         <>
           {restricted && <p role="status">Costs and wages restricted</p>}

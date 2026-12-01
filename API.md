@@ -1139,6 +1139,8 @@ optionally select a job. The same report is available at
 Both dates are required and inclusive. Optional `workOrderId` selects one
 document. The screen and both endpoints use the live owner, manager or accounts
 role and apply current location and cost restrictions. These reads write nothing.
+For members with costs and wages restricted, both endpoints return restricted
+totals and withhold balances, aging and all source rows.
 
 The roll-forward adds period additions to opening WIP, then subtracts output
 transfers and scrap to reach closing. Open balances age from the first recorded

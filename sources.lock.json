@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "270e1c765a7f48d41c4e22b531a125a93be8b9d9dd8d80de84746104c92bfd96",
+      "sha256": "f616cdb60720366504b07529ac73c6677db63e5388b84e423543aeae7868621c",
       "executable": false
     },
     "base-copies.json": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "1445ecc4e268f1aec13ec1dc65c0dac0e34be4e3bcae6c93a35da73b34cd9b75",
+      "sha256": "1aeceeac91a20b00cb8ea5aecdf032f828f9ab93ecbc3777504d4a71000a78bf",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -1937,7 +1937,7 @@
       "executable": false
     },
     "src/larder/costing/wip.ts": {
-      "sha256": "c8650eacf75c14b8817a40a6cb4a8b6fecd84714e0a1fca76824953aeacc31a6",
+      "sha256": "53acf5cc3f04c8360c1d939c0fcdd6353ff5492a2de2280e0be74c5eb73bb128",
       "executable": false
     },
     "src/larder/count-sessions.ts": {
@@ -4885,7 +4885,7 @@
       "executable": false
     },
     "src/ui/cost-reports.tsx": {
-      "sha256": "40fb4450f950617916f4bee0a05e17c4eac172f9ede676486768f1bb574a4a4f",
+      "sha256": "edd8ee2cf1db8342f841d9b647a1a360604fc644712ba2cd75b9927eca5dd5bc",
       "executable": false
     },
     "src/ui/counts.tsx": {
@@ -5357,7 +5357,7 @@
       "executable": false
     },
     "tests/api/wip.test.mjs": {
-      "sha256": "ff0ca3617421b726fb938eb0bb8681d4ba9c576f0e0c0457e70c176f286e66e4",
+      "sha256": "7fe1cfd623f0857ef165817d1d8d61c74ee66451d0ea6f623b68f99b40de13ea",
       "executable": false
     },
     "tests/api/work-transfers.test.mjs": {
@@ -5441,7 +5441,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "5b529d436f725cac186b01935f06ecde2e6114c4511c24115935cba19669b7d0",
+      "sha256": "50ac6face0065df7b4786fd322064583c419f4ba4212afe2f94e324403cc26c2",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
@@ -5493,7 +5493,7 @@
       "executable": false
     },
     "tests/browser/wip.spec.ts": {
-      "sha256": "06bf6d2cf4c45e44e65aab38682e1426a23c8401969abf743a0e3aa5566340a1",
+      "sha256": "9a07a246ab53676dbd309ff3183a88c84f06512d8ed8d18ec5119e1c527e2f72",
       "executable": false
     },
     "tests/browser/work-transfers.spec.ts": {
