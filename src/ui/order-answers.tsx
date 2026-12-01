@@ -50,7 +50,19 @@ function Question({ s, orderId, question, title }: {
 const itemQuantity = (s: LarderState, itemId: string, quantity: string) =>
   `${qty(quantity)} ${unitOf(s, itemId)} of ${itemName(s, itemId)}`
 
-function Delay({ s, answer }: { s: LarderState; answer: Extract<OrderAnswer, { kind: 'delay' }> }) {
+type DelayAnswer = Extract<OrderAnswer, { kind: 'delay' }>
+type Shortage = Extract<DelayAnswer['overdue'][number], { restricted: false }>['shortages'][number]
+function Shortages({ s, shortages }: { s: LarderState; shortages: Shortage[] }) {
+  return shortages.length > 0 && <ul>{shortages.map(shortage => <li key={shortage.key}>
+    Material shortage of {itemQuantity(s, shortage.itemId, shortage.quantity)} for {day(shortage.requiredBy)}.
+    {!!shortage.purchases.length && <ul>{shortage.purchases.map(po => <li key={po.lineId}>
+      <a href={`#make/po/${po.documentId}`}>{po.reference}</a> · {qty(po.quantity)} {unitOf(s, shortage.itemId)} outstanding · expected {day(po.date)}.
+      {po.overdue ? ' Overdue purchase with an outstanding receipt.' : ' Purchase expected after the material was needed.'}
+    </li>)}</ul>}
+  </li>)}</ul>
+}
+
+function Delay({ s, answer }: { s: LarderState; answer: DelayAnswer }) {
   return <>
     {!answer.active && <p>This order has no open confirmed deliveries.</p>}
     {answer.active && !answer.overdue.length && !answer.missingDates && <p>No outstanding delivery is past its promised date.</p>}
@@ -60,14 +72,13 @@ function Delay({ s, answer }: { s: LarderState; answer: Extract<OrderAnswer, { k
       <p><strong>{itemQuantity(s, delivery.itemId, delivery.quantity)}</strong> · promised {day(delivery.date)}
         {!delivery.restricted && delivery.productionStatus && ` · ${words(delivery.productionStatus)}`}</p>
       {delivery.restricted ? <p className="warn-text">Some material evidence is outside your location access.</p> : <>
-        {!!delivery.shortages.length && <ul>{delivery.shortages.map(shortage => <li key={shortage.key}>
-          Material shortage of {itemQuantity(s, shortage.itemId, shortage.quantity)} for {day(shortage.requiredBy)}.
-          {!!shortage.purchases.length && <ul>{shortage.purchases.map(po => <li key={po.lineId}>
-            <a href={`#make/po/${po.documentId}`}>{po.reference}</a> · {qty(po.quantity)} {unitOf(s, shortage.itemId)} outstanding · expected {day(po.date)}.
-            {po.overdue ? ' Overdue purchase; receipt still outstanding.' : ' Purchase expected after the material was needed.'}
-          </li>)}</ul>}
-        </li>)}</ul>}
-        {delivery.shortages.some(r => r.purchases.length > 0) && <p className="muted">These purchases are potential supply for the shortages. The plan has yet to allocate them.</p>}
+        <Shortages s={s} shortages={delivery.shortages} />
+        {delivery.work.map(work => <div key={work.id}>
+          <p><a href={`#make/wo/${work.id}`}>{work.reference}</a> · expected completion {day(work.completionOn)}. The current plan cannot verify its output for this delivery.</p>
+          <Shortages s={s} shortages={work.shortages} />
+        </div>)}
+        {[...delivery.shortages, ...delivery.work.flatMap(w => w.shortages)].some(r => r.purchases.length > 0) &&
+          <p className="muted">These purchases are potential supply for the shortages. The plan has yet to allocate them.</p>}
         {delivery.missing.map(gap => <p key={gap} className="warn-text">Missing evidence. {gap}</p>)}
       </>}
     </div>)}
@@ -90,11 +101,13 @@ function Margin({ s, answer, orderId }: { s: LarderState; answer: Extract<OrderA
       <p><strong>Change from quote</strong> · {money(answer.change)}</p>}
     {answer.lines.map(line => <div key={line.lineId}>
       <p><strong>{itemName(s, line.itemId)}</strong> · {qty(line.netShipped)} net shipped · {qty(line.remainingQuantity)} open</p>
+      {line.costVariance !== null && <p>Cost variance on the net shipped quantity · {money(line.costVariance)}</p>}
       {line.missing.map(gap => <p key={gap} className="warn-text">Missing evidence. {gap}.</p>)}
       {line.movements.length === 0 && <p className="muted">No exact shipment or return movements are recorded for this line.</p>}
       {!!(line.movements.length || line.charges.length || line.jobs.length) && <ul>
         {line.movements.map(movement => <li key={movement.id}>
           <a href={`/api/larder/v1/resources/movements/${movement.id}`}>{words(movement.kind)} movement</a> · {day(movement.date)} · {qty(movement.quantity)} {unitOf(s, line.itemId)}
+          {' · '}{money(movement.revenue)} revenue · {money(movement.cost)} cost
           {movement.shipmentReference && <> · <a href={`/api/larder/v1/resources/shipments/${movement.shipmentId}`}>{movement.shipmentReference}</a></>}
           {movement.valuation && <> · <a href={`#make/wo/${movement.valuation.workOrderId}`}>Output valuation</a> approved {day(movement.valuation.date)}</>}
         </li>)}

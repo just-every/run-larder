@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "313be8992ae7d45df31d9f51a4e4f8c4ffdb7159ebfc233fbaa89777df44b67b",
+      "sha256": "682e4472d6b4922f667adf6cc45643f8f52cffa87b237157cd9f730061f484c8",
       "executable": false
     },
     "agent-surface.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "ebd70f9b5433dc57cf7155e85a7e378287159fd1b9b03129f4b0c71bd0078b5f",
+      "sha256": "8a06160be9fa597791ea1347c584d51fdae059148bcf24c46afbca09d9cb2440",
       "executable": false
     },
     "DEMO.md": {
@@ -1913,7 +1913,7 @@
       "executable": false
     },
     "src/larder/costing/margins.ts": {
-      "sha256": "baee06e972f1eabd9ff86b3c941a3e960090c8fb35096eb9fc68efbc8af0fc14",
+      "sha256": "bcdba6c61a4a45bef80f0947e6c56b92de39e8c056002698544c265bfa5253e6",
       "executable": false
     },
     "src/larder/costing/performance.ts": {
@@ -2157,7 +2157,7 @@
       "executable": false
     },
     "src/larder/order-answers.ts": {
-      "sha256": "a3d60118f96e53c0095a221475b60e930a3c64cc523f5579c2eee3c5a9dead20",
+      "sha256": "a667cce4f630eb1589b185ad3ff52350ed8ff73e40c5b6212f634a05213aa823",
       "executable": false
     },
     "src/larder/order-change-impact.ts": {
@@ -4989,7 +4989,7 @@
       "executable": false
     },
     "src/ui/order-answers.tsx": {
-      "sha256": "8baedabfd21ce6a09a5afdd3958d7a4beb4cc9e3f4de2b4dc6cd8c70383d73f3",
+      "sha256": "e4cf747799a8f7d8f121e25b67b31d43774ef5a5dc23f1dab532dd8c25b68d61",
       "executable": false
     },
     "src/ui/order-changes.tsx": {
@@ -5257,7 +5257,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "2c5fb0ac8ad06ac99514bdda780ad89121710932d3731f33d1e781f900963dc6",
+      "sha256": "bef0ab2f2366372ff89374f59b6665b5039370c800f5c1b0352c0bcf637db7d7",
       "executable": false
     },
     "tests/api/follow-up.test.mjs": {
@@ -5433,7 +5433,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "291a6d8998b3bb22e4c86dc968fa76f1595f2f3908f7e6fea87a6253cb911346",
+      "sha256": "1f62880ba2c2850448c5512b2ed28e38bd3b8b762ffbff80d89f5c9338bafe77",
       "executable": false
     },
     "tests/browser/maintenance.spec.ts": {

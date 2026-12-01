@@ -129,7 +129,10 @@ export function marginReport(s: State, q = new URLSearchParams()) {
               recognizedCost += recognized
               if (estimatedCost !== null && c.quoted) estimatedCost += amount
             }
-            return { ...c, recognizedAmount: cents(recognized), unrecognizedAmount: cents(amount - recognized) }
+            return {
+              ...c, kind: c.kind as string, createdAt: c.createdAt as string, quoted: c.quoted as boolean,
+              recognizedAmount: cents(recognized), unrecognizedAmount: cents(amount - recognized),
+            }
           })
         const jobs = s.costLinks
           .filter((x) => x.orderId === o.id && x.lineId === l.id)

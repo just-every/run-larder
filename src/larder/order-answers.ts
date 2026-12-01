@@ -14,6 +14,15 @@ const active = (order: Row) => ['confirmed', 'part shipped'].includes(order.stat
 const positive = (value: string) => decimal(value) > 0n
 const sameEvidence = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+type MaterialRequirement = ReturnType<typeof materialDates>['requirements'][number]
+function shortageEvidence(requirement: MaterialRequirement, today: string) {
+  return {
+    key: requirement.key, itemId: requirement.itemId, requiredBy: requirement.requiredBy, quantity: requirement.shortage,
+    purchases: requirement.unavailablePurchases.filter(p => p.kind === 'purchase' && p.date)
+      .map(p => ({ ...p, overdue: p.date < today })),
+  }
+}
+
 function delayEvidence(s: State, order: Row, today: string) {
   const schedule = active(order) ? order.lines.flatMap((line: Row) =>
     deliveries(order, line).filter(d => positive(d.quantity)).map(d => ({ ...d, lineId: line.id, itemId: line.itemId }))
@@ -31,19 +40,28 @@ function delayEvidence(s: State, order: Row, today: string) {
       const line = status.lines.find(l => l.id === d.lineId)
       const needs = requirements.filter(r => r.lineId === d.lineId && positive(r.shortage) &&
         (r.path[0]?.timing?.receiptOn ?? r.requiredBy) === d.date)
-      const shortages = needs.map(r => ({
-        key: r.key, itemId: r.itemId, requiredBy: r.requiredBy, quantity: r.shortage,
-        purchases: r.unavailablePurchases.filter(p => p.kind === 'purchase' && p.date)
-          .map(p => ({ ...p, overdue: p.date < today })),
+      const shortages = needs.map(r => shortageEvidence(r, today))
+      const plannedWork = new Set(line?.supplyingWork?.map(work => work.documentId))
+      const blockedWork = new Set(plan.blockedExplosions.filter(r =>
+        r.documentId === order.id && r.lineId === d.lineId && r.requiredBy === d.date
+      ).flatMap(r => r.workOrderIds))
+      const work = plan.workFeasibility.filter(w => plannedWork.has(w.workOrderId) && blockedWork.has(w.workOrderId)).map(w => ({
+        id: w.workOrderId, reference: w.reference, completionOn: w.completionOn,
+        shortages: plan.requirements.filter(r => r.kind === 'work' && r.documentId === w.workOrderId && positive(r.shortage))
+          .map(r => shortageEvidence(r, today)),
       }))
       const missing: string[] = []
       if (line?.ingredientStatus === 'No BOM') missing.push('No effective bill of materials is recorded.')
       if (needs.some(r => r.manufacturing && r.manufacturing.leadDays === null && r.manufacturing.bomId)) {
         missing.push('No routing duration is recorded for the material plan.')
       }
-      if (shortages.some(r => !r.purchases.length)) missing.push('The material plan has shortages without dated purchase evidence.')
+      if (needs.some((r, i) => r.supply === 'buy' && !shortages[i].purchases.length) ||
+        work.some(w => w.shortages.some(r => !r.purchases.length))) {
+        missing.push('The material plan has shortages without dated purchase evidence.')
+      }
+      if (work.some(w => !w.shortages.length)) missing.push('The current material plan cannot confirm the supplying work will cover the delivery.')
       if (!shortages.length) missing.push('Current material records do not establish why this delivery was missed.')
-      return { ...d, restricted: false as const, productionStatus: line?.productionStatus ?? null, shortages, missing }
+      return { ...d, restricted: false as const, productionStatus: line?.productionStatus ?? null, shortages, work, missing }
     }),
   }
 }
@@ -63,13 +81,14 @@ function marginEvidence(s: State, report: ReturnType<typeof marginReport>) {
     stages, change,
     lines: report.rows.map(line => ({
       lineId: line.lineId, itemId: line.itemId, netShipped: line.netShipped, remainingQuantity: line.remainingQuantity,
-      missing: line.missing,
+      missing: line.missing, costVariance: line.costVariance,
       movements: line.sources.map(source => {
         const movement = movements.get(source.movementId)!
         const shipment = s.shipments.find(r => r.id === source.shipmentId)
         const valuation = appliedValuation(s, movement)
         return {
           id: movement.id, date: movement.createdAt, kind: source.kind, quantity: source.quantity,
+          revenue: source.revenue, cost: source.cost,
           shipmentId: source.shipmentId, shipmentReference: shipment?.reference ?? '',
           valuation: valuation ? { id: valuation.id, workOrderId: valuation.workOrderId, date: valuation.approvedAt } : null,
         }
@@ -85,6 +104,8 @@ export function orderAnswer(s: State, actor: Actor, orderId: string, question: '
   const visible = visibleState(s, scope).state
   const order = visible.salesOrders.find(o => o.id === orderId)
   if (!order) throw new Problem('NOT_FOUND', 'That sales order was not found.', null, 404)
+  // Location filtering can change an allocation or valuation even when its
+  // sales order stays visible. Publish only calculations the visible inputs reproduce.
   if (question === 'margin') {
     if (scope.costs || !costingReaders.includes(actor.role)) forbidden('Your access does not include order costs and margins.')
     const filters = new URLSearchParams({ orderId })

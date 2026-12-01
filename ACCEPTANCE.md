@@ -1928,7 +1928,7 @@ Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE
 **Acceptance.**
 1. Ask the same margin/trace question as accounts and a restricted operator, inspect citations/calculation and denied rate disclosure; a follow-up request to expedite creates a standard draft, with any commitment decided by the company’s policy.
 
-**Evidence.** `tests/api/flows.test.mjs` — “AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope”; `tests/browser/journey.spec.ts` — “AGENT-006 order explanations show dated sources and keep costs from a restricted operator”
+**Evidence.** `tests/api/flows.test.mjs` — “AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope” and “AGENT-006 a late customer delivery follows released work to its missing component”; `tests/browser/journey.spec.ts` — “AGENT-006 order explanations show dated sources and keep costs from a restricted operator”
 **Gap.** The sales order page explains overdue deliveries and margin changes from current, permission-filtered material and costing records. Promise and lot questions, the agent tool and the approval-bound expedite follow-up remain open.
 
 #### AGENT-007 — Forecast and inventory policy improvement

@@ -1368,6 +1368,7 @@ test('AGENT-006 order explanations cite overdue material and reconcile the margi
     [row.committedRevenue, row.committedCost, row.committedMargin],
   ])
   assert.equal(answer.change, '-42.45')
+  assert.equal(answer.lines[0].costVariance, '9.45')
   assert.deepEqual(answer.lines[0].charges.map(c => [c.id, c.recognizedAmount, c.quoted]), [[fee.id, '2.00', false]])
   assert.deepEqual(answer.lines[0].movements.map(m => m.kind), ['shipment', 'return'])
   for (const movement of answer.lines[0].movements) {
@@ -1383,10 +1384,38 @@ test('AGENT-006 order explanations cite overdue material and reconcile the margi
   assert.doesNotMatch(await denied.text(), /42\.45|17\.45|123\.45/)
   await h.command('member.scope', { operatorId: accounts.id, locations: [other.id] })
   assert.deepEqual(await read('margin', accounts.cookie), { kind: 'margin', asOf: now, restricted: true })
+  await h.command('member.scope', { operatorId: accounts.id, locations: null, costsRestricted: true })
+  assert.equal((await h.request(answerPath + 'margin', { as: accounts.cookie })).status, 403)
+  assert.deepEqual(await read('delay', accounts.cookie), delay)
   assert.ok((await h.state()).version > baseVersion)
   const version = (await h.state()).version
   await read('delay'); await read('margin')
   assert.equal((await h.state()).version, version)
+})
+
+test('AGENT-006 a late customer delivery follows released work to its missing component', async t => {
+  const h = await installation({ now: '2026-11-12T15:30:00.000Z' }); t.after(() => h.close())
+  const part = await h.command('item.save', { sku: 'DELAY-PART', name: 'Component', kind: 'buy', baseUnit: 'each' })
+  const product = await h.command('item.save', { sku: 'DELAY-MADE', name: 'Assembly', kind: 'make', baseUnit: 'each' })
+  const customer = await h.command('party.save', { name: 'Assembly customer', kind: 'customer' })
+  const supplier = await h.command('party.save', { name: 'Component supplier', kind: 'supplier' })
+  await h.command('bom.revise', { itemId: product.id, components: [{ itemId: part.id, quantity: '2' }],
+    routing: [{ name: 'Build', workCentre: 'Bench', minutes: 20 }] })
+  const po = await h.command('po.draft', { supplierId: supplier.id, expectedDate: '2026-11-06', reason: 'Assembly components', lines: [{ itemId: part.id, quantity: '6', unitPrice: '5' }] })
+  await h.command('po.approve', { poId: po.id, version: po.version })
+  const work = await h.command('wo.draft', { itemId: product.id, quantity: '3', requiredBy: '2026-11-09', reason: 'Customer assembly' })
+  await h.command('wo.release', { workOrderId: work.id, version: work.version })
+  const order = await h.command('so.quote', { customerId: customer.id, promiseDate: '2026-11-10', lines: [{ itemId: product.id, quantity: '3', unitPrice: '80' }] })
+  await h.command('so.confirm', { orderId: order.id, version: order.version })
+  const path = `/api/larder/orders/${order.id}/explanations/`
+  const delay = await (await h.request(path + 'delay')).json()
+  const [job] = delay.overdue[0].work
+  assert.equal(job.id, work.id)
+  assert.deepEqual(job.shortages.map(r => [r.itemId, r.quantity, r.requiredBy, r.purchases[0].documentId]),
+    [[part.id, '6', '2026-11-08', po.id]])
+  const margin = await (await h.request(path + 'margin')).json()
+  assert.equal(margin.change, null)
+  assert.deepEqual(margin.lines[0].missing, ['No pinned quote standard cost'])
 })
 
 async function zeroCostPolicy(h,overrides={}) {
