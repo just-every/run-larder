@@ -30,6 +30,8 @@ test('AGENT-007 compare purchased batch fill and value, then approve a scheduled
     const bin = await command(page, 'location.save', { name: `Latch bin ${suffix}` })
     const item = await command(page, 'item.save', { sku: `LATCH-${suffix}`, name, kind: 'buy', baseUnit: 'each', standardCost: '10',
       catalogLocations: [{ locationId: bin.id, reorderPoint: '0', maxStock: '3', defaultBin: bin.id }] })
+    const active = await command(page, 'inventory.policy', { itemId: item.id, locationId: bin.id, mode: 'make-to-stock',
+      effectiveOn: day(), batchSize: '2', orderMultiple: '1', reason: 'Current latch policy' })
     const supplier = await command(page, 'party.save', { name: `Latch supplier ${suffix}`, kind: 'supplier' })
     const draft = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: day(), reason: 'Recorded stock', lines: [{ itemId: item.id, quantity: '5', unitPrice: '10' }] })
     const po = await command(page, 'po.approve', { poId: draft.id, version: draft.version })
@@ -51,10 +53,11 @@ test('AGENT-007 compare purchased batch fill and value, then approve a scheduled
     await form.getByLabel('Second batch size', { exact: true }).fill('5')
     await act(page, form.getByRole('button', { name: 'Compare batch sizes', exact: true }))
     const review = page.locator('section.card').filter({ has: page.getByRole('heading', { name: `Batch comparison · ${name}`, exact: true }) })
-    await expect(review.getByRole('row').nth(1)).toContainText('0%')
-    await expect(review.getByRole('row').nth(1)).toContainText('$40.00')
-    await expect(review.getByRole('row').nth(2)).toContainText('100%')
-    await expect(review.getByRole('row').nth(2)).toContainText('$50.00')
+    const batches = review.locator('tbody tr')
+    await expect(batches.nth(0).locator('td').nth(1)).toHaveText(/^0%/)
+    await expect(batches.nth(0)).toContainText('$40.00')
+    await expect(batches.nth(1).locator('td').nth(1)).toHaveText(/^100%/)
+    await expect(batches.nth(1)).toContainText('$50.00')
     expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     await review.getByLabel('Reviewed batch size', { exact: true }).selectOption('5')
     await review.getByLabel('Batch policy effective date', { exact: true }).fill(day(30))
@@ -62,8 +65,11 @@ test('AGENT-007 compare purchased batch fill and value, then approve a scheduled
     const approved = await act(page, review.getByRole('button', { name: 'Approve batch policy', exact: true }))
     expect(approved.effectiveOn).toBe(day(30))
     await page.reload(); await settled(page)
-    await expect(review).toContainText('Revision 1 · batch size 5 · effective')
+    await expect(review).toContainText('Revision 2 · batch size 5 · effective')
     await expect(review.getByRole('button', { name: 'Approve batch policy', exact: true })).toHaveCount(0)
+    const picker = page.getByLabel('Inventory policy revision', { exact: true })
+    await expect(picker.locator(`option[value="${active.id}"]`)).toHaveCount(1)
+    await expect(picker.locator(`option[value="${approved.policyId}"]`)).toHaveCount(0)
   }
 })
 

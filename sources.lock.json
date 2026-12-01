@@ -4945,7 +4945,7 @@
       "executable": false
     },
     "src/ui/inventory-policies.tsx": {
-      "sha256": "003910c23a58dbd639a943aed5f6ab89c336b3e597d326a53c85efdcaa61fefa",
+      "sha256": "99f58abfedaef42188871b42c4c882ca2b01b48b9ded75a24959ef915934cdeb",
       "executable": false
     },
     "src/ui/kits.tsx": {
@@ -5425,7 +5425,7 @@
       "executable": false
     },
     "tests/browser/inventory.spec.ts": {
-      "sha256": "39c937f4bb9224ead929a671cf7afa1cb499879c81970e954f220e18fe195853",
+      "sha256": "23e8341f5e485f323307f91aa637cd41dec27c982020f0bb89ff4d9de77ec4de",
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
