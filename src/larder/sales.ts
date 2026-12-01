@@ -1,6 +1,8 @@
 import { averageCost } from './stock'
 import { saleCurrency, saleAllocations } from './sales-money'
 import { cents } from './decimal'
+import { attach } from './attachments'
+import { usStateCodes } from './business'
 // Quotes, confirmed orders, atomic reservation, pick/pack/ship and cancellation.
 import { assertLotNotHeld } from './quality'
 import { approvedCertificates } from './certificate-policy'
@@ -38,6 +40,22 @@ export function createQuote(c: Context, p: any, preparedBy?: string): Row {
 
 const lineOf = (order: Row, lineId: unknown) => order.lines.find((l: any) => l.id === lineId) ?? fail('NOT_FOUND', 'That order line was not found.')
 
+function taxJurisdiction(value: unknown, label: string) {
+  const code = text(value, label, 2).toUpperCase()
+  if (!usStateCodes.has(code)) fail('INPUT', `${label} must be a US state or DC abbreviation.`)
+  return code
+}
+
+export function salesTaxEvidence(order: Row, today: string) {
+  const certificate = order.resaleCertificate
+  const evidenceStatus = !certificate ? 'missing-certificate'
+    : certificate.expiresOn < today ? 'expired-certificate'
+    : !order.shipToJurisdiction ? 'missing-jurisdiction'
+    : certificate.jurisdiction !== order.shipToJurisdiction ? 'jurisdiction-mismatch'
+    : 'matching-certificate'
+  return { status: 'unresolved', evidenceStatus }
+}
+
 function reserveOrder(c: Context, order: Row, locationId?: string) {
   return order.lines.map((l: any) => {
     const wanted = max(0n, open(l) - reservedQuantity(c.s, order.id, l.id))
@@ -55,7 +73,26 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       const order = get(c.s, 'salesOrders', p.orderId, 'order'); fresh(order, p.version)
       if (order.status !== 'quote') fail('STATE', 'Only a quote can be edited here. Prepare a reviewed amendment for a confirmed order.')
       if (order.quoteReview) fail('QUOTE_PREPARATION', 'Explicitly discard the current costed review with a reason before editing the original USD quote.')
-      return bump(order, { customerReference: optionalText(p.customerReference, 'customer reference', 120), promiseDate: date(p.promiseDate, 'promise date'), note: optionalText(p.note, 'note', 1000), billingAddress: p.billingAddress === undefined ? order.billingAddress ?? '' : optionalText(p.billingAddress, 'billing address', 2000), shippingAddress: p.shippingAddress === undefined ? order.shippingAddress ?? '' : optionalText(p.shippingAddress, 'shipping address', 2000), ...saleCurrency({ currency: order.currency, usdRate: order.usdRate, rateDate: order.rateDate, rateReference: order.rateReference, ...p }, c.now.slice(0, 10)), lines: quoteLines(c, p.lines) })
+      const shippingAddress = p.shippingAddress === undefined ? order.shippingAddress ?? '' : optionalText(p.shippingAddress, 'shipping address', 2000)
+      const changedDestination = shippingAddress !== (order.shippingAddress ?? '')
+      return bump(order, { customerReference: optionalText(p.customerReference, 'customer reference', 120), promiseDate: date(p.promiseDate, 'promise date'), note: optionalText(p.note, 'note', 1000), billingAddress: p.billingAddress === undefined ? order.billingAddress ?? '' : optionalText(p.billingAddress, 'billing address', 2000), shippingAddress, ...(changedDestination && order.shipToJurisdiction ? { shipToJurisdiction: null } : {}), ...saleCurrency({ currency: order.currency, usdRate: order.usdRate, rateDate: order.rateDate, rateReference: order.rateReference, ...p }, c.now.slice(0, 10)), lines: quoteLines(c, p.lines) })
+    }
+    case 'so.taxEvidence': {
+      allow(c, ['manager', 'sales'])
+      const order = get(c.s, 'salesOrders', p.orderId, 'order'); fresh(order, p.version)
+      if (order.status !== 'quote') fail('STATE', 'Record resale evidence on a quote before confirming it.')
+      if (Object.keys(p).some(key => !['orderId', 'version', 'shipToJurisdiction', 'resaleCertificate'].includes(key)) ||
+        (p.shipToJurisdiction === undefined && p.resaleCertificate === undefined)) fail('INPUT', 'Enter a ship-to jurisdiction or attach a resale certificate.')
+      const changes: Record<string, unknown> = {}
+      if (p.shipToJurisdiction !== undefined) changes.shipToJurisdiction = taxJurisdiction(p.shipToJurisdiction, 'Ship-to jurisdiction')
+      if (p.resaleCertificate !== undefined) {
+        const certificate = p.resaleCertificate
+        const jurisdiction = taxJurisdiction(certificate?.jurisdiction, 'Certificate jurisdiction')
+        const expiresOn = date(certificate?.expiresOn, 'Certificate expiry')
+        if (new Date(`${expiresOn}T00:00:00Z`).toISOString().slice(0, 10) !== expiresOn) fail('INPUT', 'Certificate expiry must be a valid calendar date.')
+        changes.resaleCertificate = { jurisdiction, expiresOn, evidence: attach(c, certificate.evidence), attachedAt: c.now, attachedBy: c.actor.id }
+      }
+      return bump(order, changes)
     }
     case 'so.confirm': {
       allow(c, ['manager', 'sales'])

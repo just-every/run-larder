@@ -4,7 +4,7 @@ const lines = [
   ['Walnut end-grain board 12×18', '240 × $96.00', '$23,040.00'],
   ['Board butter 4 oz tin', '240 × $6.50', '$1,560.00'],
   ['Freight', 'UPS Ground', '$410.00'],
-  ['Sales tax', 'resale certificate on file', '$0.00'],
+  ['Sales tax', 'resale certificate on file', 'Unresolved'],
 ]
 const options = [
   { title: 'All 240 · ships Fri Nov 6', note: 'Router 1 + 2 · walnut by Oct 19 · Laurel Fork lead time', chosen: true },
@@ -21,7 +21,7 @@ export function Quote() {
         <header className="card-head"><h3>Quote Q-0412 · Hearth &amp; Table</h3><span className="chip">Sent Oct 7, 2:15 PM</span></header>
         <table className="lines">
           <tbody>{lines.map(([item, detail, amount]) => <tr key={item}><th scope="row">{item}<Mid />{detail}</th><td>{amount}</td></tr>)}</tbody>
-          <tfoot><tr><th scope="row">Total</th><td>$25,010.00</td></tr></tfoot>
+          <tfoot><tr><th scope="row">Subtotal before tax</th><td>$25,010.00</td></tr></tfoot>
         </table>
         <p className="quote-foot">Est. margin 42.0%<Mid />valid to Oct 21</p>
       </article>

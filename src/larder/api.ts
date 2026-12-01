@@ -155,6 +155,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('variance.') && actor.role !== 'owner') forbidden('Only the owner may review model evidence or authorize a run.')
   if (type === 'business.save' && actor.role !== 'owner') forbidden('Only the owner configures the business identity.')
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
+  if (type === 'so.taxEvidence' && !['owner', 'manager', 'sales'].includes(actor.role)) forbidden('Only sales or managers may record resale evidence.')
   gateCommand(actor, type, payload)
   refuseCommercialFacts(type, payload)
   if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')

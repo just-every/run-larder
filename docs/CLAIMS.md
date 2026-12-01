@@ -22,7 +22,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 14 | "Larder checks walnut, machines and people before it offers a ship date" | `DEMAND-001` partial; `CAP-001` done; `CAP-002` done | partial |
 | 15 | "then prices the job to the cent" (Q-0412 lines, $25,010.00) | `LARDER-004` done; `US-001` done; `DEMAND-001` partial | partial |
 | 16 | Ship date options (three capable-to-promise dates) | `DEMAND-001` partial | partial |
-| 17 | "Sales tax · resale certificate on file" | `US-002` missing | missing |
+| 17 | "Sales tax · resale certificate on file" | `US-002` partial | partial |
 | 18 | "Est. margin 42.0%" | `DEMAND-001` partial; `COST-004` done | partial |
 | 19 | "Confirmed Thu Oct 8 → SO-1184" | `LARDER-004` done | done |
 | 20 | "MRP explodes the bill of materials" (multilevel BOM) | `ENG-001` done | done |
@@ -72,4 +72,4 @@ A product claim is done when every clause behind it is done, missing when every 
 | 64 | `npx -y @runeditrun/rer dev just-every/run-larder` starts Larder on your computer | `OPEN-001` partial | partial |
 | 65 | "100% free and open source. MIT licensed." | `OPEN-001` partial | partial |
 
-Claims: 65; 34 done, 23 partial, 8 missing.
+Claims: 65; 34 done, 24 partial, 7 missing.

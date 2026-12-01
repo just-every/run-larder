@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -270,15 +270,16 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-6, D
 
 #### US-002 — Sales tax and exemption handoff
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-6, D-8
 
 **Requirement.** Manufacturing quotes/orders carry ship-to jurisdiction, taxable items, freight, exemption/resale certificates and provider-calculated US sales tax via Avalara AvaTax or TaxJar. Final invoice tax goes to the connected ledger once; expiry or provider failure blocks an unsupported tax assertion. Larder retains the calculation and reversal references.
 
 **Acceptance.**
 1. Quote an interstate taxable order and a resale-exempt order through the UI with a tax sandbox; ship/return part and reconcile invoice and tax reversal in QuickBooks Online.
+2. Attach a customer resale certificate with its jurisdiction, expiry and original file on a quote. Read the same evidence on the confirmed order. Missing, expired or mismatched evidence leaves tax unresolved.
 
-**Evidence.** None.
-**Gap.** Sales tax and exemption handoff workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/resale-certificates.test.mjs` — “US-002 resale evidence follows confirmation and missing, expired or mismatched evidence leaves tax unresolved”; `tests/browser/resale-certificates.spec.ts` — “US-002 attach a resale certificate on the quote and read the evidence on the confirmed order”
+**Gap.** Quotes and confirmed orders expose the original customer evidence and current jurisdiction and expiry checks. Provider calculation, taxable items and freight, ledger invoice tax and reversal reconciliation remain open.
 
 #### US-003 — Guided real-order setup
 

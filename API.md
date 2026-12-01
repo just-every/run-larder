@@ -135,6 +135,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `order.rank` | `{kind: sales\|work, orderId, version, rank}` — lower positive whole-number ranks first; preserves reservations/promises | manager, production, planner |
 | `work.expected` | `{workOrderId, version, expectedOn}` — declared MO completion ETA | manager, production, planner |
 | `so.quote` | `{orderId?, version?, customerId, promiseDate, customerReference?, note?, lines: [{itemId, quantity, unit?, unitPrice?}]}` | manager, sales |
+| `so.taxEvidence` | `{orderId, version, shipToJurisdiction?, resaleCertificate?: {jurisdiction, expiresOn, evidence: {name, contentType, base64}}}` | manager, sales |
 | `so.confirm` | `{orderId, version, reserve?: true}` | manager, sales |
 | `so.reserve` | `{orderId, locationId?}` | manager, sales, warehouse |
 | `so.cancelLine` | `{orderId, version, lineId, quantity, unit?, customerApproval, reason?}` | manager, sales |
@@ -301,7 +302,22 @@ The `production` and `engineer` roles author routings; `production` and `operato
 
 ## Reviewed sales amendments (DEMAND-002)
 
-`so.quote` accepts optional plain-text `billingAddress` and `shippingAddress` (at most 2000 characters). Confirmed orders change through a locally recorded customer attestation and a reviewed preview:
+`so.quote` accepts optional plain-text `billingAddress` and `shippingAddress` (at most 2000 characters). Changing the shipping address clears the recorded ship-to jurisdiction.
+
+On a quote, `so.taxEvidence` saves the ship-to jurisdiction, attaches a resale
+certificate, or records both together. Jurisdictions are two-letter US state or DC
+codes. The certificate belongs to the quote's customer. Its original file
+(up to 1 MiB), SHA-256 digest, expiry date, uploader and timestamp stay linked after
+confirmation. The expiry date is inclusive in UTC. The existing authenticated
+attachment route serves the original file.
+
+Sales order reads include `salesTax` with `status: "unresolved"` and an
+`evidenceStatus` of `missing-certificate`, `expired-certificate`,
+`missing-jurisdiction`, `jurisdiction-mismatch` or `matching-certificate`.
+Larder checks the evidence against the current UTC date on each read.
+Tax awaits a provider calculation.
+
+Confirmed orders change through a locally recorded customer attestation and a reviewed preview:
 
 - `so.changePreview` (sales, manager, owner): `{orderId, version, reason, customerApproval: {name, reference, approvedOn, evidence?: {name,contentType,base64}}, billingAddress?, shippingAddress?, lines: [{lineId?, itemId, quantity, unitPrice, schedules: [{quantity,date}]}]}`.
 - `so.changeApprove` (sales, manager, owner): `{previewId, version}`. The current authorized sales/manager person reviews and applies the recorded customer-approved terms, following the existing sales command authority. Agents cannot prepare or approve customer amendments. Returns the updated order.

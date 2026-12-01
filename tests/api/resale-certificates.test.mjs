@@ -1,0 +1,88 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
+import { installation } from './harness.mjs'
+
+test('US-002 resale evidence follows confirmation and missing, expired or mismatched evidence leaves tax unresolved', async t => {
+  const h = await installation({ now: '2026-10-01T12:00:00.000Z' })
+  t.after(() => h.close())
+  const sales = await h.person('resale-sales@example.test', 'sales')
+  const warehouse = await h.person('resale-warehouse@example.test', 'warehouse')
+  const customer = await h.command('party.save', { name: 'Tabletop Retail', kind: 'customer' })
+  const otherCustomer = await h.command('party.save', { name: 'Other Retail', kind: 'customer' })
+  const item = await h.command('item.save', { sku: 'RETAIL-TRAY', name: 'Retail tray', kind: 'buy', baseUnit: 'each', salePrice: '40' })
+  const line = { itemId: item.id, quantity: '2' }
+  const quote = (customerId = customer.id) => sales.run('so.quote', { customerId, promiseDate: '2026-10-02', lines: [line] })
+  const args = order => ({ orderId: order.id, version: order.version })
+  const readOrder = async order => (await h.state(sales.cookie)).salesOrders.find(o => o.id === order.id)
+  const check = (order, evidenceStatus) => assert.deepEqual(order.salesTax, { status: 'unresolved', evidenceStatus })
+  const bytes = 'Tabletop Retail — Ohio resale certificate'
+  const evidence = { name: 'ohio-resale.txt', contentType: 'text/plain', base64: Buffer.from(bytes).toString('base64') }
+  const certificate = { jurisdiction: 'oh', expiresOn: '2026-10-01', evidence }
+  const outboundBefore = h.outboundCount()
+
+  const matching = await quote()
+  const payload = { ...args(matching), shipToJurisdiction: 'Oh', resaleCertificate: certificate }
+  await warehouse.run('so.taxEvidence', payload, { error: 'FORBIDDEN' })
+  await sales.run('so.taxEvidence', { ...payload, resaleCertificate: { ...certificate, expiresOn: '2027-02-30' } }, { error: 'INPUT' })
+  await sales.run('so.taxEvidence', { ...payload, resaleCertificate: { ...certificate, evidence: { ...evidence, base64: 'A' } } }, { error: 'EVIDENCE' })
+  assert.equal((await readOrder(matching)).version, matching.version)
+  check(await readOrder(matching), 'missing-certificate')
+
+  const commandId = randomUUID()
+  const documented = await sales.run('so.taxEvidence', payload, { commandId })
+  assert.deepEqual(await sales.run('so.taxEvidence', payload, { commandId }), documented)
+  await sales.run('so.taxEvidence', payload, { error: 'STALE' })
+  const onQuote = await readOrder(matching)
+  check(onQuote, 'matching-certificate')
+  assert.equal(onQuote.shipToJurisdiction, 'OH')
+  assert.equal(onQuote.resaleCertificate.jurisdiction, 'OH')
+  assert.equal(onQuote.resaleCertificate.expiresOn, certificate.expiresOn)
+  assert.equal(onQuote.resaleCertificate.attachedBy, sales.id)
+  const file = onQuote.resaleCertificate.evidence
+  assert.equal(file.sha256, createHash('sha256').update(bytes).digest('hex'))
+
+  const confirmed = await sales.run('so.confirm', { ...args(documented), reserve: false })
+  assert.equal(confirmed.status, 'confirmed')
+  assert.equal(confirmed.id, matching.id)
+  assert.deepEqual(confirmed.resaleCertificate, onQuote.resaleCertificate)
+  const detail = await h.request(`/api/larder/v1/resources/orders/${confirmed.id}`, { as: sales.cookie })
+  assert.equal(detail.status, 200)
+  const orderResource = await detail.json()
+  check(orderResource.data, 'matching-certificate')
+  assert.deepEqual(orderResource.files, [{ ...file, href: `/api/larder/attachments/${file.id}` }])
+  const downloaded = await h.request(orderResource.files[0].href, { as: sales.cookie })
+  assert.equal(downloaded.status, 200)
+  assert.equal(await downloaded.text(), bytes)
+  assert.equal((await h.request(orderResource.files[0].href, { as: '' })).status, 401)
+  await sales.run('so.taxEvidence', { ...args(confirmed), shipToJurisdiction: 'PA' }, { error: 'STATE' })
+
+  for (const [document, expected, customerId] of [
+    [undefined, 'missing-certificate', otherCustomer.id],
+    [{ ...certificate, expiresOn: '2026-09-30' }, 'expired-certificate', customer.id],
+    [{ ...certificate, jurisdiction: 'PA' }, 'jurisdiction-mismatch', customer.id],
+  ]) {
+    const draft = await quote(customerId)
+    const draftWithTaxEvidence = await sales.run('so.taxEvidence', { ...args(draft), shipToJurisdiction: 'OH', resaleCertificate: document })
+    check(await readOrder(draft), expected)
+    const order = await sales.run('so.confirm', { ...args(draftWithTaxEvidence), reserve: false })
+    check(await readOrder(order), expected)
+  }
+
+  const moving = await quote()
+  const withoutJurisdiction = await sales.run('so.taxEvidence', { ...args(moving), resaleCertificate: certificate })
+  check(await readOrder(moving), 'missing-jurisdiction')
+  const withJurisdiction = await sales.run('so.taxEvidence', { ...args(withoutJurisdiction), shipToJurisdiction: 'OH' })
+  check(await readOrder(moving), 'matching-certificate')
+  await sales.run('so.quote', { ...args(withJurisdiction), shippingAddress: 'Pittsburgh, PA', promiseDate: '2026-10-02', lines: [line] })
+  const changedDestination = await readOrder(moving)
+  check(changedDestination, 'missing-jurisdiction')
+  assert.deepEqual(changedDestination.resaleCertificate, withoutJurisdiction.resaleCertificate)
+
+  await h.advanceClock('2026-10-02T00:00:00.000Z')
+  const afterExpiry = await readOrder(confirmed)
+  check(afterExpiry, 'expired-certificate')
+  assert.equal(afterExpiry.version, confirmed.version)
+  assert.deepEqual(afterExpiry.resaleCertificate, onQuote.resaleCertificate)
+  assert.equal(h.outboundCount(), outboundBefore)
+})
