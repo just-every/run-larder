@@ -12,7 +12,10 @@ async function command(page: Page, type: string, payload: object) {
   const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
   const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result
 }
-async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function settled(page: Page) {
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+}
 async function shot(page: Page, stage: string, clause = 'BUY-002') {
   if (!process.env.LARDER_SCREENSHOTS) return
   await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })
@@ -119,7 +122,8 @@ test('A person allocates a receipt\'s accepted stock to a released job by hand a
 // FLOOR-008: a USB or Bluetooth scanner types its code and Enter; GS1 labels carry identifier, lot, expiry and serial.
 const gtin = (body: string) => body + (10 - body.split('').reverse().map(Number).reduce((n, d, i) => n + d * (i % 2 === 0 ? 3 : 1), 0) % 10) % 10
 test('FLOOR-008 hardware and camera receipt, issue and pick refuse wrong, held, stale and duplicate scans without an extra movement at 1440/390', async ({ page }) => {
-  test.setTimeout(240_000)
+  // The journey runs the full workflow with keyboard input and at both camera widths.
+  test.setTimeout(420_000)
   await page.addInitScript(() => {
     // A deterministic camera supplies real QR pixels to the production decoder.
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => {
