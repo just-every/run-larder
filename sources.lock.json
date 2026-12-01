@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "c4538a295ef0d4b0dff5b49973595bc223a6083694130f6e48c5c1e00163d73c",
+      "sha256": "6ac39754fe812cd4ecd80ecf14d86293303ca1a79d9aed0688e6eb77cb644b12",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "55e8ede65132438d34070d20ea9a66782f348688871de775163ccffa6b8e88c8",
+      "sha256": "31666b762515db0f6b720887b2c38b1c32e709354ad9195011af542e22cfb786",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "74adf630e2fa5dc0aed13ab8a0c1050f9db6be360427975298421a189b8f1121",
+      "sha256": "2ac0b40b71c0d3dc5782a06842734b63a41638a5b2fa3c29e1dedb7f15098781",
       "executable": false
     },
     "DEMO.md": {
@@ -269,7 +269,7 @@
       "executable": false
     },
     "docs/make-and-buy.md": {
-      "sha256": "e5d0436deb5c92bcef0aebbd0b0216fdf8fecd0759c869b3693d627c251028a2",
+      "sha256": "86313346e5786073da947addda4ffd392d86b84d4a04fccd1d1829fd02e51644",
       "executable": false
     },
     "docs/move-in.md": {

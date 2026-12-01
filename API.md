@@ -1475,7 +1475,11 @@ date, reply source and reference, and quoted text as evidence. Sources follow
 The review compares dated material coverage before and after moving that one
 line. The `supplierReplies` records in `GET /api/larder/state` hold the review,
 its UTC day and exact input version, and the affected customer order lines and
-material shortages. Capacity feasibility requires a separate schedule review.
+material shortages. Each impact row includes the last allocated supply dates
+as `beforeLastSupplyOn` and `afterLastSupplyOn`. A `null` value means the plan
+found no supply in that scenario by the material’s required date. Component
+rows show both the customer’s promise date and the component’s required date.
+Capacity feasibility requires a separate schedule review.
 
 Any intervening write or new UTC day requires another review. Refresh retains
 the quote and file and returns a new review version. Approval records the
