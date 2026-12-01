@@ -1411,7 +1411,7 @@ Core · target · **partial** · Cites BASE-OPS-003, BASE-ROLE-001, BASE-DATA-00
 3. Before this capability ships, its failed or uncertain sync outcomes must satisfy AUTO-001 ownership, due date and next action, evidence, escalation and provider-confirmed closure; replay submission alone cannot close a case.
 
 **Evidence.** `API.md`; `tests/api/authority.test.mjs`; `tests/api/webhooks.test.mjs` — “CONN-014 signs production output, retries across restart and closes only on receiver acknowledgment”; `tests/browser/webhooks.spec.ts` — “CONN-014 owner subscribes and retries a failed delivery from Today”
-**Gap.** Versioned resource reads, bounded read credentials and signed production output webhooks with owned follow-up ship. Missing journeys: scoped service writes, remaining planning/cost/migration resources and the policy-governed MCP door.
+**Gap.** Versioned resource reads, bounded read credentials and signed production output webhooks with owned follow-up ship. Remaining journeys cover scoped service writes, planning/cost/migration resources and the policy-governed MCP door.
 
 #### CONN-015 — Zapier workflow integration
 

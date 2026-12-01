@@ -1084,15 +1084,15 @@ read-only slice does not prove its future Zapier draft journey.
 In **Settings → Production webhooks**, the signed-in owner names a receiver and
 consents to sending newly recorded production output. The endpoint must be a
 public HTTPS URL on port 443. A local installation accepts a separate loopback
-HTTP receiver on an explicit port. The URL cannot contain credentials, a query
-or a fragment. The form shows the generated signing secret once.
+HTTP receiver on an explicit port. Enter the receiver's scheme, host and path. The form shows the generated
+signing secret once.
 
-The same actions are available through `POST /api/larder/commands` with the
-owner's native session and the installation origin:
+Send these commands through `POST /api/larder/commands` using the owner's
+native session and the installation origin.
 
 - `webhook.subscribe` takes `{name, endpoint, consent: true}`. The successful
   creation response includes `result.signingSecret`. Command replays return
-  metadata alone. Existing journal entries are never sent to a new receiver.
+  metadata alone. A new receiver starts with the next recorded output.
 - `webhook.retry` takes `{deliveryId, version}` from the failed delivery.
   It schedules the same event for that subscription.
 - `webhook.stop` takes `{subscriptionId, version}`. It prevents further
@@ -1107,8 +1107,8 @@ the lowercase hex HMAC-SHA256 of the raw request body, using the UTF-8 signing
 secret as the key. Verify before processing. Use the pair of
 `X-Larder-Subscription-Id` and `X-Larder-Event-Id` as the receiver idempotency
 key. Return HTTP 2xx after accepting the event, including accepted duplicates.
-Larder sends identical bytes when it retries. It records the status code and
-does not follow redirects or store receiver response bodies.
+Larder sends identical bytes when it retries. Delivery history records the
+response status code. Redirects end the attempt.
 
 The first attempt follows the output commit. The Worker checks each minute
 for due work and makes up to two automatic retries per cycle, after delays of
