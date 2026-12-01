@@ -191,6 +191,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   const item = await command(page, 'item.save', { sku: `synthetic-larder-928-${suffix}`, name: `Wholesale part ${suffix}`, kind: 'buy', baseUnit: 'each', standardCost: '4' })
   const customer = await command(page, 'party.save', { name: `Canadian wholesale ${suffix}`, kind: 'customer' })
   const order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: '2099-12-31', lines: [{ itemId: item.id, quantity: '1.25', unitPrice: '7' }] })
+  const { scheduleBookings: bookingsBeforeReview } = await (await page.request.get(origin + '/api/larder/state')).json()
   await open(page, `orders/${order.id}`)
   await page.getByLabel('Customer quote currency', { exact: true }).selectOption('CAD')
   await page.getByLabel('USD per customer currency unit', { exact: true }).fill('0.75')
@@ -231,7 +232,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   expect(retained.quoteReviewHistory[0].totalUsdAmount).toBe('11.34')
   expect(retained.quoteReviewHistory[0].disposition.reason).toBe('Proceed with original USD quote instead')
   expect(retained.quoteReviewHistory[0].disposition.actorId).toBe(retained.reviewClearedBy)
-  expect(state.scheduleBookings).toHaveLength(0)
+  expect(state.scheduleBookings).toEqual(bookingsBeforeReview)
   expect(state.reservations.filter((row: any) => row.demandId === order.id)).toHaveLength(0)
 
   const raw = await command(page, 'item.save', { sku: `synthetic-larder-929-raw-${suffix}`, name: `Limited blanks ${suffix}`, kind: 'buy', baseUnit: 'each', standardCost: '10' })
