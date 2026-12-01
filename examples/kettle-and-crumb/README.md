@@ -23,9 +23,13 @@ marketing site still describes Larder.
 1. Open **Settings → Items, contacts and locations**. Add a customer called
    Harbour Lane Café and choose **North Shore** as its delivery run. Check the
    contact row, then search for `north shore` or `north-shore` in the top bar.
+   When a café moves to another run, use **Edit** beside its delivery run and
+   save the new one.
 2. In **Settings → Business archive**, export JSON or CSV. The café’s record
    carries `contactCategory: "north-shore"` in `records.parties`. The CSV section
-   is `records.parties` with that same record in its JSON cell.
+   is `records.parties` with that same record in its JSON cell. Restore the JSON
+   archive into an empty installation to recover the saved run. With the example
+   configuration applied, the code displays as **North Shore**.
 3. Add a supplier, a bought ingredient and a receiving location. Draft and
    approve a purchase order, then open **Receive delivery** on the order.
    The form starts on **Hold in quarantine**. Enter the packing slip, location,

@@ -12,11 +12,12 @@ import { randomUUID, randomBytes } from 'node:crypto'
 import assert from 'node:assert/strict'
 
 let bundle
-async function script(now, beforeCommit = false) {
-  if (now !== undefined || beforeCommit) {
+async function script(now, beforeCommit, customizationPath) {
+  if (now !== undefined || beforeCommit || customizationPath) {
     if (now !== undefined) assert.equal(new Date(now).toISOString(), now, 'Use an explicit fixed command clock')
     const fixed = await build({ entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022', external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
-      plugins: [{ name: 'fixed-command-clock', setup(builder) {
+      plugins: [{ name: 'installation-fixtures', setup(builder) {
+        if (customizationPath) builder.onResolve({ filter: /^\.\/customization\.json$/ }, () => ({ path: resolve(customizationPath) }))
         if (now !== undefined) builder.onLoad({ filter: /[/\\]larder[/\\]clock\.ts$/ }, () => ({ contents: `export const commandTime = () => ${JSON.stringify(now)}`, loader: 'ts' }))
         // Delegated booking guards must check grant/window expiry against the
         // same fixture clock as the command, including after advanceClock().
@@ -82,14 +83,14 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, customizationPath } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
   catch (error) { await rm(root, { recursive: true, force: true }); throw error }
   let origin = 'http://localhost'
   const setup = randomBytes(32).toString('hex')
-  let code = await script(now, Boolean(beforeCommit))
+  let code = await script(now, Boolean(beforeCommit), customizationPath)
   // The mail provider is the network edge: invitations reach this fake Resend.
   const mails = []
   let outboundRequests = 0

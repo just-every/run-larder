@@ -17,8 +17,9 @@ Category values belong to each contact and round-trip as part of the existing
 `parties` collection. Labels and choices belong to this checkout. Keep a code
 when renaming its label. If a code is retired or the configuration is absent
 after restore, the list and search still show the saved code. Existing contacts
-can remain uncategorized. To assign or clear a value on an existing contact,
-use the versioned [`party.save` command](API.md#commands).
+can remain uncategorized. To change a saved value, choose **Edit** beside the
+contact’s category in **Settings → Items, contacts and locations**. Select an
+empty choice to clear it. API clients use the versioned [`party.save` command](API.md#commands).
 Reload an open app after writing through the API to read the new state.
 
 For a change outside these points, put writes through

@@ -185,7 +185,7 @@
       "executable": false
     },
     "ADAPT.md": {
-      "sha256": "bd7a7abeb6ce32323f670fa46f7c90ad82940bdfcb794b7b46f409b016d181da",
+      "sha256": "5b76310fd7eec16019c5f182748d151e58dda19baa553ad578b196685ee29dde",
       "executable": false
     },
     "agent-surface.json": {
@@ -313,7 +313,7 @@
       "executable": false
     },
     "examples/kettle-and-crumb/README.md": {
-      "sha256": "1c0391db93bc393769104434e7dfa5d1a6cd9e50f5ffc3648bac9f93df793b6a",
+      "sha256": "60945eaf7b2932f203fd2ec25c2d1a1bb74cdf062c1de05b980a7e46547e3ae9",
       "executable": false
     },
     "fixtures/odoo/mrp.bom.csv": {
@@ -5117,7 +5117,7 @@
       "executable": false
     },
     "src/ui/search.tsx": {
-      "sha256": "3fe98be46cf011dc18860109c430ef8a4d39586b40ad3eef32703961f7704eab",
+      "sha256": "c9f0466b364ff7e87a479342f02a5f1cc1b68169b5bf836d3f4372e772d08417",
       "executable": false
     },
     "src/ui/serials.tsx": {
@@ -5125,7 +5125,7 @@
       "executable": false
     },
     "src/ui/setup.tsx": {
-      "sha256": "813e16df575dec5d35f62eb42238d35cf60c2614bfa8fce32f8b668773f3cd0a",
+      "sha256": "448c997b5807de6eec794963e6ab5ff9d3bc092df93a36b11e5d06cfe29050d4",
       "executable": false
     },
     "src/ui/shell.tsx": {
@@ -5260,6 +5260,10 @@
       "sha256": "8e097ab6c1c6a5aba3047670cdcc66f5ad0deeacf1d0d78686f737a367b70576",
       "executable": false
     },
+    "tests/api/customization.test.mjs": {
+      "sha256": "c68ef0d3fc7b70f47d7278622a9128d76dee74c488d00e43e6a04313b9e63481",
+      "executable": false
+    },
     "tests/api/dispatch.test.mjs": {
       "sha256": "d20701f21c61e528aed190307176e89a1b5d9ce7b250a1dd6c28d53cb09bb05e",
       "executable": false
@@ -5293,7 +5297,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "86b46fa63dee21b0cf6e874e941529270ad245399b263cbcf5851377b38655c9",
+      "sha256": "82787c0aaa45cec997f5e86e6d4a613db5f2c5015d83d00b4e40a50a241b8202",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5413,7 +5417,7 @@
       "executable": false
     },
     "tests/browser/customization.spec.ts": {
-      "sha256": "34ae92f21691f9fef2720afe5570e131af0a72d38fb0199b3ccdb9f296fe5429",
+      "sha256": "9600fae935cfe0c88c0bc11e8d8ddd4b659e3aa1e7125b69094b2d5a63dc9dd9",
       "executable": false
     },
     "tests/browser/cutover.spec.ts": {

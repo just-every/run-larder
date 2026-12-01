@@ -12,13 +12,13 @@ function hits(s: LarderState, query: string): Hit[] {
   const has = (...t: unknown[]) => t.some(x => String(x ?? '').toLowerCase().includes(q))
   const categorizedContacts = rows(s, 'parties').filter(p => p.contactCategory && has(p.name, p.contactCategory, contactCategoryLabel(p.contactCategory)))
   return [
-    ...categorizedContacts.map(p => ({ href: '#settings/setup', label: p.name, detail: `${customization.contactCategory?.label ?? 'Contact category'} · ${contactCategoryLabel(p.contactCategory)}` })),
     ...rows(s, 'sourceHistory').filter(r => has(r.source, r.originalId, r.reference, r.summary, ...r.references, ...r.attachments.map((f: any) => f.name))).map(r => ({ href: '#more/move-in', label: r.reference, detail: `Source history · ${r.source} · ${r.originalId}` })),
     ...rows(s, 'salesOrders').filter(o => has(o.reference, o.customerReference, partyName(s, o.customerId))).map(o => ({ href: `#orders/${o.id}`, label: o.reference, detail: `Sales order · ${partyName(s, o.customerId)}` })),
     ...rows(s, 'workOrders').filter(w => has(w.reference, itemName(s, w.itemId))).map(w => ({ href: `#make/wo/${w.id}`, label: w.reference, detail: `Work order · ${itemName(s, w.itemId)}` })),
     ...rows(s, 'purchaseOrders').filter(p => has(p.reference, p.supplierReference, partyName(s, p.supplierId))).map(p => ({ href: `#make/po/${p.id}`, label: p.reference, detail: `Purchase order · ${partyName(s, p.supplierId)}` })),
     ...rows(s, 'items').filter(i => has(i.sku, i.name)).map(i => ({ href: '#stock', label: i.sku, detail: `Item · ${itemName(s, i.id)}` })),
     ...rows(s, 'lots').filter(l => has(l.code)).map(l => ({ href: '#stock', label: l.code, detail: `Lot · ${itemName(s, l.itemId)}` })),
+    ...categorizedContacts.map(p => ({ href: '#settings/setup', label: p.name, detail: `${customization.contactCategory?.label ?? 'Contact category'} · ${contactCategoryLabel(p.contactCategory)}` })),
   ].slice(0, 8)
 }
 
