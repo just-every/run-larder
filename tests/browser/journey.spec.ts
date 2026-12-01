@@ -205,11 +205,30 @@ test('owner runs an order from Odoo move-in to accountant handoff at 1440px', as
 test('owner quotes, confirms and ships an order at 390px', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 })
   await enter(page)
-  await page.goto(`${origin}/app#orders`)
+  const command = async (type: string, payload: object) => {
+    const response = await page.request.post(origin + '/api/larder/commands', {
+      headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload },
+    })
+    const body = await response.json()
+    expect(body.ok, JSON.stringify(body.error)).toBe(true)
+    return body.result
+  }
+  const suffix = crypto.randomUUID().slice(0, 6)
+  const customer = await command('party.save', { name: `Mobile order customer ${suffix}`, kind: 'customer' })
+  const item = await command('item.save', { sku: `MOBILE-${suffix}`, name: 'Walnut blank', kind: 'buy', baseUnit: 'each' })
+  const location = await command('location.save', { name: `Mobile order shelf ${suffix}` })
+  await command('opening.record', {
+    locationId: location.id, countedOn: new Date().toISOString().slice(0, 10), countedBy: 'Olive', valuationBasis: 'owner-estimate',
+    evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Two walnut blanks counted on the shipping shelf').toString('base64') },
+    lines: [{ itemId: item.id, quantity: '2', unitCost: '5' }],
+  })
+  await page.reload()
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: 'Orders', exact: true }).click()
   const quote = card(page, 'New quote')
-  await quote.getByLabel('Customer', { exact: true }).selectOption({ label: 'Sagebrush Cafe' })
+  await quote.getByLabel('Customer', { exact: true }).selectOption(customer.id)
   await quote.getByLabel('Promise date').fill('2026-11-05')
-  await quote.getByLabel('Item 1').selectOption({ label: 'Walnut blank · WAL-BLANK' })
+  await quote.getByLabel('Item 1').selectOption(item.id)
   await quote.getByLabel('Quantity', { exact: true }).fill('2')
   await quote.getByLabel('Unit price').fill('15')
   await act(page, () => quote.getByRole('button', { name: 'Save quote' }).click())
