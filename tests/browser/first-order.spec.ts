@@ -12,6 +12,8 @@ const button = (within: Page | Locator, name: string) => within.getByRole('butto
 const fill = (within: Page | Locator, label: string, value: string) => within.getByLabel(label, { exact: true }).fill(value)
 const select = (within: Page | Locator, name: string, label: string) => within.getByLabel(name, { exact: true }).selectOption({ label })
 
+test.use({ actionTimeout: 20_000 })
+
 test('US-003 an empty workshop resumes after its BOM and reconciles its first manufactured order', async ({ page }) => {
   test.setTimeout(480_000)
   // Other browser journeys share a populated installation. Give this one its own empty shop.
@@ -258,7 +260,7 @@ test('US-003 an empty workshop resumes after its BOM and reconciles its first ma
     await expect(guide).toContainText(`${order.reference} shipped and its shipment lines are reconciled.`)
 
     await page.goto(new URL(`/app#orders/${order.id}`, page.url()).href)
-    const correction = shipping.locator('form').filter({ has: button(page, 'Reverse shipment') })
+    const correction = card(page, 'Changes and returns').locator('form').filter({ has: button(page, 'Reverse shipment') })
     await fill(correction, 'Reason', 'Parcel was packed but never left the workshop')
     await save(correction, 'Reverse shipment')
     await today()
