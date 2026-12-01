@@ -2437,7 +2437,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "0160a150bf256a4621ea1a2284ba24a4e1385b885b3b8e3cdab6f2ca1d28c7e9",
+      "sha256": "0af943f83da744a4f5dd9682b1f865c3301b83da62bf94b57144bc0faec3a956",
       "executable": false
     },
     "src/larder/wage-view.ts": {

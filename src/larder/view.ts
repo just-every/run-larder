@@ -62,7 +62,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
   records.imports = s.imports.filter(b => !hiddenImports.has(b.id))
   records.followUps = s.followUps.filter(f => f.source.kind !== 'import' || !hiddenImports.has(f.source.id))
-  if (isScoped(actor)) records.cutovers = []
+  if (scopeOf(actor).locations !== null) records.cutovers = []
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
