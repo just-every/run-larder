@@ -2397,7 +2397,7 @@
       "executable": false
     },
     "src/larder/time-entries.ts": {
-      "sha256": "eb269fd29572e62925763a6a97081b4d9a24f2918c437c7560efdd337d26dd42",
+      "sha256": "4db94d5e9b25baef1f09941268b8d5306f97c150205a9db1d0329f9b6a8626a0",
       "executable": false
     },
     "src/larder/timestamp.ts": {

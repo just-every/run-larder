@@ -11,7 +11,7 @@ import { effectiveScope, scopeOf, type Scope } from './scope'
 import { refuseHidden, visibleState } from './scope-view'
 import { maxClockSpan, maxRecoverySegments } from './time-clock-limits'
 import { timestamp } from './timestamp'
-import { bump, fresh, get, newId, oneOf, text, row, type Context, type Row, type State } from './model'
+import { bump, fresh, get, list, newId, oneOf, text, row, type Context, type Row, type State } from './model'
 
 export const phases = ['setup', 'run', 'cleanup'] as const
 const pauseReasons = ['breakdown', 'waiting-material', 'changeover', 'quality', 'break', 'other'] as const
@@ -31,8 +31,8 @@ function overlapping(s: State, operatorId: string, from: string, to: string | nu
   return s.timeEntries.find(e => e.operatorId === operatorId && e.id !== except && e.status !== 'withdrawn' && ms(e.startedAt) < ms(to ?? now) && ms(e.stoppedAt ?? now) > ms(from))
 }
 
-function checkScope(s: State, entry: Row, scope: Scope) {
-  if (scope.locations !== null) refuseHidden(entry.id, visibleState(s, scope).hidden)
+function checkScope(s: State, record: Row, scope: Scope) {
+  if (scope.locations !== null) refuseHidden(record.id, visibleState(s, scope).hidden)
 }
 
 function checkSpan(c: Context, entry: Row, { startedAt, stoppedAt }: Segment) {
@@ -51,9 +51,7 @@ function checkPauses(entry: Row, { startedAt, stoppedAt }: Segment, now: string)
 
 function recoverySegments(c: Context, entry: Row, input: unknown): Segment[] {
   if (!overlong(entry, c.now)) fail('STATE', 'Only an open clock entry over sixteen hours can be recovered in segments.')
-  if (!Array.isArray(input) || input.length < 1 || input.length > maxRecoverySegments)
-    fail('INPUT', `Enter one to ${maxRecoverySegments} worked segments with a start and stop for each.`)
-  const segments = input.map(value => ({
+  const segments = list(input, 'worked segments', maxRecoverySegments).map(value => ({
     startedAt: timestamp(value?.startedAt, 'segment start'),
     stoppedAt: timestamp(value?.stoppedAt, 'segment stop'),
   })).sort((a, b) => a.startedAt.localeCompare(b.startedAt))
