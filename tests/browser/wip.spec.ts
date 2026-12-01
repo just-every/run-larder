@@ -1,8 +1,8 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { installation, parse } from '../api/harness.mjs'
-import { februaryCosts, monthEndWork, wipCsvSection, wipStart } from '../api/wip-fixture.mjs'
+import { february, februaryCosts, monthEndWork, wipCsvSection, wipStart } from '../api/wip-fixture.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 async function command(page: Page, type: string, payload: object) {
   const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
@@ -87,7 +87,7 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
     }
     // Use the real browser app and the public HTTP doors of the dated,
     // independently authenticated installation for the historical records.
-    await page.route(/\/api\/larder\/(?:state$|costing\/wip(?:\.csv)?\?)/, async route => {
+    await page.route(/\/api\/larder\/(?:state$|costing\/wip\?)/, async route => {
       const url = new URL(route.request().url())
       const response = await h.request(url.pathname + url.search, { as: accounts.cookie })
       const headers = Object.fromEntries([...response.headers].filter(([key]) => ['content-type', 'content-disposition'].includes(key)))
@@ -124,10 +124,16 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
       await expect(job.getByText('Lot STEEL-JAN').first()).toBeVisible()
     }
 
-    const downloadPromise = page.waitForEvent('download')
-    await page.getByRole('link', { name: 'Download this report CSV' }).click()
-    const download = await downloadPromise
-    const csv = await readFile((await download.path())!, 'utf8')
+    const exportLink = page.getByRole('link', { name: 'Download this report CSV' })
+    await expect(exportLink).toHaveAttribute('download', '')
+    const csvPath = '/api/larder/costing/wip.csv?' + february + '&workOrderId=' + work.id
+    await expect(exportLink).toHaveAttribute('href', csvPath)
+    // Attachment requests bypass page routing. Read the UI's download URL
+    // from the same authenticated installation that served the report.
+    const csvResponse = await h.request(csvPath, { as: accounts.cookie })
+    expect(csvResponse.status).toBe(200)
+    expect(csvResponse.headers.get('content-disposition')).toContain('attachment')
+    const csv = await csvResponse.text()
     const [exported] = wipCsvSection(csv, 'totals')
     expect(exported).toEqual(februaryCosts)
     expect(parse(exported.openingCost) + parse(exported.additionsCost) - parse(exported.transfersCost) - parse(exported.writeOffCost)).toBe(closing)

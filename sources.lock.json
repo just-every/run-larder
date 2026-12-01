@@ -5493,7 +5493,7 @@
       "executable": false
     },
     "tests/browser/wip.spec.ts": {
-      "sha256": "8e9b4a5cf3e86bea97caa7ba1c4051bc719fb8a1a2d2cf04a5df866213a0969f",
+      "sha256": "06bf6d2cf4c45e44e65aab38682e1426a23c8401969abf743a0e3aa5566340a1",
       "executable": false
     },
     "tests/browser/work-transfers.spec.ts": {
