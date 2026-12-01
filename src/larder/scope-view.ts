@@ -24,6 +24,9 @@ export type Visible = { state: State; hidden: Set<string> }
 
 export function visibleState(s: State, scope: Scope): Visible {
   if (scope.locations === null) return { state: s, hidden: new Set() }
+  // Company-wide review evidence has its own access rule. Its dependencies
+  // must not hide an otherwise visible PO through the history's reply link.
+  s = { ...s, supplierReplies: [] }
   const places = hiddenLocations(s, scope), hidden = new Set(places)
   for (const site of s.sites) { const bins = s.locations.filter(l => l.siteId === site.id); if (!bins.length || bins.some(l => !scope.locations!.includes(l.id))) hidden.add(site.id) }
   const keep = (r: unknown) => !names(r, hidden)

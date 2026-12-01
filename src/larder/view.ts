@@ -30,6 +30,7 @@ import { importFileMetadata, isKatanaCatalogue, katanaReview } from './odoo/impo
 import { collections, type Actor, type Row, type State } from './model'
 import { mrpeasyReview } from './mrpeasy/items'
 import { canReadKatanaImports, isScoped, names, scopeOf } from './scope'
+import { canReadSupplierReplies } from './scope-gate'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
 import { reconcile, visibleState } from './scope-view'
@@ -74,6 +75,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   if (scopeOf(actor).locations !== null) records.cutovers = []
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
+  if (!canReadSupplierReplies(actor)) records.supplierReplies = []
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, ...order }) => order)
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).

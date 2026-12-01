@@ -2,6 +2,7 @@ import { sha256 } from '../modules/import-kit/src/d1/index'
 import { fail } from './problem'
 import { newId, text, type Actor, type Context, type State } from './model'
 import { isScoped, names, scopeOf } from './scope'
+import { canReadSupplierReplies } from './scope-gate'
 import { visibleState } from './scope-view'
 
 const types = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/csv', 'text/plain', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']
@@ -31,5 +32,6 @@ export function attachmentAllowed(s: State, actor: Actor, id: string): boolean {
   const financial = names([...s.marginCharges, ...s.jobCharges, ...s.costValuations, ...s.purchaseOrders.flatMap(o => [o.bills, o.landedCharges, ...(o.supplierClaims ?? []).map((r: any) => r.credits)])], ids)
   if (financial && (!['owner', 'manager', 'accounts'].includes(actor.role) || scope.costs)) return false
   if (scope.costs && names(s.subcontractOrders.map(o => [o.bill, o.bills]), ids)) return false
+  if (!canReadSupplierReplies(actor) && s.supplierReplies.some(r => r.evidence?.id === id)) return false
   return !isScoped(actor) || names(visibleState(s, scope).state, ids)
 }

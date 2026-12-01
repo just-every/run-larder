@@ -4,7 +4,7 @@ import type { Larder } from './app'
 import { Card, Chip, Choose, Empty, Field, Form, Table, text } from './controls'
 import { words } from './format'
 
-const doors = ['po.approve', 'po.confirm', 'po.tolerance', 'so.confirm', 'so.changeApprove', 'count.approve', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.deviation.approve', 'lot.dispose', 'proposal.approve', 'inventory.approve', 'inventory.backtest.approve', 'rework.approve', 'supply.change.approve', 'engineering.approve', 'certificate.revoke']
+const doors = ['po.approve', 'po.confirm', 'po.reply.approve', 'po.tolerance', 'so.confirm', 'so.changeApprove', 'count.approve', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.deviation.approve', 'lot.dispose', 'proposal.approve', 'inventory.approve', 'inventory.backtest.approve', 'rework.approve', 'supply.change.approve', 'engineering.approve', 'certificate.revoke']
 const baseRoles = ['manager', 'sales', 'planner', 'buyer', 'engineer', 'production', 'operator', 'warehouse', 'quality', 'accounts', 'viewer']
 const restrictedLabel = 'Costs and wages restricted'
 

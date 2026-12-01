@@ -1880,8 +1880,8 @@ Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE
 3. At that date, absence of a ship notice produces an external chase decided by the company’s policy; a received ship notice updates the next action without treating it as physical receipt.
 4. Retain the cited supplier reply, extracted old/new ETA and authorized change.
 
-**Evidence.** `src/larder/purchasing.ts`; `src/larder/exceptions.ts`
-**Gap.** Supplier confirmation/date history and holds exist; agent messaging, chasing and verified downstream closure are absent. Conditional dated chases on missing ship notices and cited reply extraction are absent.
+**Evidence.** `tests/api/supplier-replies.test.mjs` — “AGENT-002 reviews a late supplier reply against current customer promises and applies the PO date once” and “AGENT-002 shows later on-time component coverage for a real customer promise and excludes forecast demand”; `tests/browser/supplier-replies.spec.ts` — “AGENT-002 shows the cited reply and customer promise impact on the purchase order before approval”
+**Gap.** The native buyer workflow retains a quoted reply and buyer-entered delivery date, compares shortages and allocated supply dates for direct and component material requirements of customer orders, and applies a current approval with a recorded actor. Automatic extraction, finite-capacity replanning from a reply, policy-decided messages, dated conditional chases and the full follow-up through usable material are still open.
 
 #### AGENT-003 — Reconcile actual cost against the plan
 

@@ -39,21 +39,22 @@ export function changeEvents(c: Context, before: State, commandType: string): Ch
       movements: movements.map(m => ({ id: m.id, sequence: m.sequence, itemId: m.itemId, locationId: m.locationId, lotId: m.lotId, status: m.status, quantity: format(m.quantity) })),
     })
   }
-  if (commandType === 'po.confirm' || commandType === 'po.revise') for (const po of c.s.purchaseOrders) {
+  if (['po.confirm', 'po.revise', 'po.reply.approve'].includes(commandType)) for (const po of c.s.purchaseOrders) {
     const old = before.purchaseOrders.find(b => b.id === po.id)
     if (!old || po.version === old.version) continue
     const entry = po.history.at(-1)
-    if (po.history.length !== old.history.length + 1 || !['supplier confirmed', 'delivery revised'].includes(entry?.change)) continue
+    if (po.history.length !== old.history.length + 1 || !['supplier confirmed', 'delivery revised', 'supplier reply approved'].includes(entry?.change)) continue
     // A first supplier confirmation is meaningful even when its date matches
     // the buyer's estimate. Repeating an unchanged date is not a new date fact.
     const lines = po.lines.flatMap((l: any) => {
       const was = old.lines.find((b: any) => b.id === l.id)
-      if (!was || (purchaseDate(old, was) === purchaseDate(po, l) && (commandType !== 'po.confirm' || was.confirmedDate === l.confirmedDate))) return []
+      if (!was || (purchaseDate(old, was) === purchaseDate(po, l) && (commandType === 'po.revise' || was.confirmedDate === l.confirmedDate))) return []
       return [{ lineId: l.id, itemId: l.itemId, quantity: format(decimal(l.quantity) - decimal(l.received)), unit: c.s.items.find(i => i.id === l.itemId)!.baseUnit, before: purchaseDate(old, was), after: purchaseDate(po, l), confirmedDate: l.confirmedDate || null }]
     })
     if (lines.length) make('supplier.date-recorded', 'purchaseOrders', po, {
-      supplierId: po.supplierId, basis: commandType === 'po.confirm' ? 'supplier-confirmed' : 'buyer-revised', lines,
-    }, [['parties', po.supplierId], ...lines.map((l: any): [Collection, string] => ['items', l.itemId])], [entry.evidence])
+      supplierId: po.supplierId, basis: commandType === 'po.revise' ? 'buyer-revised' : 'supplier-confirmed', lines,
+    }, [['parties', po.supplierId], ...lines.map((l: any): [Collection, string] => ['items', l.itemId])],
+    [entry.evidence, c.s.supplierReplies.find(r => r.id === entry.replyId)?.evidence])
   }
   if (commandType === 'receipt.create') for (const r of newRows(c, before, 'receipts')) {
     const po = c.s.purchaseOrders.find(p => p.id === r.poId)!

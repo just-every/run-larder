@@ -16,6 +16,9 @@ import { authorize, gate } from './approval-policy'
 import { averageCost, balance, move } from './stock'
 import { lotBlock, lotDates } from './lot-dates'
 import { damaged, overAllowance, tolerancePercent } from './receiving'
+import { materialDates } from './material-dates'
+import type { MaterialSource } from './material-demand'
+import { deliveryDate } from './sales-schedules'
 import { bump, date, fresh, get, list, newId, nextReference, oneOf, optionalText, row, text, type Context, type Row } from './model'
 
 export function draftPurchase(c: Context, p: any, preparedBy?: string): Row {
@@ -42,6 +45,88 @@ export const confirmationSources = ['phone', 'email', 'portal', 'in person', 'ot
 
 export const status = (po: Row) => po.lines.every((l: any) => decimal(l.quantity) === 0n) ? 'cancelled' : po.lines.every((l: any) => decimal(l.received) >= decimal(l.quantity)) ? 'received' : po.lines.some((l: any) => decimal(l.received) > 0n) ? 'part received' : po.supplierReference ? 'confirmed' : 'approved'
 
+function replyPreview(c: Context, po: Row, line: any, expectedDate: string) {
+  const previousDate = purchaseDate(po, line)
+  if (expectedDate === previousDate && expectedDate === line.confirmedDate) fail('STATE', 'The supplier has already confirmed this delivery date.')
+  const asOf = c.now.slice(0, 10)
+  const revised = { ...po, lines: po.lines.map((l: any) => l.id === line.id ? { ...l, expectedDate } : l) }
+  const salesOrders = new Set(c.s.salesOrders.map(order => order.id))
+  const project = (purchaseOrders: Row[]) => {
+    const plan = materialDates({ ...c.s, purchaseOrders }, asOf)
+    const promises = new Map<string, { orderId: string; reference: string; lineId: string; itemId: string; promiseDate: string; requiredBy: string; shortage: bigint; sources: MaterialSource[] }>()
+    for (const r of plan.requirements) {
+      // A dependent BOM requirement can also come from a forecast or work order.
+      if (!salesOrders.has(r.documentId) || (r.kind !== 'sales' && r.kind !== 'dependent')) continue
+      const promiseDate = r.path[0]?.timing?.receiptOn ?? r.requiredBy
+      const key = JSON.stringify([r.documentId, r.lineId, r.kind, r.itemId, promiseDate, r.requiredBy])
+      const existing = promises.get(key)
+      if (existing) {
+        existing.shortage += decimal(r.shortage)
+        existing.sources.push(...r.sources)
+      } else {
+        promises.set(key, { orderId: r.documentId, reference: r.reference, lineId: r.lineId, itemId: r.itemId, promiseDate, requiredBy: r.requiredBy, shortage: decimal(r.shortage), sources: [...r.sources] })
+      }
+    }
+    return promises
+  }
+  const current = project(c.s.purchaseOrders)
+  const proposed = project(c.s.purchaseOrders.map(p => p.id === po.id ? revised : p))
+  const lastSupplyOn = (sources: MaterialSource[] = []) => sources.map(source => source.date).sort().at(-1) ?? null
+  const impact = [...new Set([...current.keys(), ...proposed.keys()])].flatMap(key => {
+    const before = current.get(key), after = proposed.get(key)
+    const beforeShort = before?.shortage ?? 0n, afterShort = after?.shortage ?? 0n
+    if (beforeShort === afterShort && JSON.stringify(before?.sources ?? []) === JSON.stringify(after?.sources ?? [])) return []
+    const { shortage, sources, ...promise } = (after ?? before)!
+    return [{ ...promise, beforeShort: format(beforeShort), afterShort: format(afterShort),
+      beforeLastSupplyOn: lastSupplyOn(before?.sources), afterLastSupplyOn: lastSupplyOn(after?.sources) }]
+  })
+  return { poVersion: po.version, previousDate, asOf, impact }
+}
+
+function supplierReply(c: Context, type: string, p: any): Row {
+  if (type === 'po.reply.preview') {
+    const po = get(c.s, 'purchaseOrders', p.poId, 'purchase order'); fresh(po, p.version)
+    const line = replyLine(po, p.lineId)
+    const expectedDate = deliveryDate(p.expectedDate)
+    const source = oneOf(p.source, confirmationSources, 'source')
+    const reference = text(p.reference, 'supplier reply reference', 120)
+    const message = text(p.message, 'quoted supplier reply', 4000)
+    const preview = replyPreview(c, po, line, expectedDate)
+    const evidence = p.evidence ? attach(c, p.evidence) : null
+    for (const prior of c.s.supplierReplies.filter(r => r.poId === po.id && r.lineId === line.id && r.status === 'preview')) bump(prior, { status: 'superseded' })
+    return row(c, 'supplierReplies', { poId: po.id, lineId: line.id, itemId: line.itemId, expectedDate, source, reference, message, evidence, ...preview, stateVersion: c.s.version + 1, status: 'preview' })
+  }
+
+  const review = get(c.s, 'supplierReplies', p.reviewId, 'supplier reply review'); fresh(review, p.version)
+  if (review.status !== 'preview') fail('STATE', 'This supplier reply review has already been decided or replaced.')
+  const po = get(c.s, 'purchaseOrders', review.poId, 'purchase order')
+  if (type === 'po.reply.approve' && (review.refreshRequired || review.stateVersion !== c.s.version || review.asOf !== c.now.slice(0, 10) || review.poVersion !== po.version)) {
+    fail('STALE', 'Planning inputs changed. Refresh and review the supplier reply before approval.')
+  }
+  const line = replyLine(po, review.lineId)
+  const preview = replyPreview(c, po, line, review.expectedDate)
+  if (type === 'po.reply.refresh') {
+    delete review.refreshRequired
+    return bump(review, { ...preview, stateVersion: c.s.version + 1 })
+  }
+  if (preview.previousDate !== review.previousDate || JSON.stringify(preview.impact) !== JSON.stringify(review.impact)) fail('STALE', 'Planning inputs changed. Refresh and review the supplier reply before approval.')
+
+  const schedulesBefore = structuredClone(po.lines)
+  // Preserve the delivery of older lines that still inherit the order header date.
+  for (const l of po.lines) l.expectedDate ??= po.expectedDate
+  const { expectedDate, source, reference } = review
+  Object.assign(line, { expectedDate, confirmedDate: expectedDate, confirmation: { date: expectedDate, source, reference, by: c.actor.id, at: c.now } })
+  po.history.push({ at: c.now, by: c.actor.id, change: 'supplier reply approved', from: review.previousDate, to: expectedDate, source, note: reference, line: line.id, replyId: review.id, schedulesBefore, schedulesAfter: structuredClone(po.lines) })
+  po.supplierReference ||= reference
+  bump(po, { confirmedDate: expectedDate, expectedDate: purchaseNextDate(po), status: status(po) })
+  return bump(review, { status: 'approved', approvedBy: c.actor.id, approvedRole: c.actor.role, approvedAt: c.now, approvedCommandId: c.commandId, appliedPoVersion: po.version })
+}
+
+function replyLine(po: Row, lineId: unknown) {
+  if (!['approved', 'confirmed', 'part received'].includes(po.status)) fail('STATE', 'Attach supplier replies to open, approved purchase orders.')
+  return deliveryTargets(po, text(lineId, 'purchase order line', 100))[0]
+}
+
 export function purchasing(c: Context, type: string, p: any): Row | undefined {
   const prepared = (po: Row) => {
     po.classification = commercialClassification(c, po, 'prepared', ['money', 'commitment'], purchaseTerms(po))
@@ -49,6 +134,10 @@ export function purchasing(c: Context, type: string, p: any): Row | undefined {
   }
   if (/^po\.(bill|claim|landed)\./.test(type)) return purchaseAccounting(c, type, p)
   switch (type) {
+    case 'po.reply.preview':
+    case 'po.reply.refresh':
+    case 'po.reply.approve':
+      return supplierReply(c, type, p)
     case 'supplier.terms': return supplierTerms(c, p)
     case 'po.selectQuote':
       allow(c, ['manager', 'buyer', 'agent'])

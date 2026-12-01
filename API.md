@@ -148,6 +148,9 @@ provides no overtime, purchasing or customer-commitment authority.
 | `po.approve` | `{poId, version, note?}` | manager, buyer (never an agent) |
 | `po.confirm` | `{poId, version, supplierReference, source: phone\|email\|portal\|in person\|other, confirmedDate, evidence?, lineId?}` — a buyer records a supplier confirmation received outside the product: the line's supplier-confirmed date (`confirmedDate`, with `confirmation: {date, source, reference, by, at}`) and its promised `expectedDate` become the supplier's date; the line's `requestedDate` (set by an approved MRP-002 expedite or deferral, never changing a supplier date) stays beside it; audited | manager, buyer (never an agent) |
 | `po.revise` | `{poId, version, expectedDate, note}` | manager, buyer |
+| `po.reply.preview` | `{poId, version, lineId, expectedDate, source, reference, message, evidence?}` — attach a quoted reply to an outstanding line on an open approved PO and compute the proposed date’s effect on dated customer material coverage | manager, buyer with company-wide access |
+| `po.reply.refresh` | `{reviewId, version}` — recompute a pending review while retaining its reply and evidence | manager, buyer with company-wide access |
+| `po.reply.approve` | `{reviewId, version}` — apply the reviewed line date and record the person and command that approved it | manager, buyer with company-wide access |
 | `receipt.create` | `{poId, supplierReference, documents?: [{name, contentType, base64}], lines: [{lineId, quantity, unit?, locationId, lot?, serials?, dates?, inspection?: accept\|quarantine, damage?: {quantity, reason}}]}` — `quantity` is what arrived; `damage.quantity` of it is received into quarantine as its own `<lot>-DAMAGED` lot with the reason; supplier documents are kept on the receipt; a PO line's `tolerancePercent` (0–20, set on `po.draft` lines, default 0) lets a delivery exceed the ordered quantity by that share | manager, warehouse |
 | `receipt.allocate` | `{receiptId, version, asOf, reason}` from a current `GET /planning/pegging?kind=receipt&id=<receiptId>` — reserves the receipt's accepted, unreserved stock for the sales lines and released-job components the dated plan pegs it to, in the plan's date order; demand reached only through a make path is skipped and listed; the record lists `allocated` and `skipped`; a stale version or UTC day answers `STALE` | manager, warehouse (never an agent) |
 | `receipt.allocate.job` | `{receiptId, workOrderId, version, itemId, quantity, unit?, reason, takeFrom?: [{demandId, lineId, locationId, quantity}]}` — reserves the receipt's accepted, unreserved stock of a component to a released job that makes the product, by hand and never automatically; a draft, closed, cancelled or quality-held job answers `STATE`/`QUALITY_HOLD`, quarantined, damaged and rejected stock is never counted (`INSUFFICIENT_STOCK`); `takeFrom` takes stock reserved to another demand and needs a manager or the owner; the `receipt-allocation` approval record names the receipt, job, reservation, quantity, role and anything taken, and closing the job returns the reservation; no signatures | manager, warehouse (never an agent); `takeFrom`: manager |
@@ -1451,13 +1454,13 @@ Malformed or out-of-history cursors are refused.
 
 The bounded vocabulary currently contains:
 
-- `supplier.date-recorded`: one applied supplier confirmation or buyer delivery
-  revision, with the exact purchase revision, supplier identity, changed line
+- `supplier.date-recorded`: one applied supplier confirmation, approved supplier reply
+  or buyer delivery revision, with the exact purchase revision, supplier identity, changed line
   IDs, outstanding base-unit quantities and before and after dates.
   `basis` distinguishes `supplier-confirmed` from `buyer-revised`; a buyer's
   revised estimate never overwrites the retained `confirmedDate`. First
   confirmation can establish a date matching an estimate; an unchanged date
-  edit emits nothing. Only the confirmation's own evidence is linked. No
+  edit emits nothing. Only evidence cited by the applied transition is linked. No
   quantity in a supplier-date event establishes physical arrival.
 - `material.usable`: one local usability projection linked by `transitionId`
   to a committed receipt, ordinary work output or physical quality release.
@@ -1518,6 +1521,30 @@ handoffs. Supplier dates and usability facts remain local journal entries;
 passing inspection alone, date extensions, other stock doors and additional
 vocabulary are not delivered as usability events by this bounded slice. A local handoff acknowledgment never
 establishes accepted books.
+
+### Supplier reply reviews
+
+On an open approved purchase, `po.reply.preview` records the buyer-entered
+date, reply source and reference, and quoted text as evidence. Sources follow
+`po.confirm`. An optional evidence file follows the existing attachment format.
+The review compares dated material coverage before and after moving that one
+line. The `supplierReplies` records in `GET /api/larder/state` hold the review,
+its UTC day and exact input version, and the affected customer order lines and
+material shortages. Company-wide owners, managers and buyers can read these
+records and download the original reply. Each impact row includes the last allocated supply dates
+as `beforeLastSupplyOn` and `afterLastSupplyOn`. A `null` value means the plan
+found no supply in that scenario by the material’s required date. Component
+rows show both the customer’s promise date and the component’s required date.
+Capacity feasibility requires a separate schedule review.
+
+Any intervening write or new UTC day requires another review. Refresh retains
+the quote and file and returns a new review version. Approval records the
+expected and supplier-confirmed date and adds the old and new date to PO
+history. The buyer's requested date, customer promises, receipts and stock
+are unchanged. A first supplier confirmation can match the buyer's estimate.
+A successful retry of the same command returns the first outcome. Archived
+reviews retain their evidence, planning input version and decisions. Business
+archive restore marks a pending review `refreshRequired` until it is refreshed.
 
 ### Native commercial decision facts
 

@@ -17,6 +17,17 @@ A purchase order moves through these steps:
 3. **Revise expected delivery** when the date moves; every change is kept with its reason.
 4. **Receive delivery**: what actually arrived, into which location, with the supplier's lot. Choose **Accept into stock** or **Hold in quarantine**. Receive part of an order and the rest stays expected; Larder refuses more than was ordered.
 
+When a supplier replies with a new delivery date, open the purchase order and
+choose **Attach supplier reply** under **Supplier and delivery**. Select the
+outstanding line, enter the date and reference, and paste the supplier's words.
+You can also attach the original reply. **Preview delivery change** shows the
+current and proposed dates, any shortages for open customer orders, and the
+latest date of the supply allocated in each scenario. For a made item, the
+preview shows when the component is needed alongside the customer's promise
+date. If planning inputs change, refresh the preview and review it again.
+**Approve delivery date** applies the date to the purchase order line.
+The recorded customer promises and physical receipt remain separate.
+
 After a delivery, **Allocate accepted stock** reserves it to the demand the plan pegs it to. **Allocate to a job** reserves accepted stock by hand to one released job that needs it; damaged and quarantined stock is never allocated, and taking stock reserved to another job needs a manager or the owner and a reason.
 
 An approved order past its expected date appears on **Today** as late.
