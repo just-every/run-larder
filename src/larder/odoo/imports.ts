@@ -7,6 +7,7 @@ import { applyD1ImportBatches, canonicalJson, createD1ImportJob, planD1Import, s
 import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { saveItem } from '../catalogue'
 import { decimal, format } from '../decimal'
+import { applyFishbowlParts, FISHBOWL_PARTS_MAPPING, mapFishbowlParts } from '../fishbowl/parts'
 import { mapMrpeasyItems, MRPEASY_ITEMS_MAPPING, mrpeasyDefaults } from '../mrpeasy/items'
 import { applyKatana, KATANA_MAPPING, mapKatana, type KatanaOptions } from '../katana'
 import { fail, forbidden } from '../problem'
@@ -43,7 +44,7 @@ function sourceCurrency(input: any): Currency {
 }
 
 function preview(c: Context, p: any) {
-  const kit = oneOf(p.kit === undefined ? 'odoo' : p.kit, ['odoo', 'katana', 'mrpeasy'] as const, 'kit')
+  const kit = oneOf(p.kit === undefined ? 'odoo' : p.kit, ['odoo', 'katana', 'mrpeasy', 'fishbowl'] as const, 'kit')
   const files: OdooFile[] = list(p.files, 'files', kit === 'odoo' ? 8 : 1).map((f: any) => ({ name: text(f?.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
@@ -73,6 +74,14 @@ function preview(c: Context, p: any) {
       unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id,
     })
   }
+  const common = { label, kit, status: 'previewed', preparedBy: c.actor.id }
+  if (kit === 'fishbowl') {
+    if (files.length !== 1) fail('KIT_FILE', 'Choose one Fishbowl Part CSV.')
+    const kind = oneOf(p.kind ?? 'buy', ['buy', 'make'] as const, 'procurement type')
+    const plan = mapFishbowlParts(c.s, files[0], kind)
+    const sourceVersion = optionalText(p.sourceVersion, 'Fishbowl version', 80) || null
+    return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, sourceVersion, kind, files: describeFiles(files, plan.files), opening: null, valuation: null, plan, fingerprint: fishbowlFingerprint(plan, sourceVersion), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+  }
   const currency = sourceCurrency(p.currency)
   const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
   const opening = plan.openings.length ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
@@ -92,6 +101,10 @@ function stageKatana(s: State, file: OdooFile, options: KatanaOptions) {
   return { kit: 'katana' as const, plan, valuation: null, fingerprint: sha256(canonicalJson({ plan, valuation: null })) }
 }
 
+function fishbowlFingerprint(plan: ReturnType<typeof mapFishbowlParts>, sourceVersion: string | null) {
+  return sha256(canonicalJson({ plan, sourceVersion, mappingVersion: FISHBOWL_PARTS_MAPPING }))
+}
+
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
 export function stagePlan(s: State, batch: Row) {
   if (batch.kit === 'mrpeasy') {
@@ -99,6 +112,11 @@ export function stagePlan(s: State, batch: Row) {
     return { kit: 'mrpeasy' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
   }
   if (batch.kit === 'katana') return stageKatana(s, batch.files[0], batch.katana)
+  if (batch.kit === 'fishbowl') {
+    if (batch.mappingVersion !== FISHBOWL_PARTS_MAPPING) fail('STALE', 'The Fishbowl mapping changed. Preview the original file again before committing or rehearsing.')
+    const plan = mapFishbowlParts(s, batch.files[0], batch.kind)
+    return { kit: 'fishbowl' as const, plan, valuation: null, fingerprint: fishbowlFingerprint(plan, batch.sourceVersion) }
+  }
   const currency: Currency = batch.currency ?? usdCurrency, plan = mapOdoo(s, batch.files.map((f: any) => ({ name: f.name, model: f.model, content: f.content })), unitsBefore(s), currency)
   const valuation = batch.opening ? valuate(s, batch.files, plan, currency, batch.opening.countedOn) : null
   return { kit: 'odoo' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
@@ -149,7 +167,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       } else if (staged.kit === 'katana') {
         if (!staged.plan.items.length) fail('NO_CHANGES', 'This Katana preview has no new items to commit.')
         applyKatana(c, batch.id, staged.plan)
-      } else applyPlan(c, batch, staged.plan)
+      } else if (staged.kit === 'fishbowl') applyFishbowlParts(c, batch, staged.plan)
+      else applyPlan(c, batch, staged.plan)
+(c, batch, staged.plan)
 
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
@@ -177,11 +197,15 @@ export function requireKatanaReview(actor: Actor) {
 }
 
 export function batchReview(b: Row) {
-  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, status: b.status, files: b.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows })), counts: b.counts, ...(b.kit === 'katana' ? { katana: b.katana, items: b.plan.items } : {}), currency: b.kit === 'katana' ? null : b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, ...(b.kit === 'fishbowl' ? { sourceVersion: b.sourceVersion ?? null } : {}), status: b.status, files: importFileMetadata(b), counts: b.counts, ...(b.kit === 'katana' ? { katana: b.katana, items: b.plan.items } : {}), currency: b.kit === 'katana' ? null : b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
 }
 
 export function katanaReview(b: Row) {
   return { ...batchReview(b), id: b.id, version: b.version, createdAt: b.createdAt, preparedBy: b.preparedBy, fingerprint: b.fingerprint }
+}
+
+export function importFileMetadata(batch: Row) {
+  return batch.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows }))
 }
 
 // ---- Publication through Base's import kit -------------------------------------

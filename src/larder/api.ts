@@ -52,7 +52,7 @@ import { catalogue } from './catalogue'
 import { configurations, resolveFor } from './configurations'
 import { kits } from './kits'
 import { timeEntries, timeCosts } from './time-entries'
-import { batchReview, imports, katanaReview, publishImport, requireKatanaReview } from './odoo/imports'
+import { batchReview, importFileMetadata, imports, katanaReview, publishImport, requireKatanaReview } from './odoo/imports'
 import { handoff, handoffCsv } from './handoff'
 import { forecasts } from './forecast'
 import { inventory } from './inventory'
@@ -144,6 +144,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const respond = (body: any) => {
     if (!body?.result) return json(body)
     let result = typeof type === 'string' && type.startsWith('import.') ? mrpeasyReview(body.result) : body.result
+    if (typeof type === 'string' && type.startsWith('import.') && Array.isArray(result.files)) result = { ...result, files: importFileMetadata(result) }
     if (scopeOf(actor).costs) result = redactCosts(result)
     else if (Array.isArray(result.labor) && !readsWages(actor, result)) result = withoutWages(result)
     return json({ ...body, result })

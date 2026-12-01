@@ -55,6 +55,16 @@ A source that is not in USD names its currency code and the rate to USD with the
 
 **Cutover** (More → Cutover): plan one cutover from your move-ins; rehearse it twice (each rehearsal maps the staged files again and writes nothing live; the last two must be identical, and the committed move-in must be what was rehearsed); commit; then compare a day's source totals with Larder's: stock units and value as of the day, and on the day itself reservations, active BOMs, open work, WIP value, capacity minutes and open sales and purchase order counts and values. A nonzero valuation difference blocks the cutover until an owner, manager or accounts person accepts that exact difference with a reason, or the source is corrected and previewed again; a day metric that differs must be accepted by name. The owner approves the exact opening total and one cutover time, and routes each channel (sales orders with their reservations, shipments and returns; purchase orders and receipts; the stock ledger; the accounting handoff) to Larder or to the source system. From the cutover time Larder refuses any command that would write a channel routed to the source. Undo stays refused once a shipment or other work depends on the move-in.
 
+## Move in from Fishbowl Manufacturing
+
+In the Fishbowl Advanced desktop client, choose **File → Export → Part**, select **CSV**, and save the file. Upload the UTF-8 CSV in Larder under **Settings → Move in → Preview a Fishbowl Part export**. Use the exported file directly to preserve leading zeros in part numbers. [Fishbowl export steps](https://help.fishbowlinventory.com/advanced/s/article/Imports-and-Exports) · [Part CSV columns](https://fishbowlhelp.com/files/csv/importPart.html)
+
+Larder uses `PartNumber` as the SKU, `PartDescription` as the name, `UOM` as the base unit with Larder’s usual case normalization, and `UPC` as the barcode when present. `Tracks-Lot Number` and `Tracks-Serial Number` map to batch or serial tracking. If the corresponding flag is blank or absent, a recognized `PrimaryTracking` supplies the tracking mode. Rows with conflicting tracking settings, both modes enabled, or a custom tracking type enabled need review and stay out of the catalogue. Fill in the Fishbowl version when you know it. Procurement defaults to **Buy**. Choose **Make** before previewing a file of manufactured parts. A blank or absent `Active` value defaults to active. Larder skips inactive and non-inventory parts and existing SKUs.
+
+The preview lists rejected rows by their starting line and names the columns kept in the original CSV only, including part details, PO item type, custom fields and tracking counters. Owners and managers can retrieve the original CSV and digest in **Settings → Business archive**. `fixtures/fishbowl/Part.csv` is a test fixture based on the published Part column reference.
+
+Review the proposed items and have an owner or manager commit the batch. The same file can be uploaded again without creating duplicate parts. This export brings in catalogue items. Product records, inventory quantities and values, BOMs and orders require their own exports.
+
 ## Source history (MOVE-008)
 
 In Settings → Move in, **Import source history** accepts a source-history

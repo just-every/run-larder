@@ -47,6 +47,10 @@ In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In
 
 Expand the mapped catalogue items to review each SKU, name, unit, category and item kind. Re-uploading a SKU you already moved in skips it. The preview lists columns kept only in the original CSV, including stock quantities, values, average cost and default supplier. An unscoped owner or manager can download the original from the batch to prepare opening counts. [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
 
+## Move in from Fishbowl Manufacturing
+
+In the Fishbowl Advanced client, choose **File → Export → Part** and save as CSV. In **Settings → Move in → Preview a Fishbowl Part export**, upload the UTF-8 CSV and enter your Fishbowl version if you know it. Review the proposed items, rejected and skipped rows, and columns kept only in the original. Items default to **Buy**. Choose **Make** before previewing if the file lists parts you manufacture. The business archive keeps the original CSV. [Fishbowl export instructions](https://help.fishbowlinventory.com/advanced/s/article/Imports-and-Exports)
+
 ## Keep closed source history
 
 On this same screen, **Import source history** previews a JSON interchange file
