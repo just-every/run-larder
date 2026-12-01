@@ -197,7 +197,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "2ea314abdb7cdfe03168b79b6e965a8b206e7cc7125f580af91426340203311c",
+      "sha256": "27b84ded3d212c6b797ec6f0f7254299b39cc45093cdf64f4bfb4aca53453cd1",
       "executable": false
     },
     "API.md": {
@@ -205,7 +205,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "39ddd5eed1cb41ad054ea45ddcdf98c7b28de74ec4bbfb7cfd5c17fe47e85840",
+      "sha256": "cd54bab9ecde250eb32bc2315e6c368c2ff2c8fe68bd6719626404f5d5619df3",
       "executable": false
     },
     "CHANGELOG.md": {

@@ -339,7 +339,16 @@
       },
       "originFiles": [
         "foundation/template/ONBOARDING.md"
-      ]
+      ],
+      "adapted": {
+        "ONBOARDING.md": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "ONBOARDING.md": {
+          "sha256": "e52df63644941e2ccd187cd4f30b4555597e032b7413b8c65f977c2ba1aabae9",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "scripts/delivery/base/artifact.mjs",
@@ -6265,7 +6274,16 @@
       },
       "originFiles": [
         "foundation/template/src/routes/__root.tsx"
-      ]
+      ],
+      "adapted": {
+        "src/routes/__root.tsx": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "src/routes/__root.tsx": {
+          "sha256": "a78dfbd4abdb1422515868096c65c381b24f591b94f654fcf9177020dd405387",
+          "mode": "100644"
+        }
+      }
     }
   ]
 }

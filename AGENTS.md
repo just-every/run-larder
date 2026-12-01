@@ -162,6 +162,11 @@ Lander-Regenerate: node scripts/edition-authoring/cli.mjs lock
 
 Run `node src/base/contract-docs.mjs check` before locking.
 
+For an intentional edit to a file listed in `base-copies.json`, run
+`node scripts/edition-authoring/cli.mjs adapt-base <file>` and stage the
+updated record. `node scripts/edition-authoring/cli.mjs verify-base --offline`
+checks local bytes and modes against the record without contacting Base.
+
 After the final source, test or documentation edit, stage the intended files, run
 `node scripts/edition-authoring/cli.mjs lock`, stage sources.lock.json and run
 `node scripts/edition-authoring/cli.mjs check`. Commit the resolved contract,
