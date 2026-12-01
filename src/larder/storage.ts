@@ -124,6 +124,9 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     ...(type === 'proposal.approve' && (result as any).context?.capacity ? [...new Set<string>((result as any).context.capacity.after.operations.map((o: any) => o.operatorId))].map(id => db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active' AND ${roleSql} IN ('owner','manager','production','operator')) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), id)) : []),
     ...bookingGuards(db, c, before),
     ...changes(db, c, before),
+    // Capture local mail in the same guarded batch as its delivery and command record.
+    ...(c.localMail ? [db.prepare('INSERT INTO rer_mail_development_outbox(id,created_at,message) VALUES(?,?,?)')
+      .bind(c.localMail.deliveryId, Date.parse(c.now), JSON.stringify(c.localMail))] : []),
     ...(type === 'reports.schedule' ? [db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner') THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), c.actor.id), db.prepare('INSERT INTO larder_report_sessions(schedule_id,actor) VALUES(?,?)').bind((result as any).id, JSON.stringify(c.actor))] : []),
     ...(type === 'reports.cancel' ? [db.prepare('DELETE FROM larder_report_sessions WHERE schedule_id=?').bind((result as any).id)] : []),
     ...serviceKeyStatements(db, c, type, result),

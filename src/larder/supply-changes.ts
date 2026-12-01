@@ -2,8 +2,8 @@
 // MRP-001 allocation, and the buyer's decision on one of them. Approval records the decision with the exact
 // recommendation inputs it was given for and, for an excess cancellation, trims only the unallocated
 // outstanding quantity; a cancel worth at least the owner's spend threshold needs the GOV-002 signatures. An
-// expedite or deferral is a recorded request (nothing is sent and the supplier's delivery date changes only
-// through po.revise). Updating the PO line's promise and telling the supplier is MRP-005.
+// expedite or deferral records a requested date. Supplier confirmation and sending the approved change
+// to the supplier are separate commands.
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { gate } from './approval-policy'
 import { decimal, format, max, min, times } from './decimal'
@@ -111,7 +111,24 @@ export function supplyChange(c: Context, type: string, p: any): Row | undefined 
   const approval = row(c, 'approvals', { subjectKind: 'purchaseOrders', subjectId: po.id, subjectVersion: po.version, decision, category: 'supply-change', recommendation: structuredClone(rec), inputs: { stateVersion: p.version, asOf: p.asOf, digest: rec.inputsDigest }, role: c.actor.role, note: reason, effect, ...(signed ? { signatureIds: signed.signatureIds, override: signed.override } : {}) })
   signed?.consume(approval.id)
   po.history.push({ at: c.now, by: c.actor.id, change: `supply change ${decision}: ${rec.kind}`, from: rec.currentDate, ...(rec.requestedDate ? { to: rec.requestedDate } : {}), line: line.id, note: reason, effect, approvalId: approval.id })
+  if (decision === 'approved') {
+    const item = c.s.items.find(i => i.id === line.itemId)
+    approval.supplierTerms = { orderedQuantity: line.quantity, sku: item?.sku, unit: item?.baseUnit }
+  }
   if (decision === 'approved' && rec.kind === 'cancel') bump(po, { status: status(po), expectedDate: purchaseNextDate(po) })
   else bump(po, {})
   return approval
+}
+
+// Use PO history, whose order is stable even when decisions share a timestamp.
+export function currentSupplyChange(po: Row, approval: Row) {
+  const rec = approval.recommendation
+  const line = po.lines.find((l: any) => l.id === rec.lineId)
+  const latest = po.history.findLast((h: any) => h.line === rec.lineId && (rec.kind === 'cancel'
+    ? h.change === 'supply change approved: cancel'
+    : ['supply change approved: expedite', 'supply change approved: defer'].includes(h.change)))
+  return line && latest?.approvalId === approval.id && (rec.kind === 'cancel'
+    ? line.quantity === (approval.supplierTerms?.orderedQuantity ?? line.quantity)
+    : openPurchase.includes(po.status) && line.requestedDate === rec.requestedDate && purchaseDate(po, line) === rec.currentDate &&
+      decimal(line.quantity) - decimal(line.received) >= decimal(rec.quantity))
 }

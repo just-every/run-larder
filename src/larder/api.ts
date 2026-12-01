@@ -69,6 +69,7 @@ import { planning } from './planning'
 import { materialDates } from './material-dates'
 import { materialPegging } from './material-pegging'
 import { supplyChange, supplyChanges } from './supply-changes'
+import { allowSupplyChangeSend, finishSupplyChangeMail, prepareSupplyChangeMail, scopeSupplyChangeSend, supplyChangeSend } from './supply-change-mail'
 import { workTransfers } from './work-transfers'
 import { salesAllocation } from './sales-allocation'
 import { nesting } from './scheduling/nesting'
@@ -156,6 +157,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'business.save' && actor.role !== 'owner') forbidden('Only the owner configures the business identity.')
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
   gateCommand(actor, type, payload)
+  if (type === supplyChangeSend) {
+    allowSupplyChangeSend(actor)
+    if (scopeOf(actor).locations !== null) scopeSupplyChangeSend(await load(env.DB), actor, payload)
+  }
   refuseCommercialFacts(type, payload)
   if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
   if ((type.startsWith('costing.') || type.startsWith('reports.')) && !costingReaders.includes(actor.role)) forbidden('Only accounts or managers may use costing.')
@@ -223,7 +228,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       refuseHidden(payload.changeId, visibleState(s, scopeOf(actor)).hidden)
     enforcePayload(c, payload)
     if (type === 'import.undo') enforceRetention(before, s, payload.importId)
-    let result: Row | undefined = roleCommand(c, type, payload)
+    const mail = type === supplyChangeSend ? await prepareSupplyChangeMail(env, c, payload) : undefined
+    let result: Row | undefined = mail?.result ?? roleCommand(c, type, payload)
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
     enforceScope(c, before)
@@ -241,6 +247,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     }
     try {
       const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure)
+      if (mail?.dispatch) await finishSupplyChangeMail(env, actor, mail.dispatch)
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)

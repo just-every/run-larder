@@ -97,7 +97,7 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     return Response.json({ id: `test-${mails.length}` })
   }
   const sessionSecret = randomBytes(32).toString('hex'), devKey = randomBytes(32).toString('hex')
-  const mail = mailOff ? { MAIL_PROVIDER: 'none' } : {
+  let mail = mailOff ? { MAIL_PROVIDER: 'none' } : {
     MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'test-only-resend-key', MAIL_FROM: 'auth@example.test',
   }
   const bindings = () => ({ ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey })
@@ -185,6 +185,10 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     }, async advanceClock(next) {
       assert.ok(now !== undefined && next > now, 'Advance an explicitly fixed command clock')
       code = await script(next, Boolean(beforeCommit)); now = next
+      await mf.setOptions(options(Number(new URL(origin).port)))
+      db = await mf.getD1Database('DB')
+    }, async useLocalMail() {
+      mail = { MAIL_PROVIDER: 'development' }
       await mf.setOptions(options(Number(new URL(origin).port)))
       db = await mf.getD1Database('DB')
     }, outboundCount: () => outboundRequests, get mf() { return mf }, origin, get db() { return db }, async restart() {

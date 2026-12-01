@@ -1601,7 +1601,7 @@
       "executable": false
     },
     "src/auth.server.ts": {
-      "sha256": "40c73607e99458bc14109a77e8fae65a3b42774f9625d336d614af08a2060191",
+      "sha256": "1c5afc2d45d9f3097374242c6fb7cd6ffc1644885fdbb8e7dd299116841dedc8",
       "executable": false
     },
     "src/base/actor.ts": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "cb4c874b3a3438c9afc5769d5f4d8bc9d2cefc1d0c0e5a1b064b118fb5ccfbc3",
+      "sha256": "3cfe5b384c7e52c21569f7c18b252257b1ed0cd0895ff628fadb4f0ea2bffc66",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2097,7 +2097,7 @@
       "executable": false
     },
     "src/larder/model.ts": {
-      "sha256": "75af628e010b1605b937a20173378c51ac7d49c66b655d56d1edaf240a66bb2a",
+      "sha256": "9be2c4759f82615bdd2f6422db106e5e4c4fd1b2fdf491a7c4b1e7dda0549240",
       "executable": false
     },
     "src/larder/mrp.ts": {
@@ -2373,7 +2373,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "815cad5af85c61abef62c354c86c2919508f6b6ca3e9cfb156f334549f0fa323",
+      "sha256": "4cff3c01dbe12517eafd47fd105312df1b6e10af5c48cd25d951ba3598e1e6a7",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -2388,8 +2388,12 @@
       "sha256": "819a98a4db4a8e8d695fb53e84742278c754430a489fa15028750b15f748a566",
       "executable": false
     },
+    "src/larder/supply-change-mail.ts": {
+      "sha256": "7947c1836d28bcb189080c01eb427a69eac400f86ca1460e5d5f7431d10efdea",
+      "executable": false
+    },
     "src/larder/supply-changes.ts": {
-      "sha256": "b50c68dd4c56c35a2398a738a32cd3312dce023e7a6758686c05e3d17a196f01",
+      "sha256": "c99971ae5fcbcdc0da591984e00ac2d32005b621ae67974e63094c51f3e3d438",
       "executable": false
     },
     "src/larder/time-entries.ts": {
@@ -5265,7 +5269,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "4db1c8595171767781d7bcedffa31846e753c028c52e7fded5162039df5a0664",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5337,7 +5341,7 @@
       "executable": false
     },
     "tests/api/supply-changes.test.mjs": {
-      "sha256": "94cc0fee9e585693b8d072c7c2c79cbad2deec2f94d5f96c2e4bdfef1cbb3655",
+      "sha256": "b90bab259dd63cd3e37067fc999436ec018f67591353a3da0ddc40847afb135d",
       "executable": false
     },
     "tests/api/trace-proof.mjs": {
