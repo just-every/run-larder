@@ -1971,8 +1971,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2037,7 +2037,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `BUY-004` | Subcontract and free-issue production | target | done | `tests/api/subcontract.test.mjs` — “TRACE-001 / BUY-004 two-lot free issue, partial good/scrap, service bill, customer ownership and finished-lot genealogy” |  |
 | `BUY-005` | Landed costs | target | partial | `src/larder/purchasing.ts`; `src/larder/handoff.ts`; `tests/api/flows.test.mjs`; `tests/browser/receiving.spec.ts`; `tests/api/flows.test.mjs`; `src/ui/purchase-accounting.tsx`; `src/larder/trace-graph.ts`; `tests/browser/receiving.spec.ts` | Native quantity/value/weight allocations and exact once-only handoff corrections ship. Missing journey: completed-production and return attribution, valuation-subledger correction, all CT decision-input riders and correcting QBO/Xero journals with reconciliation/readback. |
 | `BUY-006` | Supplier returns and credits | target | partial | `src/larder/purchasing.ts`; `src/larder/handoff.ts`; `tests/api/flows.test.mjs`; `tests/browser/receiving.spec.ts`; `tests/api/flows.test.mjs`; `src/ui/purchase-accounting.tsx`; `src/larder/trace-graph.ts`; `tests/browser/receiving.spec.ts` | Native claims, dispatched quantities, quarantined replacement genealogy and local credit closure ship. Missing journey: authoritative supplier credit matching/reconciliation/readback and all CT decision-input riders. |
-| `BUY-007` | Supplier and customer communications | target | missing |  | Supplier and customer communications workflow and its acceptance journey are not implemented. |
+| `BUY-007` | Supplier and customer communications | target | partial | `tests/api/order-mail.test.mjs`; `tests/browser/order-mail.spec.ts` | Sales and purchasing staff review and explicitly email current quotes and approved open POs through Base mail. Both orders retain the reviewed HTML document and submission status. Local capture and provider timeout are covered. The other outbound documents, COST-007 templates, inbound threading and ETA reply to approved promise journey, and asynchronous delivery confirmation remain open. |
 | `BUY-008` | Allocation of accepted receipts to make-path demand | target | done | `tests/api/receiving.test.mjs` — “BUY-008 accepted receipt stock is allocated by hand to a released job that makes the product, never to draft, held or closed jobs, never quarantined stock, and reserved stock only by a manager or the owner with a reason” |  |
 | `BUY-009` | Requested and supplier-confirmed dates on a PO line | target | done | `tests/api/supply-changes.test.mjs` — “MRP-007 supply that lands weeks before its demand recommends a deferral to the day it is first needed and an approved deferral is only a recorded request, and the supplier's confirmation lands beside it as its own date, audited” |  |
 | `FLOOR-001` | Tablet and phone dispatch | target | done | `tests/api/dispatch.test.mjs` — “FLOOR-001 assigned dispatch gates, station/reason history, authority, replay and legacy migration through public doors”; `tests/browser/dispatch.spec.ts` — “FLOOR-001 dispatch two jobs, deny blocked work, execute named station reasons and reauthenticate a shared station at 1440/390” |  |

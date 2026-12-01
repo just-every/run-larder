@@ -1,0 +1,114 @@
+import type { Bindings } from '../auth.server'
+import branding from '../branding.json'
+import { orderMailRecipient, sendOrderDocument } from './order-mail-transport.mjs'
+import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
+import { storeAttachment } from './attachments'
+import { cents, decimal, format, times } from './decimal'
+import { get, oneOf, row, type Actor, type Context, type Row, type State } from './model'
+import { fail, forbidden } from './problem'
+import { saleExtension } from './sales-money'
+import { isScoped } from './scope'
+import { authority, recordOrderMailOutcome } from './storage'
+import { purchaseDate } from './supplier-terms'
+
+const kinds = ['quote', 'purchase-order'] as const
+export type OrderMailKind = (typeof kinds)[number]
+export type OrderMailReview = { email: string; subject: string; text: string; digest: string; alreadySubmitted: boolean }
+
+export function authorizeOrderMail(actor: Actor, kind: unknown): OrderMailKind {
+  const selected = oneOf(kind, kinds, 'document kind')
+  if (actor.agentDoor || isScoped(actor) || !['owner', 'manager', selected === 'quote' ? 'sales' : 'buyer'].includes(actor.role))
+    forbidden('Sending an order document requires the corresponding sales or purchasing role with unrestricted access.')
+  return selected
+}
+
+const noResubmission = (status: string) => !['rejected', 'rate_limited'].includes(status)
+const escape = (value: string) => value.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!))
+const address = (a: { street: string; city: string; state: string; postalCode: string; country: string }) =>
+  `${a.street}, ${a.city}, ${a.state} ${a.postalCode}, ${a.country}`
+
+function currentOrderDocument(s: State, kind: OrderMailKind, id: unknown) {
+  const quote = kind === 'quote'
+  const order = get(s, quote ? 'salesOrders' : 'purchaseOrders', id, quote ? 'quote' : 'purchase order')
+  if (quote ? order.status !== 'quote' : !['approved', 'confirmed', 'part received'].includes(order.status))
+    fail('STATE', quote ? 'Only an open quote can be sent.' : 'Approve the purchase order before sending it. The order must still be open.')
+  const party = get(s, 'parties', quote ? order.customerId : order.supplierId, 'recipient')
+  const email = orderMailRecipient(party.email) ?? fail('RECIPIENT', 'Add a valid email address to this contact before sending.')
+  const company = s.businessProfiles[0]
+  const companyName = company?.legalName ?? branding.name
+  const title = quote ? 'Quote' : 'Purchase order'
+  const subject = `${title} ${order.reference}`.replace(/[\x00-\x1f\x7f\u2028\u2029]/g, ' ').slice(0, 200)
+  const header = [
+    companyName,
+    ...(company ? [`Billing address: ${address(company.billingAddress)}`, ...(!quote ? [`Ship to: ${address(company.shippingAddress)}`] : [])] : []),
+    subject,
+    `${quote ? 'Customer' : 'Supplier'}: ${party.name}`,
+    ...(quote && order.customerReference ? [`Customer reference: ${order.customerReference}`] : []),
+    ...(quote && order.billingAddress ? [`Bill to: ${order.billingAddress}`] : []),
+    ...(quote && order.shippingAddress ? [`Ship to: ${order.shippingAddress}`] : []),
+    ...(!quote && order.supplierSnapshot?.terms ? [`Supplier terms: ${order.supplierSnapshot.terms}`] : []),
+    quote ? `Promised date: ${order.promiseDate}` : `Expected delivery: ${order.expectedDate}`,
+  ]
+  const currency = order.currency ?? 'USD'
+  const lines: string[][] = []
+  let total = 0n
+  for (const line of order.lines) {
+    const item = get(s, 'items', line.itemId, 'item')
+    const quantity = decimal(line.quantity)
+    const extension = quote ? saleExtension(quantity, line.unitPrice) : times(quantity, decimal(line.unitPrice))
+    total += extension
+    const itemLabel = [item.sku, item.name, ...Object.values(item.attributes ?? {})].join(' · ')
+    const supplierCode = !quote && line.supplierQuote?.partyCode
+    lines.push([
+      supplierCode ? `${itemLabel} · Supplier code ${supplierCode}` : itemLabel,
+      `${line.quantity} ${item.baseUnit}`,
+      `${currency} ${line.unitPrice}`,
+      `${currency} ${quote ? cents(extension) : format(extension)}`,
+      ...(!quote ? [purchaseDate(order, line)] : []),
+    ])
+  }
+  const columns = ['Item', 'Quantity', 'Unit price', 'Line total', ...(!quote ? ['Expected delivery'] : [])]
+  const totalLine = `Total: ${currency} ${quote ? cents(total) : format(total)}`
+  const text = [...header, '', columns.join(' | '), ...lines.map(line => line.join(' | ')), '', totalLine].join('\n')
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escape(subject)}</title></head><body><main style="font-family:sans-serif"><h1 style="color:${branding.primaryColor}">${escape(companyName)}</h1>${header.slice(1).map(detail => `<p>${escape(detail)}</p>`).join('')}<table border="1" cellpadding="5"><thead><tr>${columns.map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead><tbody>${lines.map(line => `<tr>${line.map(cell => `<td>${escape(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table><p><strong>${totalLine}</strong></p></main></body></html>`
+  const digest = sha256(canonicalJson({ kind, orderId: order.id, version: order.version, partyId: party.id, email, subject, text, html }))
+  const filename = `${order.reference.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80)}-${kind}.html`
+  const alreadySubmitted = s.orderMail.some(m => m.orderId === order.id && m.reviewDigest === digest && noResubmission(m.status))
+  return { email, subject, text, html, digest, alreadySubmitted, order, party, filename }
+}
+
+export function reviewOrderMail(s: State, actor: Actor, kind: unknown, id: string): OrderMailReview {
+  const { email, subject, text, digest, alreadySubmitted } = currentOrderDocument(s, authorizeOrderMail(actor, kind), id)
+  return { email, subject, text, digest, alreadySubmitted }
+}
+
+export function prepareOrderMail(c: Context, payload: { kind?: unknown; orderId?: unknown; digest?: unknown }) {
+  const kind = authorizeOrderMail(c.actor, payload.kind)
+  if (Object.keys(payload).some(key => !['kind', 'orderId', 'digest'].includes(key)))
+    fail('INPUT', 'Send only the reviewed document identity and digest.')
+  const document = currentOrderDocument(c.s, kind, payload.orderId)
+  if (payload.digest !== document.digest) fail('STALE', 'The document or recipient changed. Review the current document before sending.')
+  if (document.alreadySubmitted) fail('ALREADY_SUBMITTED', 'This document version was already submitted or its delivery is unconfirmed. Check the order’s email history.')
+  const content = new TextEncoder().encode(document.html)
+  const attachment = storeAttachment(c, document.filename, 'text/html', content)
+  const result = row(c, 'orderMail', {
+    kind, orderId: document.order.id, orderVersion: document.order.version, partyId: document.party.id,
+    email: document.email, subject: document.subject, document: attachment, reviewDigest: document.digest,
+    status: 'uncertain', provider: null, providerMessageId: null, outcomeAt: null,
+  })
+  return { result, message: { deliveryId: result.id, to: [document.email], subject: document.subject, text: document.text, html: document.html,
+    attachments: [{ filename: document.filename, contentType: 'text/html', content }] } }
+}
+
+export async function finishOrderMail(env: Bindings, actor: Actor, commandId: string, prepared: ReturnType<typeof prepareOrderMail>, recorded: { ok: boolean; result: Row; version: number }) {
+  // Only the request that committed the send gets here. Replays read the
+  // recorded outcome even when termination or a timeout left it uncertain.
+  const guard = authority(actor)
+  const allowed = await env.DB.prepare(`SELECT CASE WHEN (${guard.sql}) THEN 1 ELSE 0 END AS ok`).bind(...guard.params).first<{ ok: number }>()
+  const delivery = allowed?.ok === 1
+    ? await sendOrderDocument(env, prepared.message)
+    : { status: 'rejected', provider: null, providerMessageId: null, code: 'authority_changed' }
+  const outcome = { status: delivery.status, provider: delivery.provider, providerMessageId: delivery.providerMessageId,
+    code: delivery.code ?? null, outcomeAt: new Date().toISOString() }
+  return recordOrderMailOutcome(env.DB, commandId, recorded, outcome)
+}

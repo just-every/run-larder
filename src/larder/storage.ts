@@ -8,7 +8,7 @@ import { fail } from './problem'
 import { caseHumanRoleSql } from './follow-up'
 import { auditInsertSql, auditParams, type AuditEntry } from './audit'
 import { erasureStatements, type ErasurePlan } from './audit-erasure'
-import { collections, type Actor, type Context, type State } from './model'
+import { collections, type Actor, type Context, type Row, type State } from './model'
 
 export const roleSql = `CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='roles' AND id=o.id) THEN (SELECT json_extract(data,'$.role') FROM larder_records WHERE kind='roles' AND id=o.id) WHEN o.role='owner' THEN 'owner' ELSE 'viewer' END`
 
@@ -137,4 +137,21 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     db.prepare('DELETE FROM larder_guard'),
   ])
   return response
+}
+
+// Provider evidence can arrive after the sender's session expires. The
+// authority for submission was checked before the send; this batch only
+// records the outcome of that existing attempt and refreshes its replay.
+export async function recordOrderMailOutcome(db: D1Database, commandId: string, recorded: { ok: boolean; result: Row; version: number }, outcome: Record<string, unknown>) {
+  const { id, version } = recorded.result
+  const result = { ...recorded.result, ...outcome, version: version + 1 }
+  const updated = { ...recorded, result }
+  await db.batch([
+    db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='orderMail' AND id=? AND version=?) AND EXISTS(SELECT 1 FROM larder_commands WHERE id=? AND type='orderMail.send' AND json_extract(result,'$.result.id')=?) THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), id, version, commandId, id),
+    db.prepare("UPDATE larder_records SET version=?,data=? WHERE kind='orderMail' AND id=?").bind(result.version, JSON.stringify(result), id),
+    db.prepare("UPDATE larder_commands SET result=? WHERE id=?").bind(JSON.stringify(updated), commandId),
+    db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
+    db.prepare('DELETE FROM larder_guard'),
+  ])
+  return updated
 }

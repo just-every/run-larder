@@ -1,3 +1,4 @@
+import { OrderMail } from './order-mail'
 import { useState } from 'react'
 import { PurchaseAccounting } from './purchase-accounting'
 import { CoProducts } from './co-products'
@@ -104,6 +105,7 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
       {open && <SupplyChanges larder={larder} po={po} />}
       {!open && po.status !== 'draft' && <Empty>{po.status === 'cancelled' ? 'Cancelled: nothing is still expected.' : 'Fully received.'}</Empty>}
     </Card>
+    <OrderMail key={po.id} larder={larder} kind="purchase-order" order={po} />
     <PurchaseAccounting larder={larder} po={po} />
   </div>
 }

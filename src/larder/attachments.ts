@@ -14,6 +14,10 @@ export function attach(c: Context, input: any): { id: string; name: string; sha2
   if (!types.includes(contentType)) fail('EVIDENCE', 'Attach a PDF, image, CSV, text or spreadsheet file.')
   if (typeof input.base64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(input.base64)) fail('EVIDENCE', 'The file content is not valid base64.')
   const bytes = Uint8Array.from(atob(input.base64), ch => ch.charCodeAt(0))
+  return storeAttachment(c, name, contentType, bytes)
+}
+
+export function storeAttachment(c: Context, name: string, contentType: string, bytes: Uint8Array) {
   if (bytes.length === 0 || bytes.length > 1048576) fail('EVIDENCE', 'Evidence files must be between 1 byte and 1 MiB.')
   const a = { id: newId(), name, contentType, size: bytes.length, sha256: sha256(bytes), bytes, createdBy: c.actor.id, createdAt: c.now }
   c.attachments.push(a)
@@ -26,6 +30,7 @@ export function attachmentAllowed(s: State, actor: Actor, id: string): boolean {
   const scope = scopeOf(actor), ids = new Set([id])
   const financial = names([...s.marginCharges, ...s.jobCharges, ...s.costValuations, ...s.purchaseOrders.flatMap(o => [o.bills, o.landedCharges, ...(o.supplierClaims ?? []).map((r: any) => r.credits)])], ids)
   if (financial && (!['owner', 'manager', 'accounts'].includes(actor.role) || scope.costs)) return false
+  if (scope.costs && s.orderMail.some(mail => mail.document.id === id)) return false
   if (scope.costs && names(s.subcontractOrders.map(o => [o.bill, o.bills]), ids)) return false
   return !isScoped(actor) || names(visibleState(s, scope).state, ids)
 }

@@ -47,7 +47,7 @@ const byKind: Record<string, string> = {
   qualityHolds: 'quality', inspections: 'quality', inspectionPlans: 'quality', nonconformances: 'quality', recalls: 'quality', certificates: 'quality', certificatePolicies: 'quality',
   workGroups: 'schedules', scheduleGrants: 'schedules', schedulePolicies: 'schedules', schedulePlans: 'schedules', scheduleBookings: 'schedules', machineCalendars: 'schedules', laborCalendars: 'schedules', laborRates: 'schedules', productionPlans: 'schedules', forecasts: 'schedules',
   receipts: 'stock', shipments: 'stock', returns: 'stock', transfers: 'stock', counts: 'stock', openings: 'stock', reversals: 'stock', lots: 'stock', countSessions: 'stock', subcontractCustody: 'stock', movements: 'stock',
-  salesOrders: 'commercial', purchaseOrders: 'commercial', parties: 'commercial',
+  salesOrders: 'commercial', purchaseOrders: 'commercial', orderMail: 'commercial', parties: 'commercial',
 }
 const byCommand: [RegExp, string][] = [
   [/^(wo\.operation|time)\./, 'time'], [/^(opening|count|transfer|receipt|shipment|return|movement|quarantine|customerStock)\.|^wo\.(issue|output|reserve|batch)|^so\.reserve/, 'stock'],

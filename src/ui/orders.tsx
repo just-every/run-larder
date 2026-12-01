@@ -1,3 +1,4 @@
+import { OrderMail } from './order-mail'
 import { QuoteReview } from './quote-review'
 import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
@@ -101,6 +102,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
       {open && reservations.length > 0 && <footer className="action-bar"><div><strong>{order.reference}</strong><p><span>{partyName(s, order.customerId)}</span><small>Promised {day(order.promiseDate)} · {qty(plus(...reservations.map(r => r.quantity)))} reserved</small></p></div><a className="button primary" href="#pick">Continue to pick &amp; pack →</a></footer>}
       <NeedsList larder={larder} compact />
     </div>
+    <OrderMail key={order.id} larder={larder} kind="quote" order={order} />
     <QuoteReview larder={larder} order={order} />
     <OrderChanges larder={larder} order={order} />
     <div className="split">
