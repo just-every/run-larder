@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type Rec = { id: string; version: number; [key: string]: any }
 export type LarderState = { version: number; actor: { id: string; name: string; role: string }; [key: string]: any }
-export type Run = (type: string, payload: object) => Promise<any | false>
+export type Run = (type: string, payload: object, handleRefusal?: (code: string) => boolean) => Promise<any | false>
 
 type Reply = { ok: true; result: any; version: number } | { ok: false; error: { code: string; message: string; details?: unknown } }
 const object = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -30,7 +30,7 @@ export function useLarder() {
     setState(body); setLoadedAt(new Date())
   }, [])
   useEffect(() => { refresh().catch(e => setError(e.message)) }, [refresh])
-  const run: Run = async (type, payload) => {
+  const run: Run = async (type, payload, handleRefusal) => {
     if (flight.current) return false
     flight.current = true; setBusy(true); setError(''); setDetails(null); setNotice('')
     const signature = JSON.stringify({ type, payload })
@@ -40,7 +40,9 @@ export function useLarder() {
       const body = reply(await res.json())
       if (!body.ok) {
         if (!['UNCONFIRMED', 'BUSY', 'IMPORT_PUBLICATION'].includes(body.error.code)) pending.current = null
-        setError(body.error.message); setDetails(body.error.details ?? null)
+        if (!handleRefusal?.(body.error.code)) {
+          setError(body.error.message); setDetails(body.error.details ?? null)
+        }
         await refresh().catch(() => {})
         return false
       }

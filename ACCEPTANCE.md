@@ -543,8 +543,9 @@ Core · target · **done** · From MRP-001 · Cites BASE-ROLE-001, BASE-DATA-001
 **Acceptance.**
 1. Draft selected buy and make suggestions with their source paths and dates; refuse changed projections, blocked or absent suggestions and already-linked supply, including after a date or revision edit.
 2. Read linked drafts, retry without duplication, and restore their provenance without executing a plan.
+3. From Shortages, distinguish two dated requirements for the same item by source, quantity and proposed dates. Refuse a draft after a supplier ETA changes, then refresh and draft only the selected requirement. Open its linked draft and see the reviewed source and dates.
 
-**Evidence.** `tests/api/multilevel.test.mjs` — “MRP-006 dated drafts preserve reviewed quantities, release dates and source paths with stale, duplicate, policy and live-authority guards across restart and restore”
+**Evidence.** `tests/api/multilevel.test.mjs` — “MRP-006 dated drafts preserve reviewed quantities, release dates and source paths with stale, duplicate, policy and live-authority guards across restart and restore”; `tests/browser/dated-materials.spec.ts` — “MRP-006 planner drafts one of two dated purchases after an ETA change forces fresh review, then drafts dated work”
 **Gap.** None.
 
 #### MRP-002 — Demand pegging and supply changes

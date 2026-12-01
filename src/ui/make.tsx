@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { PurchaseAccounting } from './purchase-accounting'
 import { CoProducts } from './co-products'
+import { DatedDraftSource, DatedMaterialShortages } from './dated-materials'
 import { Replenishment } from './replenishment'
 import { ScanOutputLabel, ScanPanel } from './scan'
 import { serialHint, serialTracked } from './serials'
@@ -43,7 +44,7 @@ export function MakeBuy({ larder, section = 'plan', id }: { larder: Larder; sect
     {section === 'policies' && <InventoryPolicies larder={larder} />}
     {section === 'quality' && <QualityPlans larder={larder} />}
     {section === 'dispatch' && <Dispatch larder={larder} onSignOut={() => void signOut()} />}
-    {section === 'plan' && <><Shortages larder={larder} /><Replenishment larder={larder} /></>}
+    {section === 'plan' && <><DatedMaterialShortages larder={larder} /><Shortages larder={larder} /><Replenishment larder={larder} /></>}
     {section === 'po' && (id && byId(s, 'purchaseOrders', id) ? <Purchase larder={larder} po={byId(s, 'purchaseOrders', id)!} /> : <Purchases larder={larder} />)}
     {section === 'wo' && (id && byId(s, 'workOrders', id) ? <Work larder={larder} w={byId(s, 'workOrders', id)!} /> : <Works larder={larder} />)}
     {section === 'forecast' && <Forecasts larder={larder} />}
@@ -84,6 +85,7 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
   return <div className="split">
     <Card title={<>{po.reference} <Chip tone={poTone(po.status)}>{words(po.status)}</Chip></>}>
       <p className="meta">{partyName(s, po.supplierId)} · expected {day(po.expectedDate)}{po.supplierReference && ` · their ref ${po.supplierReference}`}</p><p>{po.reason}</p>
+      {po.datedPlan && <DatedDraftSource s={s} plan={po.datedPlan} />}
       <Table head={['Item', 'Ordered', 'Received', 'Price']} numeric={[1, 2, 3]}>{po.lines.map((l: any) => <tr key={l.id}><td>{itemName(s, l.itemId)}<small>{sku(s, l.itemId)} · delivery {day(l.expectedDate ?? po.expectedDate)}{l.requestedDate && ` · we asked for ${day(l.requestedDate)}`}{l.confirmation && ` · supplier confirmed ${day(l.confirmation.date)} by ${l.confirmation.source}, ref ${l.confirmation.reference}`}</small></td><td className="num">{qty(l.quantity)} {unitOf(s, l.itemId)}</td><td className="num">{qty(l.received)}</td><td className="num">{money(l.unitPrice)}</td></tr>)}</Table>
       {approval && <Details label="Original approved terms and delivery schedule" value={purchaseTermFacts(s, approval.terms)} s={s} />}
       {po.lines.some((l: any) => l.supplierQuote) && <Details label="Selected supplier quote terms" value={purchaseTermFacts(s, { ...po, supplier: po.supplierSnapshot })} s={s} />}
@@ -125,6 +127,7 @@ function Work({ larder, w }: { larder: Larder; w: Rec }) {
       {w.configuration && <ConfigurationNote s={s} c={w.configuration} />}
       {w.bomRevisions?.length > 0 && <p className="muted">Pinned recipes: {w.bomRevisions.map((b: any) => `${itemName(s, b.itemId)} rev ${b.revision} (yield ${b.yield})`).join('; ')}</p>}
       <p className="meta">Make {qty(w.quantity)} {itemName(s, w.itemId)} by {day(w.requiredBy)}{w.bomRevision && ` · pinned to BOM revision ${w.bomRevision}`}</p><p>{w.reason}</p>{w.engineeringBomIds && <p>Engineering review pins: {Object.entries(w.engineeringBomIds).map(([itemId, bomId]) => `${itemName(s, itemId)} rev ${byId(s, 'boms', bomId)?.revision}`).join('; ')}. <a href="#make/boms">Review and acknowledge engineering changes</a>.</p>}
+      {w.datedPlan && <DatedDraftSource s={s} plan={w.datedPlan} />}
       {w.status === 'draft' && prod && <div className="actions"><button className="button primary" disabled={busy} onClick={() => run('wo.release', { workOrderId: w.id, version: w.version })}>Release and reserve materials</button></div>}
       {w.components.length > 0 && <Table head={['Material', 'Required', 'Issued', 'Reserved']} numeric={[1, 2, 3]}>{w.components.map((l: any) => <tr key={l.id}><td>{itemName(s, l.itemId)}</td><td className="num">{qty(l.required)} {unitOf(s, l.itemId)}</td><td className="num">{qty(l.issued)}</td><td className="num">{reserved(l.id).map(r => `${qty(r.quantity)} at ${locationName(s, r.locationId)}`).join(', ') || '0'}</td></tr>)}</Table>}
       {w.inventoryPolicy && <section aria-label="Inventory policy demand pegs"><h3>Inventory policy supply</h3><p>Planned destination: {locationName(s, w.inventoryPolicy.locationId)}.</p>{(w.inventoryPolicy.pegs ?? []).map((peg: any, i: number) => <p key={i}><a href={`#orders/${peg.orderId}`}>{byId(s, 'salesOrders', peg.orderId)?.reference ?? 'Original customer order'}</a> · {qty(peg.quantity)} · required {day(peg.requiredBy)}</p>)}</section>}
