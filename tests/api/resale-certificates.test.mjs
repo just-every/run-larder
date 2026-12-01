@@ -79,6 +79,22 @@ test('US-002 resale evidence follows confirmation and missing, expired or mismat
   check(changedDestination, 'missing-jurisdiction')
   assert.deepEqual(changedDestination.resaleCertificate, withoutJurisdiction.resaleCertificate)
 
+  const reroutedQuote = await quote()
+  const attached = await sales.run('so.taxEvidence', { ...args(reroutedQuote), shipToJurisdiction: 'OH', resaleCertificate: certificate })
+  const reroutedOrder = await sales.run('so.confirm', { ...args(attached), reserve: false })
+  const preview = await sales.run('so.changePreview', {
+    ...args(reroutedOrder),
+    shippingAddress: 'Pittsburgh, PA',
+    reason: 'Customer changed delivery destination.',
+    customerApproval: { name: 'Tabletop Retail buyer', reference: 'Updated purchase order', approvedOn: '2026-10-01' },
+    lines: [{ ...line, lineId: reroutedOrder.lines[0].id, unitPrice: '40', schedules: [{ quantity: '2', date: '2026-10-02' }] }],
+  })
+  check(await readOrder(reroutedOrder), 'matching-certificate')
+  await h.command('so.changeApprove', { previewId: preview.id, version: preview.version })
+  const amended = await readOrder(reroutedOrder)
+  check(amended, 'missing-jurisdiction')
+  assert.deepEqual(amended.resaleCertificate, attached.resaleCertificate)
+
   await h.advanceClock('2026-10-02T00:00:00.000Z')
   const afterExpiry = await readOrder(confirmed)
   check(afterExpiry, 'expired-certificate')

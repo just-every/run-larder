@@ -9,7 +9,7 @@ import { approvedCertificates } from './certificate-policy'
 import { lotDeviations } from './deviations'
 import { open } from './availability'
 import { customerAttestation, trimOrderReservations } from './order-changes'
-import { commercialSnapshot, pickedQuantity, refreshPromise, removeDeliveries } from './sales-schedules'
+import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, removeDeliveries, shippingAddressFields } from './sales-schedules'
 import { toBase } from './catalogue'
 import { SCALE, decimal, format, max } from './decimal'
 import { isSerial, stockSerials } from './serials'
@@ -74,8 +74,15 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       if (order.status !== 'quote') fail('STATE', 'Only a quote can be edited here. Prepare a reviewed amendment for a confirmed order.')
       if (order.quoteReview) fail('QUOTE_PREPARATION', 'Explicitly discard the current costed review with a reason before editing the original USD quote.')
       const shippingAddress = p.shippingAddress === undefined ? order.shippingAddress ?? '' : optionalText(p.shippingAddress, 'shipping address', 2000)
-      const changedDestination = shippingAddress !== (order.shippingAddress ?? '')
-      return bump(order, { customerReference: optionalText(p.customerReference, 'customer reference', 120), promiseDate: date(p.promiseDate, 'promise date'), note: optionalText(p.note, 'note', 1000), billingAddress: p.billingAddress === undefined ? order.billingAddress ?? '' : optionalText(p.billingAddress, 'billing address', 2000), shippingAddress, ...(changedDestination && order.shipToJurisdiction ? { shipToJurisdiction: null } : {}), ...saleCurrency({ currency: order.currency, usdRate: order.usdRate, rateDate: order.rateDate, rateReference: order.rateReference, ...p }, c.now.slice(0, 10)), lines: quoteLines(c, p.lines) })
+      return bump(order, {
+        customerReference: optionalText(p.customerReference, 'customer reference', 120),
+        promiseDate: date(p.promiseDate, 'promise date'),
+        note: optionalText(p.note, 'note', 1000),
+        billingAddress: p.billingAddress === undefined ? order.billingAddress ?? '' : optionalText(p.billingAddress, 'billing address', 2000),
+        ...shippingAddressFields(order, shippingAddress),
+        ...saleCurrency({ currency: order.currency, usdRate: order.usdRate, rateDate: order.rateDate, rateReference: order.rateReference, ...p }, c.now.slice(0, 10)),
+        lines: quoteLines(c, p.lines),
+      })
     }
     case 'so.taxEvidence': {
       allow(c, ['manager', 'sales'])
@@ -88,8 +95,7 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       if (p.resaleCertificate !== undefined) {
         const certificate = p.resaleCertificate
         const jurisdiction = taxJurisdiction(certificate?.jurisdiction, 'Certificate jurisdiction')
-        const expiresOn = date(certificate?.expiresOn, 'Certificate expiry')
-        if (new Date(`${expiresOn}T00:00:00Z`).toISOString().slice(0, 10) !== expiresOn) fail('INPUT', 'Certificate expiry must be a valid calendar date.')
+        const expiresOn = deliveryDate(certificate?.expiresOn, 'Certificate expiry')
         changes.resaleCertificate = { jurisdiction, expiresOn, evidence: attach(c, certificate.evidence), attachedAt: c.now, attachedBy: c.actor.id }
       }
       return bump(order, changes)

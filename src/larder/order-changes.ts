@@ -8,7 +8,7 @@ import { fail } from './problem'
 import { allow, approver } from './roles'
 import { gate, policyFor } from './approval-policy'
 import { orderMargin } from './margin'
-import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise } from './sales-schedules'
+import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, shippingAddressFields } from './sales-schedules'
 import { bump, fresh, get, list, newId, optionalText, row, text, type Context, type Row } from './model'
 
 export function trimOrderReservations(c: Context, order: Row) {
@@ -98,7 +98,7 @@ export function orderChanges(c: Context, type: string, p: any): Row | undefined 
   if (below && below.policy.signatures > 1 && p.override === undefined) fail('APPROVAL_REQUIRED', 'This amendment leaves the order below the owner\'s margin floor, which needs two signatures. An amendment preview binds the exact records, so only the owner can approve it, with an override naming the accountable person.', { marginPercent: below.value === null ? null : format(below.value) })
   const signed = below ? gate(c, { category: 'margin', subjectKind: 'orderChanges', subject: preview, measure: () => orderMargin(c.s, lines, order.usdRate ?? '1'), permitted: ['manager'], preparedBy: preview.createdBy, p }) : null
   if (signed && 'pending' in signed) fail('APPROVAL_REQUIRED', 'This amendment needs the owner\'s override naming the accountable person.')
-  bump(order, { lines: structuredClone(lines), billingAddress: preview.after.billingAddress, shippingAddress: preview.after.shippingAddress,
+  bump(order, { lines: structuredClone(lines), billingAddress: preview.after.billingAddress, ...shippingAddressFields(order, preview.after.shippingAddress),
     promiseDate: preview.after.promiseDate, status: preview.after.status, commercialRevision: (order.commercialRevision ?? 1) + 1 })
   trimOrderReservations(c, order)
   const history = { changeId: preview.id, kind: 'approved amendment', reason: preview.reason, customerApproval: preview.customerApproval,

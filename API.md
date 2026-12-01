@@ -302,7 +302,7 @@ The `production` and `engineer` roles author routings; `production` and `operato
 
 ## Reviewed sales amendments (DEMAND-002)
 
-`so.quote` accepts optional plain-text `billingAddress` and `shippingAddress` (at most 2000 characters). Changing the shipping address clears the recorded ship-to jurisdiction.
+`so.quote` accepts optional plain-text `billingAddress` and `shippingAddress` (at most 2000 characters). A change to the shipping address on a quote or in an approved amendment clears the recorded ship-to jurisdiction.
 
 On a quote, `so.taxEvidence` saves the ship-to jurisdiction, attaches a resale
 certificate, or records both together. Jurisdictions are two-letter US state or DC

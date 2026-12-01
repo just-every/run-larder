@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "1a945cec28e560191c3a5623c6bd84fe1faad830728755ad33541bef4cc2a639",
+      "sha256": "07c113d2b13a3be402b323c85f4928d70ff1e9025c18eab3cb0afac2bb2edc15",
       "executable": false
     },
     "base-copies.json": {
@@ -2161,7 +2161,7 @@
       "executable": false
     },
     "src/larder/order-changes.ts": {
-      "sha256": "5872c2b4714ab6a5211a17761f73e1e01f4e34949f56ce9c14ff2cdc8d6d6883",
+      "sha256": "3efbb0129c6d261003a94f7d11cd79b77742f9542d094c8bf48bc752c6df95a6",
       "executable": false
     },
     "src/larder/order-ranking.ts": {
@@ -2269,7 +2269,7 @@
       "executable": false
     },
     "src/larder/sales-schedules.ts": {
-      "sha256": "05ae25a498c18b85a661d77fd81e83f338b1686d176e035be29ad15f38c3d6ca",
+      "sha256": "bb0596514d3acc9dbb513cc51cce0f58f82ccff8a9425f96c3d78aac31d5807b",
       "executable": false
     },
     "src/larder/sales-terms.ts": {
@@ -2277,7 +2277,7 @@
       "executable": false
     },
     "src/larder/sales.ts": {
-      "sha256": "0664e34e9deaa6ece4250b583dc9f81b8cb09bb2268df7086f1216b870d3f537",
+      "sha256": "d4db1f249b05c2ef2d0735f0a3f8829b822c5051b4826ab5e173001b4b6f7490",
       "executable": false
     },
     "src/larder/scan.ts": {
@@ -5317,7 +5317,7 @@
       "executable": false
     },
     "tests/api/resale-certificates.test.mjs": {
-      "sha256": "96cb501845e5cb24d3f3e657bc54525d4c653cc3a1ef3a27d189829e329ad4a6",
+      "sha256": "891822f5611b5a87e182f3e1e7107314451165534adb65321e97015d4cbfb250",
       "executable": false
     },
     "tests/api/resource-fixture.mjs": {

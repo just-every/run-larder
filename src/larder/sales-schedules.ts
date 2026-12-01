@@ -6,11 +6,18 @@ import { fail } from './problem'
 import { date, type Row, type State } from './model'
 
 export type Delivery = { quantity: string; date: string }
-export function deliveryDate(value: unknown): string {
-  const day = date(value, 'delivery date')
-  if (new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) fail('INPUT', 'Use a real calendar date.')
+export function deliveryDate(value: unknown, label = 'delivery date'): string {
+  const day = date(value, label)
+  if (new Date(day + 'T00:00:00Z').toISOString().slice(0, 10) !== day) fail('INPUT', 'Use a real calendar date.', { field: label })
   return day
 }
+
+export function shippingAddressFields(order: Row, shippingAddress: string) {
+  return order.shipToJurisdiction && shippingAddress !== (order.shippingAddress ?? '')
+    ? { shippingAddress, shipToJurisdiction: null }
+    : { shippingAddress }
+}
+
 export function deliveries(order: Row, line: any): Delivery[] {
   return Array.isArray(line.schedules) ? structuredClone(line.schedules) : open(line) > 0n ? [{ quantity: format(open(line)), date: order.promiseDate }] : []
 }
