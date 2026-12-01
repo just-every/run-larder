@@ -312,15 +312,22 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   const a = await batch(bad, '4', 'RECALL-A'), b = await batch(bad, '4', 'RECALL-B')
   const safeWork = await batch(clean, '2', 'RECALL-SAFE'), wip = await batch(bad, '2', 'WIP')
   const s0 = await h.state(), lot = code => s0.lots.find(l => l.code === code)
-  const ship = async (customerName, lotId, quantity, locationId = location.id) => {
+  const safeLotId = lot('RECALL-SAFE').id
+  await h.command('transfer.create', { itemId: product.id, lotId: safeLotId, fromLocationId: safeLocation.id, toLocationId: location.id, quantity: '1', reason: 'Include a clean batch in a mixed shipment' })
+  const ship = async (customerName, lotId, quantity, locationId = location.id, mixed = false) => {
     const customer = await h.command('party.save', { name: customerName, kind: 'customer' })
-    let order = await h.command('so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity, unitPrice: '10' }] })
+    let order = await h.command('so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity: mixed ? String(Number(quantity) + 1) : quantity, unitPrice: '10' }] })
     order = await h.command('so.confirm', { orderId: order.id, version: order.version })
-    let sh = await h.command('shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId, lotId, quantity }] })
+    const pick = { lineId: order.lines[0].id, locationId, lotId, quantity }
+    let sh = await h.command('shipment.pick', { orderId: order.id, lines: mixed ? [{ ...pick, lotId: safeLotId, quantity: '1' }, pick] : [pick] })
     sh = await h.command('shipment.pack', { shipmentId: sh.id, version: sh.version, packages: 1 })
     return { customer, order, shipment: await h.command('shipment.ship', { shipmentId: sh.id, version: sh.version, carrier: 'Collection' }) }
   }
-  const first = await ship('Recall buyer A', lot('RECALL-A').id, '2'), second = await ship('Recall buyer B', lot('RECALL-B').id, '1')
+  const first = await ship('Recall buyer A', lot('RECALL-A').id, '2', location.id, true), second = await ship('Recall buyer B', lot('RECALL-B').id, '1')
+  const returnedLine = { orderId: first.order.id, lineId: first.order.lines[0].id }
+  const recallMovementId = first.shipment.lines.find(line => line.lotId === lot('RECALL-A').id).movementIds[0]
+  const safeMovementId = first.shipment.lines.find(line => line.lotId === safeLotId).movementIds[0]
+  const unrelatedReturn = await warehouse.run('return.receive', { ...returnedLine, shipmentMovementId: safeMovementId, quantity: '0.25', locationId: returnLocation.id, disposition: 'quarantine', reason: 'Clean lot returned from the mixed shipment' })
   // A prepared shipment must not escape a hold placed after packing.
   let pending = await h.command('so.quote', { customerId: second.customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity: '1', unitPrice: '10' }] })
   pending = await h.command('so.confirm', { orderId: pending.id, version: pending.version })
@@ -340,13 +347,15 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   assert.deepEqual(await manager.run('recall.open', input, { commandId: id }), r)
   assert.equal(r.ownerId, manager.id); assert.equal(r.ownerName, 'recall-manager')
   assert.deepEqual([...r.lotIds].sort(), [bad, lot('RECALL-A').id, lot('RECALL-B').id].sort())
+  assert.ok(!r.expansions[0].trace.rows.some(row => row.documentId === unrelatedReturn.id))
+  assert.ok(r.expansions[0].trace.rows.some(row => row.documentId === priorReturn.id && row.basis === 'recorded shipment-return allocation'))
   assert.ok(r.workOrderIds.includes(wip.id)); assert.ok(!r.workOrderIds.includes(safeWork.id))
   assert.deepEqual(r.held.map(x => x.quantity).sort(), ['2', '2', '3'])
   assert.ok(r.unreserved.some(x => x.demandId === pending.id && x.quantity === '1'))
   let s = await h.invariant()
   assert.deepEqual(s.movements.slice(0, before.movements.length), before.movements)
   assert.equal(s.positions.filter(p => r.lotIds.includes(p.lotId) && p.status === 'available').length, 0)
-  assert.equal(s.positions.find(p => p.lotId === lot('RECALL-SAFE').id).quantity, '2')
+  assert.equal(s.positions.find(p => p.lotId === safeLotId && p.locationId === safeLocation.id).quantity, '1')
   const gate = s.dispatch.find(d => d.workOrderId === wip.id).gates.find(g => g.code === 'RECALL_HOLD')
   assert.match(gate.message, new RegExp(r.reference)); assert.match(gate.message, /owner recall-manager/)
   let current = s.workOrders.find(w => w.id === wip.id)
@@ -378,8 +387,9 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   assert.equal(r.expansions.length, 2); assert.equal(r.held.length, 3)
   // Independent batches remain usable, even for the same SKU and location.
   const unaffected = await ship('Unaffected buyer', lot('RECALL-SAFE').id, '1', safeLocation.id)
-  await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'restock', reason: 'Recalled return must remain held' }, { error: 'RECALL_HOLD' })
-  const returned = await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: returnLocation.id, disposition: 'quarantine', reason: 'Physical recall return recorded' })
+  await warehouse.run('return.receive', { ...returnedLine, quantity: '1', locationId: location.id, disposition: 'quarantine', reason: 'No verified shipment lot' }, { error: 'RETURN_SOURCE' })
+  await warehouse.run('return.receive', { ...returnedLine, shipmentMovementId: recallMovementId, quantity: '1', locationId: location.id, disposition: 'restock', reason: 'Recalled return must remain held' }, { error: 'RECALL_HOLD' })
+  const returned = await warehouse.run('return.receive', { ...returnedLine, shipmentMovementId: recallMovementId, quantity: '1', locationId: returnLocation.id, disposition: 'quarantine', reason: 'Physical recall return recorded' })
   const path = `/api/larder/recalls/${r.id}.json`
   const loadPack = async () => (await h.request(path)).json()
   const initial = await loadPack()
@@ -427,7 +437,7 @@ test('TRACE-006 reconcile two customer shipments from one recalled ingredient, p
   await quality.run('recall.destroy', action({ ...report, quantity: '1.01' }), { error: 'RECALL_QUANTITY' })
   r = await quality.run('recall.destroy', action(report))
   assert.equal((await h.invariant()).movements.length, beforeDisposal.movements.length + 1)
-  await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'quarantine', reason: 'Already documented as destroyed' }, { error: 'RETURN_SOURCE' })
+  await warehouse.run('return.receive', { ...returnedLine, shipmentMovementId: recallMovementId, quantity: '1', locationId: location.id, disposition: 'quarantine', reason: 'Already documented as destroyed' }, { error: 'RETURN_SOURCE' })
   await h.command('movement.reverse', { documentKind: 'returns', documentId: returned.id, reason: 'Try reverting disposed units' }, { error: 'RECALL_HOLD' })
 
   const pack = await loadPack()

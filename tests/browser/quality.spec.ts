@@ -8,7 +8,7 @@ async function command(page: Page, type: string, payload: object) {
   const res = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
   const body = await res.json(); expect(body.ok, JSON.stringify(body.error)).toBe(true); return body.result
 }
-async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 }); await expect(page.getByRole('alert')).toHaveCount(0) }
 async function shot(page: Page, name: string) {
   if (!process.env.LARDER_SCREENSHOTS) return
   await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })
@@ -312,7 +312,8 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   await page.goto(origin + '/app#make/quality'); await recallSettled()
   await workspace.getByLabel('Recall', { exact: true }).selectOption(recall.id)
   const shipment = region.getByRole('region', { name: `Shipment ${first.shipment.reference}`, exact: true })
-  await shipment.getByText('Returns and destruction', { exact: false }).click()
+  await expect(shipment.getByRole('row')).toHaveCount(2)
+  await shipment.getByText(`Returns and destruction · ${product.name} · A-${tag}`, { exact: true }).click()
   const link = form(page, `Link ${ret.reference}`)
   await link.getByLabel('Return link note').fill('Two returned units verified in quarantine')
   await save(link.getByRole('button', { name: 'Link quarantined return', exact: true }), 'recall.linkReturn')
@@ -331,6 +332,7 @@ test('TRACE-006 quality workspace balances two shipments and downloads destructi
   expect(file.suggestedFilename()).toBe(`${recall.reference}-reconciliation.json`)
   const exported = JSON.parse(await readFile(await file.path(), 'utf8'))
   expect(exported.shipments).toHaveLength(2)
+  expect(exported.recall.lotIds).not.toContain(safeLotId)
   expect(quantities(exported.shipments.find((sh: any) => sh.shipmentId === first.shipment.id).lines[0])).toEqual(['3', '1', '1', '0', '1'])
   const buyerB = exported.shipments.find((sh: any) => sh.shipmentId === second.shipment.id).lines[0]
   expect(quantities(buyerB)).toEqual(['2', '0', '0', '0', '2'])

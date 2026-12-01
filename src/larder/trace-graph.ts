@@ -63,7 +63,7 @@ export function traceGraph(s: State) {
   }
   for (const r of s.returns) for (const source of r.sources ?? []) {
     const m = s.movements.find(m => m.id === source.shipmentMovementId)
-    if (m) link(`return:${source.returnMovementId}`, doc('shipments', m.documentId), doc('returns', r.id), { ...document('returns', r.id), ...measure(r.itemId, source.quantity), date: r.createdAt, basis: 'recorded shipment-return allocation', movementId: source.returnMovementId })
+    if (m) link(`return:${source.returnMovementId}`, doc('shipments', m.documentId), doc('returns', r.id), { ...document('returns', r.id), ...measure(r.itemId, source.quantity), date: r.createdAt, basis: 'recorded shipment-return allocation', movementId: source.returnMovementId, originalMovementId: m.id, lotId: m.lotId })
   }
   for (const t of s.workTransfers) for (const [i, a] of t.transfers.entries()) {
     const from = doc('workOrders', a.sourceId), to = doc('workOrders', a.destinationId), w = s.workOrders.find(w => w.id === a.sourceId)!

@@ -6,9 +6,17 @@ import { traceGraph, type TraceRow } from './trace-graph'
 export function lotTrace(s: State, lotId: string, direction: unknown) {
   const selected = get(s, 'lots', lotId, 'lot'), way = oneOf(direction ?? 'upstream', ['upstream', 'downstream'] as const, 'trace direction'), g = traceGraph(s)
   const start = `lot:${selected.id}`, seen = new Set([start]), queue = [start], adjacent = new Map<string, string[]>()
-  const context = (l: TraceRow) => l.basis === 'production job reference' || l.basis.startsWith('recorded WIP responsibility')
+  const isReturnAllocation = (l: TraceRow) => l.basis === 'recorded shipment-return allocation'
+  const context = (l: TraceRow) => l.basis === 'production job reference' || l.basis.startsWith('recorded WIP responsibility') || isReturnAllocation(l)
   for (const l of g.links.filter(l => !context(l))) { const from = way === 'upstream' ? l.to : l.from, to = way === 'upstream' ? l.from : l.to; adjacent.set(from, [...(adjacent.get(from) ?? []), to]) }
   for (let i = 0; i < queue.length; i++) for (const id of adjacent.get(queue[i]) ?? []) if (!seen.has(id)) { seen.add(id); queue.push(id) }
+  // A return keeps the original lot. A shipment or return document can also
+  // contain unrelated lots, so its administrative links never extend genealogy.
+  const returnContext = (l: TraceRow) => seen.has(l.lotId ? `lot:${l.lotId}` : `untracked:${l.originalMovementId}`)
+  for (const l of g.links.filter(l => isReturnAllocation(l) && returnContext(l))) {
+    const [from, to] = way === 'upstream' ? [l.to, l.from] : [l.from, l.to]
+    if (seen.has(from)) seen.add(to)
+  }
   // Add job/WIP context without following it into unrelated output batches.
   for (const l of g.links.filter(l => l.basis === 'production job reference' && seen.has(l.to))) seen.add(l.from)
   let changed = true
@@ -21,7 +29,8 @@ export function lotTrace(s: State, lotId: string, direction: unknown) {
     const key = `${p.recordType}:${p.lotId}:${p.itemId}:${p.locationId}:${p.status}`, prior = totals.get(key)
     totals.set(key, { ...p, recordType: 'balance', id: key, quantity: format(decimal(prior?.quantity ?? '0', 'balance', { signed: true }) + decimal(p.quantity, 'movement', { signed: true })), date: '', kind: '', documentId: '', reference: '', documentKind: '', orderReference: '', reversesId: '' })
   }
-  const rows = [...g.links.filter(l => seen.has(l.from) && seen.has(l.to)), ...g.events.filter(e => seen.has(e.from)), ...physical, ...totals.values()].map(r => ({ ...r, selectedLotId: selected.id, selectedLot: selected.code, direction: way, fromLabel: g.nodes.get(r.from)?.label ?? '', toLabel: g.nodes.get(r.to)?.label ?? '', lot: s.lots.find(l => l.id === r.lotId)?.code ?? '', item: s.items.find(i => i.id === r.itemId)?.name ?? '', location: s.locations.find(l => l.id === r.locationId)?.name ?? '' }))
+  const relations = g.links.filter(l => seen.has(l.from) && seen.has(l.to) && (!isReturnAllocation(l) || returnContext(l)))
+  const rows = [...relations, ...g.events.filter(e => seen.has(e.from)), ...physical, ...totals.values()].map(r => ({ ...r, selectedLotId: selected.id, selectedLot: selected.code, direction: way, fromLabel: g.nodes.get(r.from)?.label ?? '', toLabel: g.nodes.get(r.to)?.label ?? '', lot: s.lots.find(l => l.id === r.lotId)?.code ?? '', item: s.items.find(i => i.id === r.itemId)?.name ?? '', location: s.locations.find(l => l.id === r.locationId)?.name ?? '' }))
   return { selectedLotId: selected.id, selectedLot: selected.code, direction: way, nodes, rows }
 }
 
