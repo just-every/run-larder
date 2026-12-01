@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1207,15 +1207,16 @@ Core · target · **done** · From COST-006 · Cites BASE-ROLE-001, BASE-DATA-00
 
 #### COST-007 — Custom reports and documents
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-5, D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-5, D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** Buyers save report layouts, columns, filters and permitted calculations; personalize quotes, sales-order confirmations, POs, travelers, pick lists, packing slips and invoices with branding and US addresses. CSV/PDF exports and scheduled delivery honor the viewer's role and redact restricted cost/rate fields. GOV-015 protects this capability’s costs and mixed derived values. The [operating rules](docs/contract/OPERATING-DETAILS.md#cost-007) retain the detailed bounds and record semantics.
 
 **Acceptance.**
 1. Create a margin layout and a branded PO, order confirmation and packing slip, schedule the layout to accounts, then open as warehouse; totals match source records and restricted data never appears in screen/export/email.
+2. From Orders and Make & buy, preview and print a quote and approved PO with the saved company identity, addresses and branding. Compare references, line items and totals to the source records. With costs restricted, requests to either print view are refused without disclosing prices.
 
-**Evidence.** None.
-**Gap.** Custom reports and documents workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/browser/documents.spec.ts` — “COST-007 prints branded quotes and approved purchase orders and refuses restricted prices”
+**Gap.** Quotes and approved POs have branded previews and browser printing. Report layouts and calculations, other document types, report CSV/PDF export and scheduled delivery remain open.
 
 ### Connected operations
 

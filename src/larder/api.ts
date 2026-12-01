@@ -1,6 +1,8 @@
 import { changeEventQuery } from './change-events'
 import { larderBusinessPresentation } from '../agent-door/business-settings.server'
 import { business } from './business'
+import { commercialDocument } from '../ui/commercial-document.server'
+import type { DocumentKind } from './document-kind'
 import { refuseCommercialFacts } from './commercial-classification'
 import { warehouseLogistics } from './warehouse-logistics'
 import { serviceActor, serviceKeys } from './service-keys'
@@ -316,6 +318,14 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     // GOV-001: a scoped member reads these through their scope (see scope-view.ts); the audit, archive, handoff,
     // imports and attachment doors need an unscoped person.
     const scope = scopeOf(actor), scoped = isScoped(actor), read = async <T>(compute: (s: any) => T | Promise<T>) => scopedRead(await load(env.DB), scope, compute)
+    const document = /^\/documents\/(quote|purchase-order)\/([-0-9a-f]{36})$/.exec(path)
+    if (document) {
+      if (scope.costs) forbidden('This document contains prices your account is restricted from.')
+      const all = await load(env.DB), { state, hidden } = visibleState(all, scope)
+      refuseHidden(document[2], hidden)
+      const displayName = await larderBusinessPresentation(env).resolve('display_name', '')
+      return commercialDocument(state, document[1] as DocumentKind, document[2], typeof displayName === 'string' ? displayName : '', actor.role === 'owner')
+    }
     if (scoped && (path.startsWith('/audit') || path.startsWith('/archive') || path.startsWith('/handoffs/') || path.startsWith('/imports/'))) forbidden('This download needs an unscoped owner or manager.')
     const sourcePath = /^\/costing\/explanations\/([^/]+)\/sources\/([^/]+)$/.exec(path)
     if (sourcePath) {

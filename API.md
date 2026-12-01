@@ -1212,6 +1212,18 @@ Customer and supplier `party.save` uses separate `ein` and legacy `abn` fields.
 Existing Australian and imported tax identities are retained without reclassification.
 An omitted field does not reinterpret an ABN as an EIN.
 
+### Branded quotes and purchase orders
+
+The owner can set an optional six-digit hex `documentColor` through
+`business.save` or the Document accent color field in US business settings.
+`GET /api/larder/documents/quote/<id>` and
+`GET /api/larder/documents/purchase-order/<id>` return browser-printable HTML
+using the saved company identity, addresses and line items. The views are for
+unconfirmed quotes and approved purchase orders, including confirmed and
+received orders. Draft and canceled POs return `404`. The current native
+session and location scope govern each request. Members with restricted
+costs receive `403` without a price, line amount or total.
+
 
 ### Versioned AUD archive migration
 

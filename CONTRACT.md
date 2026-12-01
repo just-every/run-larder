@@ -988,6 +988,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 **Acceptance.**
 1. Create a margin layout and a branded PO, order confirmation and packing slip, schedule the layout to accounts, then open as warehouse; totals match source records and restricted data never appears in screen/export/email.
+2. From Orders and Make & buy, preview and print a quote and approved PO with the saved company identity, addresses and branding. Compare references, line items and totals to the source records. With costs restricted, requests to either print view are refused without disclosing prices.
 
 ### Connected operations
 
@@ -1971,8 +1972,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2068,7 +2069,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `COST-005` | Inventory valuation and close controls | target | partial | `src/larder/stock.ts`; `src/larder/handoff.ts`; `tests/api/flows.test.mjs` | Weighted-average cost and valued movements/CSV corrections ship; FIFO, close locks and live-ledger tie-out are absent. |
 | `COST-006` | Production and supplier performance | target | done | `tests/api/flows.test.mjs` — “COST-006 COST-008 filtered performance retains denominators and missing clocks, receipt rejects and in-app scheduled snapshots”; `tests/browser/journey.spec.ts` — “COST reports retain shipment margins, job source drills and missing performance evidence at 1440/390” |  |
 | `COST-008` | Session-bound report snapshots | target | done | `tests/api/flows.test.mjs` — “COST-006 COST-008 filtered performance retains denominators and missing clocks, receipt rejects and in-app scheduled snapshots”; `tests/browser/journey.spec.ts` — “COST reports retain shipment margins, job source drills and missing performance evidence at 1440/390” |  |
-| `COST-007` | Custom reports and documents | target | missing |  | Custom reports and documents workflow and its acceptance journey are not implemented. |
+| `COST-007` | Custom reports and documents | target | partial | `tests/browser/documents.spec.ts` — “COST-007 prints branded quotes and approved purchase orders and refuses restricted prices” | Quotes and approved POs have branded previews and browser printing. Report layouts and calculations, other document types, report CSV/PDF export and scheduled delivery remain open. |
 | `CONN-001` | QuickBooks Online live sync | target | missing |  | QuickBooks Online live sync workflow and its acceptance journey are not implemented. |
 | `CONN-002` | Xero live sync | target | missing |  | Xero live sync workflow and its acceptance journey are not implemented. |
 | `CONN-003` | Shopify orders and stock | target | missing |  | Shopify orders and stock workflow and its acceptance journey are not implemented. |
