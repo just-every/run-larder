@@ -175,18 +175,22 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
-  const previous = await saved(env.DB, commandId, digest, actor)
-  if (previous) {
-    // A recorded outcome that names a location the member has since lost stays closed to them.
+  const respondSaved = async (previous: { result: unknown }) => {
+    // A recorded outcome stays within the caller's current role and location reach.
+    const scope = scopeOf(actor)
     if (type.startsWith('inventory.backtest.')) {
       if (actor.role !== 'owner' && !inventoryBacktestRoles.some(role => role === actor.role)) forbidden()
-      const scope = scopeOf(actor)
+      const guard = authority(actor)
+      const live = await env.DB.prepare(`SELECT CASE WHEN (${guard.sql}) THEN 1 ELSE 0 END AS ok`).bind(...guard.params).first<{ ok: number }>()
+      if (live?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
       if (scope.locations !== null) refuseHidden(previous.result, visibleState(await load(env.DB), scope).hidden)
-      return respond(previous)
+    } else if (scope.locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scope))) {
+      forbidden('This outcome involves a location outside your location scope.')
     }
-    if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     return respond(previous)
   }
+  const previous = await saved(env.DB, commandId, digest, actor)
+  if (previous) return respondSaved(previous)
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
     const custody=await env.DB.prepare(`SELECT CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END AS empty`).first<{empty:number}>()
     if(custody?.empty!==1)fail('AGENT_CUSTODY','Retained agent decisions, approvals or outcomes require a client-scoped custody/redaction mapping before erasure can complete.')
@@ -253,7 +257,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     }
     catch (error) {
       const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return respond(replay)
+      if (replay) return respondSaved(replay)
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
       // Native membership changes do not bump the domain version. Recompute
       // the event as a review proposal if its delegated authorizer was revoked.

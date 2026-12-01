@@ -53,6 +53,7 @@ test('AGENT-007 compare purchased batch fill and value, then approve a scheduled
     await form.getByLabel('Second batch size', { exact: true }).fill('5')
     await act(page, form.getByRole('button', { name: 'Compare batch sizes', exact: true }))
     const review = page.locator('section.card').filter({ has: page.getByRole('heading', { name: `Batch comparison · ${name}`, exact: true }) })
+    await expect(review.getByRole('columnheader', { name: 'Order-day fill rate' })).toBeVisible()
     const batches = review.locator('tbody tr')
     await expect(batches.nth(0).locator('td').nth(1)).toHaveText(/^0%/)
     await expect(batches.nth(0)).toContainText('$40.00')

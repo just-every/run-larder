@@ -1941,7 +1941,7 @@ Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE
 1. Backtest two policies on actual demand/receipts, review service/cash outcomes, approve one for next month and inspect observed results without modifying past forecasts.
 
 **Evidence.** `tests/api/inventory.test.mjs` — “AGENT-007 backtest two purchased batches on fixed demand and lead times, approve a future revision and preserve past forecasts”; `tests/browser/inventory.spec.ts` — “AGENT-007 compare purchased batch fill and value, then approve a scheduled revision at 1440/390”
-**Gap.** The native planner screen compares two batch sizes for one purchased SKU using dispatched demand and accepted receipt lead times. Independent approval schedules the selected revision and retains the comparison and past forecasts. Agent policy calls, forecast-error and yield recommendations, and observed post-adoption results remain open.
+**Gap.** The native planner screen compares two batch sizes for one purchased SKU using dispatched demand and accepted receipt lead times. Independent approval schedules the selected revision and retains the comparison and past forecasts. Retained source links enforce location scope on saved comparisons and survive archive restore. Agent policy calls, forecast-error and yield recommendations, and observed post-adoption results remain open.
 
 #### AGENT-008 — Recall and quality investigation
 

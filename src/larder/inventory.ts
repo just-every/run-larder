@@ -19,6 +19,8 @@ export function currentInventoryPolicy(s: State, itemId: string, locationId: str
 }
 function active(c: Context, id: string) {
   const policy = get(c.s, 'inventoryPolicies', id, 'inventory policy'), on = c.now.slice(0, 10)
+  const scope = scopeOf(c.actor)
+  if (policy.backtestId && scope.locations !== null) refuseHidden(policy.id, visibleState(c.s, scope).hidden)
   if (currentInventoryPolicy(c.s, policy.itemId, policy.locationId, on)?.id !== policy.id) fail('POLICY_EFFECTIVE', 'Choose the current effective policy for this item and location.')
   inventoryPolicyFields(c.s, policy)
   return policy
@@ -49,8 +51,10 @@ export function inventory(c: Context, type: string, p: any): Row | undefined {
   if (type === 'inventory.backtest.preview') {
     allow(c, inventoryBacktestRoles)
     const current = currentInventoryPolicy(c.s, p.itemId, p.locationId, c.now.slice(0, 10))
-    const preview = compareInventoryBatches(c, p, current)
-    const latest = latestPolicy(c.s, preview.itemId, preview.locationId)
+    const latest = latestPolicy(c.s, p.itemId, p.locationId)
+    const hidden = visibleState(c.s, scopeOf(c.actor)).hidden
+    refuseHidden(latest?.id, hidden)
+    const preview = compareInventoryBatches(c, p, current, hidden)
     return row(c, 'inventoryBacktests', { ...preview, status: 'preview', stateVersion: c.s.version + 1, preparedBy: c.actor.id, previousId: latest?.id ?? null })
   }
   if (type === 'inventory.backtest.approve') {
@@ -62,7 +66,8 @@ export function inventory(c: Context, type: string, p: any): Row | undefined {
     approver(c, inventoryBacktestRoles, review.preparedBy)
     if (review.status !== 'preview') fail('STATE', 'Only a backtest awaiting approval can schedule a revision.')
     if (review.stateVersion !== c.s.version || review.asOf !== c.now.slice(0, 10)) fail('STALE', 'Records or the UTC day changed. Run a fresh backtest.')
-    const selected = review.alternatives.find((entry: { batchSize: string }) => entry.batchSize === p.batchSize)
+    const batchSize = format(decimal(p.batchSize, 'reviewed batch size', { positive: true }))
+    const selected = review.alternatives.find((entry: { batchSize: string }) => entry.batchSize === batchSize)
     if (!selected) fail('INPUT', 'Choose one of the two reviewed batch sizes.')
     const effectiveOn = date(p.effectiveOn, 'effective date')
     if (effectiveOn <= review.asOf) fail('INPUT', 'Choose a future UTC effective date.')

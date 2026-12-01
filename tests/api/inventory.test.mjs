@@ -12,12 +12,14 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
   const agent = await h.person('batch-agent@example.test', 'agent')
   const settings = await h.command('location.save', { name: 'Batch policy settings' })
   const bin = await h.command('location.save', { name: 'Purchased inventory bin' })
+  const feeder = await h.command('location.save', { name: 'Feeder stockroom' })
   const item = await h.command('item.save', { sku: 'CASTING', name: 'Purchased casting', kind: 'buy', baseUnit: 'each', standardCost: '10',
     catalogLocations: [{ locationId: settings.id, defaultBin: bin.id, reorderPoint: '0', maxStock: '2' }] })
   const supplier = await h.command('party.save', { name: 'Foundry supplier', kind: 'supplier' })
   const customer = await h.command('party.save', { name: 'Foundry customer', kind: 'customer' })
-  await h.command('opening.record', { locationId: bin.id, countedOn: on(1), countedBy: 'Olive', valuationBasis: 'owner-estimate', evidence: evidence(),
+  await h.command('opening.record', { locationId: feeder.id, countedOn: on(1), countedBy: 'Olive', valuationBasis: 'owner-estimate', evidence: evidence(),
     lines: [{ itemId: item.id, quantity: '4', unitCost: '10' }] })
+  await h.command('transfer.create', { itemId: item.id, fromLocationId: feeder.id, toLocationId: bin.id, quantity: '4', reason: 'Stock the replenishment bin' })
   const old = await planner.run('inventory.policy', { itemId: item.id, locationId: settings.id, mode: 'make-to-stock', effectiveOn: on(1), batchSize: '2', orderMultiple: '1', reason: 'Original stock batch' })
   await planner.run('forecast.import', { stateVersion: (await h.state()).version, reason: 'Historical planning forecast',
     file: { name: 'forecast.csv', content: 'sku,week,quantity,seasonality\nCASTING,2026-06-01,20,1\n' } })
@@ -26,7 +28,7 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
     return h.command('po.approve', { poId: po.id, version: po.version })
   }
   async function receive(po) {
-    await h.command('receipt.create', { poId: po.id, supplierReference: po.reference, lines: [{ lineId: po.lines[0].id, locationId: bin.id, quantity: '8' }] })
+    return h.command('receipt.create', { poId: po.id, supplierReference: po.reference, lines: [{ lineId: po.lines[0].id, locationId: bin.id, quantity: '8' }] })
   }
   async function ship(quantity, date) {
     const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: date, lines: [{ itemId: item.id, quantity }] })
@@ -41,6 +43,10 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
     const date = on(index + 2)
     await h.advanceClock(date + 'T12:00:00.000Z')
     if (index === 0) { await receive(first); second = await purchase(on(4)) }
+    if (index === 1) {
+      const wrongReceipt = await receive(await purchase(date))
+      await h.command('movement.reverse', { documentKind: 'receipts', documentId: wrongReceipt.id, reason: 'Correct receipt entered in error' })
+    }
     if (index === 2) await receive(second)
     await ship(quantity, date)
   }
@@ -49,9 +55,12 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
   await agent.run('inventory.backtest.preview', input, { error: 'FORBIDDEN' })
   await planner.run('inventory.backtest.preview', { ...input, from: on(3), through: on(3) }, { error: 'HISTORY' })
   const scoped = await h.person('batch-scoped@example.test', 'planner')
-  await h.command('member.scope', { operatorId: scoped.id, locations: [settings.id], reason: 'Settings only' })
+  await h.command('member.scope', { operatorId: scoped.id, locations: [settings.id, bin.id], reason: 'Exclude the opening stock transfer source' })
   await scoped.run('inventory.backtest.preview', input, { error: 'FORBIDDEN' })
-  const stale = await planner.run('inventory.backtest.preview', input)
+  await h.command('member.scope', { operatorId: scoped.id, costsRestricted: true, reason: 'Cost access removed' })
+  await scoped.run('inventory.backtest.preview', input, { error: 'FORBIDDEN' })
+  const previewCommandId = crypto.randomUUID()
+  const stale = await planner.run('inventory.backtest.preview', input, { commandId: previewCommandId })
   const review = await planner.run('inventory.backtest.preview', input)
   assert.equal(review.openingOnHand, '4')
   assert.equal(review.demandUnits, '13')
@@ -60,21 +69,36 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
     { batchSize: '2', filledOrders: 3, filledUnits: '10', ordersPlaced: 3, orderFillPercent: '60', averageOnHand: '0.6', averageInventoryValue: '6' },
     { batchSize: '5', filledOrders: 4, filledUnits: '12', ordersPlaced: 2, orderFillPercent: '80', averageOnHand: '0.8', averageInventoryValue: '8' },
   ])
-  const choice = { backtestId: review.id, version: review.version, batchSize: '5', effectiveOn: '2026-07-01', reason: 'Accept higher inventory for improved service' }
+  const choice = { backtestId: review.id, version: review.version, batchSize: '5.000', effectiveOn: '2026-07-01', reason: 'Accept higher inventory for improved service' }
   await manager.run('inventory.backtest.approve', { ...choice, backtestId: stale.id, version: stale.version }, { error: 'STALE' })
   await planner.run('inventory.backtest.approve', choice, { error: 'FORBIDDEN' })
   await manager.run('inventory.backtest.approve', { ...choice, effectiveOn: on(6) }, { error: 'INPUT' })
+  await manager.run('inventory.backtest.approve', { ...choice, effectiveOn: '2026-06-31' }, { error: 'INPUT' })
   await manager.run('inventory.backtest.approve', { ...choice, batchSize: '7' }, { error: 'INPUT' })
+  await scoped.run('inventory.backtest.approve', choice, { error: 'FORBIDDEN' })
   const commandId = crypto.randomUUID()
   const approved = await manager.run('inventory.backtest.approve', choice, { commandId })
   assert.deepEqual(await manager.run('inventory.backtest.approve', choice, { commandId }), approved)
   assert.equal(approved.approvedBy, manager.id)
+  assert.equal(approved.selectedBatchSize, '5')
+  const restricted = (await h.state(scoped.cookie)).inventoryBacktests.find(r => r.id === review.id)
+  assert.equal(restricted.standardCost, 'restricted')
+  assert.equal(restricted.alternatives[1].averageInventoryValue, 'restricted')
   const plan = policyId => planner.run('inventory.preview', { policyId, orderIds: [], reason: 'Check effectivity' })
   assert.equal((await plan(old.id)).preview.settings.batchSize, '2')
   await planner.run('inventory.preview', { policyId: approved.policyId, orderIds: [], reason: 'Before effectivity' }, { error: 'POLICY_EFFECTIVE' })
   await h.advanceClock('2026-07-01T00:00:00.000Z')
   assert.equal((await plan(approved.policyId)).preview.settings.batchSize, '5')
   await planner.run('inventory.preview', { policyId: old.id, orderIds: [], reason: 'Superseded policy' }, { error: 'POLICY_EFFECTIVE' })
+  for (const person of [planner, manager]) {
+    await h.command('member.scope', { operatorId: person.id, locations: [settings.id, bin.id], reason: 'Remove the transfer source from scope' })
+    const scopedState = await h.state(person.cookie)
+    assert.deepEqual(scopedState.inventoryBacktests, [])
+    assert.equal(scopedState.inventoryPolicies.some(p => p.id === approved.policyId), false)
+  }
+  await planner.run('inventory.backtest.preview', input, { commandId: previewCommandId, error: 'FORBIDDEN' })
+  await manager.run('inventory.backtest.approve', choice, { commandId, error: 'FORBIDDEN' })
+  await planner.run('inventory.preview', { policyId: approved.policyId, orderIds: [], reason: 'Previously visible policy' }, { error: 'FORBIDDEN' })
   const after = await h.invariant()
   assert.deepEqual(after.forecasts, before.forecasts)
   assert.deepEqual(after.movements, before.movements)
@@ -84,12 +108,20 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
   assert.deepEqual([revision.previousId, revision.backtestId, revision.effectiveOn], [old.id, review.id, choice.effectiveOn])
   const archive = await (await h.request('/api/larder/archive')).json()
   const restored = await installation(); t.after(() => restored.close())
+  assert.deepEqual((await restored.state()).inventoryBacktests, [])
+  await restored.command('inventory.backtest.approve', choice, { error: 'NOT_FOUND' })
+  const csv = await (await h.request('/api/larder/archive.csv')).text()
+  const comparisons = [...csv.matchAll(/^"records\.inventoryBacktests","\d+","((?:[^"]|"")*)"\r?$/gm)]
+    .map(match => JSON.parse(match[1].replaceAll('""', '"')))
+  assert.deepEqual(comparisons, archive.records.inventoryBacktests)
   const restoredResponse = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
   assert.equal(restoredResponse.status, 200, await restoredResponse.text())
   const restoredState = await restored.state()
   assert.deepEqual(restoredState.inventoryBacktests, after.inventoryBacktests)
   assert.deepEqual(restoredState.inventoryPolicies, after.inventoryPolicies)
   assert.deepEqual(restoredState.forecasts, before.forecasts)
+  const restoredArchive = await (await restored.request('/api/larder/archive')).json()
+  assert.deepEqual(restoredArchive.commands.filter(c => c.type.startsWith('inventory.backtest.')), archive.commands.filter(c => c.type.startsWith('inventory.backtest.')))
 })
 
 test('DEMAND-004 stock/order/assembly policies, catalog location settings, reviewed common stock and exact customer-pegged batches', async t => {

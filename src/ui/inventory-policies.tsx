@@ -71,7 +71,7 @@ function BacktestView({ larder, review, authorized, today }: { larder: Larder; r
   const alternatives: { batchSize: string; filledOrders: number; orderFillPercent: string; averageOnHand: string; averageInventoryValue: string | null }[] = review.alternatives
   return <Card title={`Batch comparison · ${itemName(s, review.itemId)}`}>
     <p>{locationName(s, review.poolLocationId)} · {day(review.from)} to {day(review.through)} · {qty(review.demandOrders)} order-days · {qty(review.demandUnits)} units of dispatched demand</p>
-    <Table head={['Batch size', 'Order fill rate', 'Average on-hand units', 'Average inventory value']} numeric={[0, 1, 2, 3]}>
+    <Table head={['Batch size', 'Order-day fill rate', 'Average on-hand units', 'Average inventory value']} numeric={[0, 1, 2, 3]}>
       {alternatives.map(batch => <tr key={batch.batchSize}>
         <td>{qty(batch.batchSize)}</td>
         <td>{qty(batch.orderFillPercent)}%<small>{qty(batch.filledOrders)} of {qty(review.demandOrders)} order-days filled in full</small></td>
@@ -79,7 +79,7 @@ function BacktestView({ larder, review, authorized, today }: { larder: Larder; r
         <td>{batch.averageInventoryValue === null ? 'Standard cost unavailable' : money(batch.averageInventoryValue)}</td>
       </tr>)}
     </Table>
-    <p className="muted">The replay counts each order’s daily dispatched demand once. Unshipped demand is excluded. Value uses end-of-day inventory at the recorded standard unit cost.</p>
+    <p className="muted">The replay counts each order’s daily dispatched demand once. It drops any simulated shortfall at the end of the day. Value uses daily closing inventory at the current standard unit cost.</p>
     <details>
       <summary>History and policy settings</summary>
       <p>Opening stock {qty(review.openingOnHand)} · reorder point {qty(review.reorderPoint)} · protected floor {qty(review.floor)} · target {qty(review.target)} · order multiple {qty(review.orderMultiple)}</p>
