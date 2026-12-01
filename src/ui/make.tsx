@@ -134,8 +134,9 @@ function SupplierReplies({ larder, po, open }: { larder: Larder; po: Rec; open: 
       <Field label="Original reply file (optional)" name="replyFile" type="file" required={false} />
     </Form>}
     {replies.map(reply => {
-      const stale = reply.stateVersion !== s.version || reply.asOf !== new Date().toISOString().slice(0, 10)
+      const stale = reply.refreshRequired || reply.poVersion !== po.version || reply.stateVersion !== s.version || reply.asOf !== new Date().toISOString().slice(0, 10)
       const pending = reply.status === 'preview'
+      const actionable = open && outstanding.some((line: Rec) => line.id === reply.lineId)
       const action = { reviewId: reply.id, version: reply.version }
       return <section key={reply.id} aria-label="Supplier reply review" className="form">
         <h3>{pending ? 'Supplier reply review' : 'Approved supplier reply'} · {itemName(s, reply.itemId)}</h3>
@@ -153,9 +154,10 @@ function SupplierReplies({ larder, po, open }: { larder: Larder; po: Rec; open: 
               <td className="num"><span>{qty(r.afterShort)} {unitOf(s, r.itemId)}</span>{r.afterLastSupplyOn && <small>Last allocated supply {day(r.afterLastSupplyOn)}</small>}</td>
             </tr>)}
           </Table>}
-        {pending && stale && <p className="warn-text">Planning inputs changed. Refresh the preview before approval.</p>}
-        {pending && open && buyer && <button type="button" className="button" disabled={busy} onClick={() => run('po.reply.refresh', action)}>Refresh reply preview</button>}
-        {pending && open && !stale && approve && <button type="button" className="button primary" disabled={busy} onClick={() => run('po.reply.approve', action)}>Approve delivery date</button>}
+        {pending && !actionable && <p>This delivery line has closed.</p>}
+        {pending && actionable && stale && <p className="warn-text">Planning inputs changed. Refresh the preview before approval.</p>}
+        {pending && actionable && buyer && <button type="button" className="button" disabled={busy} onClick={() => run('po.reply.refresh', action)}>Refresh reply preview</button>}
+        {pending && actionable && !stale && approve && <button type="button" className="button primary" disabled={busy} onClick={() => run('po.reply.approve', action)}>Approve delivery date</button>}
         {!pending && <p>Approved by {personName(s, reply.approvedBy)} · {when(reply.approvedAt)}</p>}
       </section>
     })}

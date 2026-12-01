@@ -47,7 +47,7 @@ export const status = (po: Row) => po.lines.every((l: any) => decimal(l.quantity
 
 function replyPreview(c: Context, po: Row, line: any, expectedDate: string) {
   const previousDate = purchaseDate(po, line)
-  if (expectedDate === previousDate) fail('STATE', 'The supplier’s date already matches the expected delivery for this line.')
+  if (expectedDate === previousDate && expectedDate === line.confirmedDate) fail('STATE', 'The supplier has already confirmed this delivery date.')
   const asOf = c.now.slice(0, 10)
   const revised = { ...po, lines: po.lines.map((l: any) => l.id === line.id ? { ...l, expectedDate } : l) }
   const salesOrders = new Set(c.s.salesOrders.map(order => order.id))
@@ -100,12 +100,15 @@ function supplierReply(c: Context, type: string, p: any): Row {
   const review = get(c.s, 'supplierReplies', p.reviewId, 'supplier reply review'); fresh(review, p.version)
   if (review.status !== 'preview') fail('STATE', 'This supplier reply review has already been decided or replaced.')
   const po = get(c.s, 'purchaseOrders', review.poId, 'purchase order')
-  if (type === 'po.reply.approve' && (review.stateVersion !== c.s.version || review.asOf !== c.now.slice(0, 10) || review.poVersion !== po.version)) {
+  if (type === 'po.reply.approve' && (review.refreshRequired || review.stateVersion !== c.s.version || review.asOf !== c.now.slice(0, 10) || review.poVersion !== po.version)) {
     fail('STALE', 'Planning inputs changed. Refresh and review the supplier reply before approval.')
   }
   const line = replyLine(po, review.lineId)
   const preview = replyPreview(c, po, line, review.expectedDate)
-  if (type === 'po.reply.refresh') return bump(review, { ...preview, stateVersion: c.s.version + 1 })
+  if (type === 'po.reply.refresh') {
+    delete review.refreshRequired
+    return bump(review, { ...preview, stateVersion: c.s.version + 1 })
+  }
   if (preview.previousDate !== review.previousDate || JSON.stringify(preview.impact) !== JSON.stringify(review.impact)) fail('STALE', 'Planning inputs changed. Refresh and review the supplier reply before approval.')
 
   const schedulesBefore = structuredClone(po.lines)

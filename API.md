@@ -1475,7 +1475,8 @@ date, reply source and reference, and quoted text as evidence. Sources follow
 The review compares dated material coverage before and after moving that one
 line. The `supplierReplies` records in `GET /api/larder/state` hold the review,
 its UTC day and exact input version, and the affected customer order lines and
-material shortages. Each impact row includes the last allocated supply dates
+material shortages. Company-wide owners, managers and buyers can read these
+records and download the original reply. Each impact row includes the last allocated supply dates
 as `beforeLastSupplyOn` and `afterLastSupplyOn`. A `null` value means the plan
 found no supply in that scenario by the material’s required date. Component
 rows show both the customer’s promise date and the component’s required date.
@@ -1485,9 +1486,10 @@ Any intervening write or new UTC day requires another review. Refresh retains
 the quote and file and returns a new review version. Approval records the
 expected and supplier-confirmed date and adds the old and new date to PO
 history. The buyer's requested date, customer promises, receipts and stock
-are unchanged. A successful retry of the same command returns the first
-outcome. Archived reviews retain their evidence and decisions. A pending
-review restored from a business archive requires a refresh.
+are unchanged. A first supplier confirmation can match the buyer's estimate.
+A successful retry of the same command returns the first outcome. Archived
+reviews retain their evidence, planning input version and decisions. Business
+archive restore marks a pending review `refreshRequired` until it is refreshed.
 
 ### Native commercial decision facts
 

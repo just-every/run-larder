@@ -12,13 +12,20 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   const agent = await h.person('reply-agent@example.test', 'agent')
   const limited = await h.person('reply-limited@example.test', 'buyer')
   const dock = await h.command('location.save', { name: 'Reply fixture dock' })
+  const remote = await h.command('location.save', { name: 'Other customer planning bin' })
   await h.command('member.scope', { operatorId: limited.id, locations: [dock.id], reason: 'Restricted to the receiving dock' })
   const material = await h.command('item.save', { sku: 'synthetic-larder-reply-raw', name: 'Reply fixture steel', kind: 'buy', baseUnit: 'each' })
   const other = await h.command('item.save', { sku: 'synthetic-larder-reply-other', name: 'Reply fixture brackets', kind: 'buy', baseUnit: 'each' })
   const supplier = await h.command('party.save', { name: 'Reply fixture supplier', kind: 'supplier' })
+  await h.command('partyItem.save', { partyId: supplier.id, itemId: material.id, partyCode: 'STEEL', price: '2' })
   const customer = await h.command('party.save', { name: 'Reply fixture customer', kind: 'customer' })
   const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: day(8), lines: [{ itemId: material.id, quantity: '3', unitPrice: '8' }] })
   const order = await h.command('so.confirm', { orderId: quote.id, version: quote.version, reserve: false })
+  const policy = await h.command('inventory.policy', { itemId: material.id, locationId: remote.id, mode: 'make-to-stock',
+    batchSize: '1', orderMultiple: '1', effectiveOn: day(0), reason: 'Plan customer demand at the other site' })
+  const pool = await h.command('inventory.preview', { policyId: policy.id, orderIds: [order.id], reason: 'Assign the customer to its planning bin' })
+  await h.command('inventory.approve', { planId: pool.id, version: pool.version })
+  assert.ok(!(await h.state(limited.cookie)).salesOrders.some(o => o.id === order.id))
   const draft = await h.command('po.draft', { supplierId: supplier.id, expectedDate: day(3), reason: 'Cover customer promise', lines: [
     { itemId: material.id, quantity: '3', unitPrice: '2' },
     { itemId: other.id, quantity: '2', unitPrice: '5', expectedDate: day(5) },
@@ -45,8 +52,10 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   assert.deepEqual(await livePo(), po)
   assert.equal(await shortage(), '0')
   assert.deepEqual((await h.state(limited.cookie)).supplierReplies, [])
+  assert.deepEqual((await h.state(agent.cookie)).supplierReplies, [])
   const href = '/api/larder/attachments/' + preview.evidence.id
   assert.equal((await h.request(href, { as: limited.cookie })).status, 403)
+  assert.equal((await h.request(href, { as: agent.cookie })).status, 403)
   assert.equal(await (await h.request(href, { as: buyer.cookie })).text(), message)
 
   const approval = { reviewId: preview.id, version: preview.version }
@@ -62,10 +71,16 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   await buyer.run('po.reply.approve', approval, { error: 'STALE' })
   const archive = await (await h.request('/api/larder/archive')).json()
   const restored = await installation(); t.after(() => restored.close())
+  assert.equal((await restored.request(href)).status, 404)
+  await restored.command('po.reply.approve', { reviewId: refreshed.id, version: refreshed.version }, { error: 'NOT_FOUND' })
   const restore = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
   assert.equal(restore.status, 200, await restore.text())
+  assert.deepEqual((await restored.state()).supplierReplies, [{ ...refreshed, refreshRequired: true }])
   await restored.command('po.reply.approve', { reviewId: refreshed.id, version: refreshed.version }, { error: 'STALE' })
   assert.equal(await (await restored.request(href)).text(), message)
+  const restoredReview = await restored.command('po.reply.refresh', { reviewId: refreshed.id, version: refreshed.version })
+  assert.equal(restoredReview.refreshRequired, undefined)
+  assert.deepEqual(restoredReview.impact, refreshed.impact)
 
   const before = await h.state(), outbound = h.outboundCount()
   const current = { reviewId: refreshed.id, version: refreshed.version }
@@ -84,6 +99,9 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   assert.equal(changed.lines[0].confirmation.reference, payload.reference)
   assert.deepEqual([changed.history.at(-1).replyId, changed.history.at(-1).from, changed.history.at(-1).to], [preview.id, day(3), day(12)])
   assert.deepEqual(after.supplierReplies.find(r => r.id === preview.id), applied)
+  const scoped = await h.state(limited.cookie)
+  assert.deepEqual(scoped.supplierReplies, [])
+  assert.equal(scoped.purchaseOrders.find(p => p.id === po.id)?.version, changed.version)
   assert.deepEqual([after.salesOrders, after.receipts, after.movements, after.positions, after.reservations],
     [before.salesOrders, before.receipts, before.movements, before.positions, before.reservations])
   assert.equal(h.outboundCount(), outbound)
@@ -92,6 +110,28 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   const { events } = await (await h.request(`/api/larder/audit/events?commandId=${commandId}`)).json()
   assert.equal(events.length, 1)
   assert.deepEqual([events[0].type, events[0].details.basis, events[0].movements, events[0].evidence[0].id], ['supplier.date-recorded', 'supplier-confirmed', [], preview.evidence.id])
+
+  await h.command('member.scope', { operatorId: buyer.id, costsRestricted: true, reason: 'Supplier correspondence no longer in scope' })
+  await buyer.run('po.reply.approve', current, { commandId, error: 'FORBIDDEN' })
+  assert.equal((await h.request(href, { as: buyer.cookie })).status, 403)
+})
+
+test('AGENT-002 retains a first supplier confirmation of an existing estimate', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const item = await h.command('item.save', { sku: 'reply-confirm-estimate', name: 'Gasket', kind: 'buy', baseUnit: 'each' })
+  const supplier = await h.command('party.save', { name: 'Gasket supplier', kind: 'supplier' })
+  const expectedDate = day(3)
+  const draft = await h.command('po.draft', { supplierId: supplier.id, expectedDate, reason: 'Buy gaskets',
+    lines: [{ itemId: item.id, quantity: '2', unitPrice: '1' }] })
+  const po = await h.command('po.approve', { poId: draft.id, version: draft.version })
+  const { id, version, impact } = await h.command('po.reply.preview', { poId: po.id, version: po.version, lineId: po.lines[0].id,
+    expectedDate, source: 'phone', reference: 'Gasket order acknowledgment', message: `We confirm delivery on ${expectedDate}.` })
+  assert.deepEqual(impact, [])
+  const commandId = randomUUID()
+  await h.command('po.reply.approve', { reviewId: id, version }, { commandId })
+  const { events } = await (await h.request(`/api/larder/audit/events?commandId=${commandId}`)).json()
+  assert.equal(events.length, 1)
+  assert.deepEqual(events[0].details.lines.map(l => [l.before, l.after, l.confirmedDate]), [[expectedDate, expectedDate, expectedDate]])
 })
 
 test('AGENT-002 shows later on-time component coverage for a real customer promise and excludes forecast demand', async t => {

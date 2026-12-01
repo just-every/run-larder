@@ -2,16 +2,17 @@
 // cost or wage field. Nothing about a restricted value is echoed back.
 import { forbidden } from './problem'
 import type { Actor } from './model'
-import { scopeOf } from './scope'
+import { isScoped, scopeOf } from './scope'
 import { costDoors, offersCost } from './scope-cost'
+
+export const canReadSupplierReplies = (actor: Actor) => !actor.agentDoor && !isScoped(actor) && ['owner', 'manager', 'buyer'].includes(actor.role)
 
 export function gateCommand(actor: Actor, type: string, payload: unknown) {
   if (type.startsWith('so.allocation') && actor.role !== 'owner') forbidden('Only the owner reviews and approves sales reservation splits pending policy approval.')
   if (type.startsWith('batch.') && !((['batch.plan', 'batch.review', 'batch.void'].includes(type) ? ['owner', 'manager', 'accounts', 'planner'] : ['owner']).includes(actor.role))) forbidden('Only the owner approves and posts batch allocations or releases output.')
   const scope = scopeOf(actor)
   if (type.startsWith('po.reply.')) {
-    if (actor.agentDoor || !['owner', 'manager', 'buyer'].includes(actor.role)) forbidden('Only a buyer or manager may review supplier replies.')
-    if (scope.locations !== null || scope.costs) forbidden('Supplier reply reviews require access to company-wide material and supplier evidence.')
+    if (!canReadSupplierReplies(actor)) forbidden('Only a buyer or manager with company-wide access may review supplier replies.')
     if (type === 'po.reply.approve' && scope.removed.includes('po.confirm')) forbidden('Your custom role does not allow supplier confirmation.')
   }
   if (scope.removed.includes(type)) forbidden('Your custom role does not include this approval.')

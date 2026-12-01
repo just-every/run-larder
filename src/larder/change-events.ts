@@ -48,7 +48,7 @@ export function changeEvents(c: Context, before: State, commandType: string): Ch
     // the buyer's estimate. Repeating an unchanged date is not a new date fact.
     const lines = po.lines.flatMap((l: any) => {
       const was = old.lines.find((b: any) => b.id === l.id)
-      if (!was || (purchaseDate(old, was) === purchaseDate(po, l) && (commandType !== 'po.confirm' || was.confirmedDate === l.confirmedDate))) return []
+      if (!was || (purchaseDate(old, was) === purchaseDate(po, l) && (commandType === 'po.revise' || was.confirmedDate === l.confirmedDate))) return []
       return [{ lineId: l.id, itemId: l.itemId, quantity: format(decimal(l.quantity) - decimal(l.received)), unit: c.s.items.find(i => i.id === l.itemId)!.baseUnit, before: purchaseDate(old, was), after: purchaseDate(po, l), confirmedDate: l.confirmedDate || null }]
     })
     if (lines.length) make('supplier.date-recorded', 'purchaseOrders', po, {

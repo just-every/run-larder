@@ -76,7 +76,7 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   for (const kind of collections) for (const r of content.records[kind] ?? []) {
     if (kind === 'roles' && !operators.has(r.id)) { skippedRoles++; unmappedRoles.push(r); continue }
     if (kind === 'supplierReplies' && r.status === 'preview') {
-      statements.push(db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?)').bind(kind, r.id, r.version, JSON.stringify({ ...r, stateVersion: null })))
+      statements.push(db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?)').bind(kind, r.id, r.version, JSON.stringify({ ...r, refreshRequired: true })))
       continue
     }
     const data = kind === 'integrationGrants' ? { ...r, status: 'revoked', restoredAt: new Date().toISOString() } : kind === 'varianceAnalyses' ? { ...r, status: ['prepared','approved','running'].includes(r.status) ? 'revoked' : r.status, consentedBy: null, consentedAt: null, restoredAt: new Date().toISOString() } : kind === 'reportSchedules' ? { ...r, status:'paused', consent:null, restoredAt:new Date().toISOString() } : kind === 'imports' ? { ...r, status: r.status === 'committed' ? 'restored' : r.status } : kind === 'scheduleGrants' ? { ...r, version: r.version + 1, status: 'draft', approvedBy: null, approvedAt: null, restoredAt: new Date().toISOString(), history: [...(r.history ?? []), (({ history, ...original }) => original)(r)] } : r
