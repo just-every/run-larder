@@ -1,5 +1,5 @@
 import { unitName } from '../catalogue'
-import { oneOf, text, type State } from '../model'
+import { oneOf, text, type Row, type State } from '../model'
 import { fail, Problem } from '../problem'
 import { parseCsv } from '../odoo/csv'
 import type { Rejection } from '../odoo/map'
@@ -7,6 +7,15 @@ import type { Rejection } from '../odoo/map'
 export const MRPEASY_ITEMS_MAPPING = 'mrpeasy-stock-items-1'
 type File = { name: string; content: string }
 export type MrpeasyItem = { sourceId: string; sku: string; name: string; baseUnit: string; kind: 'buy' | 'make'; category: string }
+
+// The original can contain site-level stock and costs outside the catalogue.
+// Keep those bytes in the archive rather than in routine review responses.
+export function mrpeasyReview(batch: Row): Row {
+  if (batch.kit !== 'mrpeasy') return batch
+  return {
+    ...batch, files: batch.files.map(({ content: _original, ...metadata }: Record<string, unknown>) => metadata),
+  }
+}
 
 // The Items grid exports the selected columns. These labels cover the English
 // grid's core headers and the documented labels for optional item fields.

@@ -26,6 +26,7 @@ import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
 import { signatureStatus } from './approval-policy'
 import { collections, type Actor, type Row, type State } from './model'
+import { mrpeasyReview } from './mrpeasy/items'
 import { isScoped, names, scopeOf } from './scope'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
@@ -58,10 +59,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   if (blind) return blind
   const today = commandTime().slice(0, 10), followUpCases = followUpView(s, today)
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
-  // Original CSV columns can carry costs and site-level values outside the mapped catalogue.
-  records.imports = s.imports.map(batch => batch.kit === 'mrpeasy' ? {
-    ...batch, files: batch.files.map(({ content: _original, ...metadata }: Record<string, unknown>) => metadata),
-  } : batch)
+  records.imports = s.imports.map(mrpeasyReview)
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
