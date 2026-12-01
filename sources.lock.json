@@ -4881,7 +4881,7 @@
       "executable": false
     },
     "src/ui/commercial-document.server.ts": {
-      "sha256": "84c2839e2d9874ee9096fcd75b00984933b4cc5834eac9cf2b9b76758973702d",
+      "sha256": "3c0dd24720445fd51ddd65f2c40c9380d9d030b3b872ed53faaeb5f99bab6f3a",
       "executable": false
     },
     "src/ui/configure.tsx": {
@@ -5417,7 +5417,7 @@
       "executable": false
     },
     "tests/browser/engineering.spec.ts": {
-      "sha256": "5ef1be637edba1b165da25c286ed68693305a97d37ff488f3a4bb2e5fbbde7c1",
+      "sha256": "f40b8be489d80c9f1ed283b62d52212efcbee9d7fe8b86458b92ca04e298720f",
       "executable": false
     },
     "tests/browser/expiry.spec.ts": {

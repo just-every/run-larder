@@ -59,7 +59,8 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
   const party = s.parties.find(p => p.id === (quote ? record.customerId : record.supplierId))
   const recipient = quote ? party?.name : record.supplierSnapshot?.name ?? party?.name
   const currency = record.currency ?? 'USD'
-  const lines = (record.lines as { itemId: string; quantity: string; unitPrice: string; expectedDate?: string }[]).map(line => {
+  type Line = { itemId: string; quantity: string; unitPrice: string; expectedDate?: string; configuration?: { explanation?: string } }
+  const lines = (record.lines as Line[]).map(line => {
     const item = s.items.find(i => i.id === line.itemId), quantity = decimal(line.quantity)
     const amount = quote && currency !== 'USD' ? saleExtension(quantity, line.unitPrice) : times(quantity, decimal(line.unitPrice))
     return { ...line, item, amount }
@@ -76,7 +77,9 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
     ...(!quote && profile?.shippingAddress ? [fact('Ship to', addressText(profile.shippingAddress))] : []),
   ].join('')
   const body = lines.map(line => `<tr>
-    <th scope="row">${escape(line.item?.name ?? 'Item')}${line.item?.sku ? ` <small>${escape(line.item.sku)}</small>` : ''}${!quote ? ` <small>Due ${escape(day(line.expectedDate ?? record.expectedDate))}</small>` : ''}</th>
+    <th scope="row">${escape(line.item?.name ?? 'Item')}${line.item?.sku ? ` <small>${escape(line.item.sku)}</small>` : ''}
+    ${quote && line.configuration?.explanation ? `<small>${escape(line.configuration.explanation)}</small>` : ''}
+    ${!quote ? `<small>Due ${escape(day(line.expectedDate ?? record.expectedDate))}</small>` : ''}</th>
     <td class="num">${escape(qty(line.quantity))} <small>${escape(unitLabel(line.item?.baseUnit))}</small></td>
     <td class="num">${escape(exactMoney(line.unitPrice))}</td><td class="num">${escape(exactMoney(format(line.amount)))}</td>
   </tr>`).join('')
