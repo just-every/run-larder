@@ -1,4 +1,16 @@
-# Moving in from Odoo
+# Moving into Larder
+
+## Katana Inventory list
+
+In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in**, choose **Preview a Katana export**, and upload the CSV. Choose the item kind for this file (Buy for purchased goods and materials, Make for manufactured items). For a mixed export, keep the original and split a copy into two CSVs with the same header, one for each kind. Preserve SKUs as text so leading zeros survive. Use a default unit only when the rows without a unit all use that unit. If you selected a historical date in Katana, enter it as the inventory date.
+
+Larder maps **Variant code / SKU**, **Name**, **Units of measure** and **Category** to catalogue items. Expand the mapped items in the preview to check their names, units and Buy or Make setting. The preview also lists rejected rows, skipped duplicates and columns kept only in the original CSV, such as default supplier, average cost, inventory quantity and value. An unscoped owner or manager can download that original from the batch, commit the preview and undo the batch before other work uses it. Re-uploading an imported SKU leaves the existing item unchanged.
+
+Use Larder's counted-opening workflow for physical stock and valuation. This catalogue import leaves stock, lots, recipes and orders in Katana.
+
+[Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
+
+## Odoo import-compatible CSV
 
 Larder's first move-in kit reads Odoo 17/18 CSV exports made with **“I want to update data (import-compatible export)”** ticked: technical field names, the External ID in the `id` column, relations as `field/id`, and one2many lines (order lines, BOM lines, operations) on continuation rows whose parent cells are blank. Name each file after its model. Columns other than those below are listed as “not read”.
 

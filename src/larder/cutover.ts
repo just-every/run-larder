@@ -5,7 +5,7 @@
 import { cents, decimal, format } from './decimal'
 import { dayTotals, currentMetrics, metrics, type Metric } from './day-totals'
 import { channels } from './cutover-guard'
-import { stagePlan } from './odoo/imports'
+import { requireKatanaReview, stagePlan } from './odoo/imports'
 import { fail, forbidden } from './problem'
 import { allow, approver } from './roles'
 import { bump, date, fresh, get, list, oneOf, optionalText, row, text, type Context, type Row } from './model'
@@ -18,6 +18,7 @@ function stagedImports(c: Context, ids: unknown, plan?: Row) {
   if (new Set(importIds).size !== importIds.length) fail('INPUT', 'Name each move-in once.', { field: 'importIds' })
   for (const id of importIds) {
     const batch = get(c.s, 'imports', id, 'move-in')
+    if (batch.kit === 'katana') requireKatanaReview(c.actor)
     if (!['previewed', 'committed'].includes(batch.status)) fail('STATE', `${batch.label} is ${batch.status}; only a previewed or committed move-in joins a cutover.`)
     const other = c.s.cutovers.find(p => p.id !== plan?.id && ['draft', 'approved'].includes(p.status) && p.importIds.includes(id))
     if (other) fail('STATE', `${batch.label} already belongs to the cutover “${other.label}”.`)
@@ -44,10 +45,10 @@ export function cutover(c: Context, type: string, p: any): Row | undefined {
       const importIds = p.importIds === undefined ? plan.importIds : stagedImports(c, p.importIds, plan)
       const results = importIds.map((id: string) => {
         const batch = get(c.s, 'imports', id, 'move-in')
+        if (batch.kit === 'katana') requireKatanaReview(c.actor)
         if (batch.status === 'committed') return { importId: id, committed: true, fingerprint: batch.fingerprint }
         const staged = stagePlan(c.s, batch)
-        const differenceUsd = staged.kit === 'mrpeasy' ? null : staged.valuation?.differenceUsd ?? '0.00'
-        return { importId: id, committed: false, fingerprint: staged.fingerprint, stagedFingerprint: batch.fingerprint, counts: Object.fromEntries(Object.entries(staged.plan).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).length])), rejected: staged.plan.rejected.length, differenceUsd, reviewCount: staged.valuation?.reviewCount ?? 0 }
+        return { importId: id, committed: false, fingerprint: staged.fingerprint, stagedFingerprint: batch.fingerprint, counts: Object.fromEntries(Object.entries(staged.plan).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).length])), rejected: staged.plan.rejected.length, differenceUsd: staged.valuation?.differenceUsd ?? (staged.kit !== 'odoo' ? null : '0.00'), reviewCount: staged.valuation?.reviewCount ?? (staged.kit === 'katana' ? staged.plan.rejected.length : 0) }
       })
       const previous = plan.rehearsals.at(-1), key = (r: any[]) => JSON.stringify(r.map(x => [x.importId, x.fingerprint]).sort())
       const identical = previous ? key(previous.results) === key(results) : null

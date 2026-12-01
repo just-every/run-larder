@@ -52,7 +52,7 @@ import { catalogue } from './catalogue'
 import { configurations, resolveFor } from './configurations'
 import { kits } from './kits'
 import { timeEntries, timeCosts } from './time-entries'
-import { exportBatch, imports, publishImport } from './odoo/imports'
+import { batchReview, imports, katanaReview, publishImport, requireKatanaReview } from './odoo/imports'
 import { handoff, handoffCsv } from './handoff'
 import { forecasts } from './forecast'
 import { inventory } from './inventory'
@@ -186,6 +186,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (previous) {
     // A recorded outcome that names a location the member has since lost stays closed to them.
     if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
+    if (type.startsWith('import.') && previous.result?.kit === 'katana') {
+      requireKatanaReview(actor)
+      if (previous.result.plan) return respond({ ...previous, result: katanaReview(previous.result) })
+    }
     return respond(previous)
   }
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
@@ -247,7 +251,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       return respond((await saved(env.DB, commandId, digest, actor)) ?? fail('IMPORT_PUBLICATION', 'The import did not finish. Send the same command again to resume it.'))
     }
     try {
-      const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure)
+      const response = type === 'import.preview' && result!.kit === 'katana' ? katanaReview(result!) : result
+      const recorded = await commit(env.DB, c, before, type, digest, response, audit, erasure)
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)
@@ -403,8 +408,18 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     }
     const exported = /^\/imports\/([-0-9a-f]{36})\.json$/.exec(path)
     if (exported) {
-      if (!['owner', 'manager'].includes(actor.role)) forbidden('Only an unscoped owner or manager can download move-in reports.')
-      return json(exportBatch(await load(env.DB), exported[1]))
+      const batch = get(await load(env.DB), 'imports', exported[1], 'move-in')
+      if (batch.kit === 'katana') requireKatanaReview(actor)
+      else if (!['owner', 'manager'].includes(actor.role)) forbidden('Only an unscoped owner or manager can download move-in reports.')
+      return json(batchReview(batch))
+    }
+    const originalCsv = /^\/imports\/([-0-9a-f]{36})\.csv$/.exec(path)
+    if (originalCsv) {
+      if (!['owner', 'manager'].includes(actor.role)) forbidden('Only an owner or manager can download the original move-in CSV.')
+      const batch = get(await load(env.DB), 'imports', originalCsv[1], 'move-in')
+      if (batch.kit !== 'katana') throw new Problem('NOT_FOUND', 'No Katana CSV was found for this move-in.', null, 404)
+      const { content, name } = batch.files[0]
+      return new Response(content, { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="${name.replace(/[^\w.\- ]/g, '_')}"` } })
     }
     const file = /^\/attachments\/([-0-9a-f]{36})$/.exec(path)
     if (file) {

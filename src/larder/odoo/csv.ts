@@ -35,3 +35,9 @@ export function parseCsv(input: string, file: string, { separator = ',', keepEmp
   finishRow()
   return rows
 }
+
+export function parseCsvRows(input: string, file: string): { line: number; cells: string[] }[] {
+  const lines: number[] = []
+  const cells = parseCsv(input, file, { onRow: line => lines.push(line) })
+  return cells.map((cells, index) => ({ line: lines[index], cells }))
+}

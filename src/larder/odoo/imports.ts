@@ -8,11 +8,13 @@ import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { saveItem } from '../catalogue'
 import { decimal, format } from '../decimal'
 import { mapMrpeasyItems, MRPEASY_ITEMS_MAPPING, mrpeasyDefaults } from '../mrpeasy/items'
-import { fail } from '../problem'
+import { applyKatana, KATANA_MAPPING, mapKatana, type KatanaOptions } from '../katana'
+import { fail, forbidden } from '../problem'
 import { allow, approver } from '../roles'
+import { isScoped } from '../scope'
 import { authority, load } from '../storage'
 import { valuationBases } from '../warehouse'
-import { collections, bump, date, fresh, get, list, oneOf, row, text, type Context, type Row, type State } from '../model'
+import { collections, bump, date, fresh, get, list, oneOf, optionalText, row, text, type Actor, type Context, type Row, type State } from '../model'
 import { applyPlan } from './apply'
 import { mapOdoo, usdCurrency, type Currency, type OdooFile } from './map'
 import { valuate } from './valuation'
@@ -41,8 +43,8 @@ function sourceCurrency(input: any): Currency {
 }
 
 function preview(c: Context, p: any) {
-  const kit = oneOf(p.kit ?? 'odoo', ['odoo', 'mrpeasy'], 'move-in source')
-  const files: OdooFile[] = list(p.files, 'files', kit === 'mrpeasy' ? 1 : 8).map((f: any) => ({ name: text(f?.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
+  const kit = oneOf(p.kit === undefined ? 'odoo' : p.kit, ['odoo', 'katana', 'mrpeasy'] as const, 'kit')
+  const files: OdooFile[] = list(p.files, 'files', kit === 'odoo' ? 8 : 1).map((f: any) => ({ name: text(f?.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
   if (kit === 'mrpeasy') {
@@ -54,12 +56,40 @@ function preview(c: Context, p: any) {
     checkMrpeasyBatchSize(batch)
     return batch
   }
+  const label = text(p.label, 'label', 200)
+  if (kit === 'katana') {
+    requireKatanaReview(c.actor)
+    const asOf = p.katana?.asOf === undefined || p.katana.asOf === '' ? null : date(p.katana.asOf, 'Katana inventory date')
+    if (asOf && new Date(asOf + 'T00:00:00Z').toISOString().slice(0, 10) !== asOf) fail('INPUT', 'Enter a valid Katana inventory date (YYYY-MM-DD).')
+    const katana: KatanaOptions = {
+      defaultKind: oneOf(p.katana?.defaultKind ?? 'buy', ['buy', 'make'] as const, 'default item kind'),
+      defaultUnit: optionalText(p.katana?.defaultUnit, 'default unit', 40),
+      asOf,
+    }
+    const { plan, valuation, fingerprint } = stageKatana(c.s, files[0], katana)
+    return row(c, 'imports', {
+      label, kit, katana, mappingVersion: KATANA_MAPPING, files: describeFiles(files, plan.files), opening: null, currency: null,
+      valuation, plan, fingerprint, counts: { products: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped,
+      unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id,
+    })
+  }
   const currency = sourceCurrency(p.currency)
   const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
   const opening = plan.openings.length ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
-  const described = files.map(f => { const bytes = new TextEncoder().encode(f.content); const meta = plan.files.find(x => x.name === f.name)!; return { name: f.name, model: meta.model, rows: meta.rows, sha256: sha256(bytes), size: bytes.length, content: f.content } })
   const valuation = opening ? valuate(c.s, files, plan, currency, opening.countedOn) : null
-  return row(c, 'imports', { label: text(p.label, 'label', 200), kit: 'odoo', mappingVersion: MAPPING, files: described, opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+  return row(c, 'imports', { label, kit, mappingVersion: MAPPING, files: describeFiles(files, plan.files), opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+}
+
+function describeFiles(files: OdooFile[], metadata: { name: string; model: string; rows: number }[]) {
+  return files.map(f => {
+    const bytes = new TextEncoder().encode(f.content), meta = metadata.find(row => row.name === f.name)!
+    return { ...meta, sha256: sha256(bytes), size: bytes.length, content: f.content }
+  })
+}
+
+function stageKatana(s: State, file: OdooFile, options: KatanaOptions) {
+  const plan = mapKatana(s, file, options)
+  return { kit: 'katana' as const, plan, valuation: null, fingerprint: sha256(canonicalJson({ plan, valuation: null })) }
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
@@ -68,6 +98,7 @@ export function stagePlan(s: State, batch: Row) {
     const plan = mapMrpeasyItems(s, batch.files[0], batch.defaults), valuation = null
     return { kit: 'mrpeasy' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
   }
+  if (batch.kit === 'katana') return stageKatana(s, batch.files[0], batch.katana)
   const currency: Currency = batch.currency ?? usdCurrency, plan = mapOdoo(s, batch.files.map((f: any) => ({ name: f.name, model: f.model, content: f.content })), unitsBefore(s), currency)
   const valuation = batch.opening ? valuate(s, batch.files, plan, currency, batch.opening.countedOn) : null
   return { kit: 'odoo' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
@@ -103,8 +134,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       return preview(c, p)
     case 'import.commit': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
-      approver(c, ['manager'])
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
+      if (batch.kit === 'katana') requireKatanaReview(c.actor)
+      fresh(batch, p.version)
       if (batch.status !== 'previewed') fail('STATE', 'Only a previewed move-in can be committed.')
       if (batch.rejected.length && p.acceptRejected !== batch.rejected.length) fail('REVIEW_REJECTED', `${batch.rejected.length} rows were rejected. Review them and confirm they stay out of this move-in.`, { rejected: batch.rejected.length })
       const staged = stagePlan(c.s, batch)
@@ -114,15 +146,20 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
         if (!staged.plan.items.length) fail('INPUT', 'There are no new MRPeasy items to commit.')
         checkMrpeasyBatchSize(batch)
         for (const item of staged.plan.items) saveItem(c, item, batch.id)
+      } else if (staged.kit === 'katana') {
+        if (!staged.plan.items.length) fail('NO_CHANGES', 'This Katana preview has no new items to commit.')
+        applyKatana(c, batch.id, staged.plan)
       } else applyPlan(c, batch, staged.plan)
+
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
       return bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
     }
     case 'import.undo': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
-      approver(c, ['manager'])
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
+      if (batch.kit === 'katana') requireKatanaReview(c.actor)
+      fresh(batch, p.version)
       if (batch.status !== 'committed') fail('STATE', batch.status === 'restored' ? 'A move-in restored from an archive is ordinary history; correct it with reversals.' : 'Only a committed move-in can be undone.')
       const blocking = undoDependencies(c.s, batch)
       if (blocking.length) fail('DEPENDENCY', 'Work has already been recorded on moved-in data, so the batch cannot simply be removed. Reverse that work first, or correct with reversals and counts.', { blocking })
@@ -131,9 +168,20 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
   }
 }
 
-export function exportBatch(s: State, id: string) {
-  const b = get(s, 'imports', id, 'move-in')
-  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, status: b.status, files: b.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows })), counts: b.counts, currency: b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+export function canReviewKatana(actor: Actor) {
+  return !isScoped(actor) && ['owner', 'manager', 'agent'].includes(actor.role)
+}
+
+export function requireKatanaReview(actor: Actor) {
+  if (!canReviewKatana(actor)) forbidden('Katana move-in review requires an unscoped owner, manager or agent.')
+}
+
+export function batchReview(b: Row) {
+  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, status: b.status, files: b.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows })), counts: b.counts, ...(b.kit === 'katana' ? { katana: b.katana, items: b.plan.items } : {}), currency: b.kit === 'katana' ? null : b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+}
+
+export function katanaReview(b: Row) {
+  return { ...batchReview(b), id: b.id, version: b.version, createdAt: b.createdAt, preparedBy: b.preparedBy, fingerprint: b.fingerprint }
 }
 
 // ---- Publication through Base's import kit -------------------------------------
@@ -160,7 +208,7 @@ function writeSql(before: State, after: State): D1Sql[] {
 
 export async function publishImport(env: Bindings, c: Context, before: State, type: string, digest: string, batch: Row, audit: AuditEntry[]) {
   const db = env.DB, undo = type === 'import.undo', a = authority(c.actor)
-  const response = { ok: true, result: batch, version: before.version + 1 }
+  const response = { ok: true, result: batch.kit === 'katana' ? katanaReview(batch) : batch, version: before.version + 1 }
   const bookkeeping = () => [
     ...audit.map(e => sql(auditInsertSql, ...auditParams(e))),
     sql('UPDATE larder_meta SET version=version+1 WHERE id=1'),
@@ -203,7 +251,9 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
   const context: D1ImportContext = {
     destination: 'larder', namespace, mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
     storage: { database: db, targets },
-    authorization: { principalId: 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
+    // Owners and managers share move-in custody. The predicate still checks
+    // the acting person's live session and role for each write.
+    authorization: { principalId: batch.kit === 'katana' ? 'role:move-in-manager' : 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
   if (undo) {
     const job = await db.prepare('SELECT id FROM ik_jobs WHERE operation_key=?').bind(context.operationKey).first<{ id: string }>()
@@ -218,7 +268,9 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     if (done.state !== 'completed') fail('IMPORT_PUBLICATION', 'The move-in did not finish. Send the same command again.')
     return
   }
-  const descriptor = { importId: batch.id, created: batch.created, movementIds: batch.movementIds, commandId: c.commandId }
+  const descriptor = batch.kit === 'katana'
+    ? { importId: batch.id, fingerprint: batch.fingerprint }
+    : { importId: batch.id, created: batch.created, movementIds: batch.movementIds, commandId: c.commandId }
   // One source entry per original file keeps the bytes, digests and row counts in
   // the kit's custody; the single native effect publishes the whole batch.
   const payload = { fingerprint: batch.fingerprint, files: batch.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, rows: f.rows })), counts: batch.counts, rejected: batch.rejected.length }

@@ -1,6 +1,6 @@
-# Move in from Odoo
+# Move in from Odoo or Katana
 
-Preview your Odoo export, see every rejected row, commit what is right, and undo before you go live.
+Preview your export, review the rejected rows, commit the batch and undo it before other work uses it.
 
 ## 1. Export from Odoo
 
@@ -19,7 +19,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-On **Settings → Move in**, give the Odoo move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
+On **Settings → Move in**, give the Odoo move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 
@@ -40,6 +40,12 @@ Move in a copy of your Odoo export on your own computer and run this week's orde
 ## Move in an MRPeasy catalogue
 
 In MRPeasy, clear filters in **Stock → Items** and click **CSV**. Include **Part No.** and **Part description**. In Larder, open **Settings → Move in → Preview an MRPeasy Items export**. Upload the English UTF-8 CSV and confirm the fallback unit and item type for rows that omit them. Review each rejected or skipped row, then commit the catalogue. Existing items stay as they are. Stock balances and other unread columns stay in the retained CSV. [MRPeasy export instructions](https://www.mrpeasy.com/usage-tips/)
+
+## Move in your Katana catalogue
+
+In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in → Preview a Katana export**, upload the CSV and choose Buy or Make for the file's items. For a mixed export, keep the original and split a copy into two CSVs with the same header, one for each kind. Preserve SKUs as text so leading zeros survive. Enter a default unit only for rows that share it and have no unit in the CSV. For a historical export, enter the date selected in Katana. Review the results and commit the batch as an owner or manager.
+
+Expand the mapped catalogue items to review each SKU, name, unit, category and item kind. Re-uploading a SKU you already moved in skips it. The preview lists columns kept only in the original CSV, including stock quantities, values, average cost and default supplier. An unscoped owner or manager can download the original from the batch to prepare opening counts. [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
 
 ## Keep closed source history
 

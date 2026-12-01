@@ -9,7 +9,8 @@ The browser/API uses native sessions. Company agents enter the shared `/mcp` doo
 - `POST /api/larder/commands` — `{ "commandId": "<8–100 of A-Z a-z 0-9 _ ->", "type": "...", "payload": { ... } }` with `content-type: application/json` and the installation's own `Origin`. Repeating a `commandId` returns its recorded outcome; reusing it with other content or by someone else is refused (`IDEMPOTENCY`). Replies are `{ ok: true, result, version }` or `{ ok: false, error: { code, message, details } }`.
 - `GET /api/larder/handoffs/<id>.csv` — a handoff batch as CSV (owner, manager, accounts).
 - `GET /api/larder/attachments/<id>` — an evidence file.
-- `GET /api/larder/imports/<id>.json` — a move-in preview for an unscoped owner or manager: counts, rejected rows, skips, unread columns.
+- `GET /api/larder/imports/<id>.json` — a move-in preview with counts, rejected rows, skips and unread columns. Unscoped owners and managers can download previews. Unscoped agents can also download Katana previews with mapped items.
+- `GET /api/larder/imports/<id>.csv` — the original Katana Inventory list CSV (unscoped owner or manager).
 - `GET /api/larder/configurations/resolve?itemId=<made item>&selection=<json>` — ENG-003 the components, routing and cost a configuration makes, each with its rule and arithmetic; `409 INVALID_CONFIGURATION` carries the refusal reason. Save rules with `config.save`; pin a choice on a quote line with `configuration: { selection }` in `so.quote` lines and on work with `wo.draft` (`orderId` + `lineId`, or `configuration`).
 - ENG-006 kits: `kit.save` and `kit.approve` (two people), `kit.sell` with `channel` and the channel's own `eventId` (a repeat returns the first outcome).
 - FLOOR-002 time: `time.start` (`phase`: setup, run or cleanup), `time.pause`, `time.resume`, `time.stop`, `time.correct` and `time.decide` (a different manager approves with a reason), and `time.lock` / `time.reopen` (accounts or the owner). `GET /api/larder/scheduling/labor-costs` also returns `entries`: each closed entry priced at its retained rate (owner, manager, accounts, unrestricted).
@@ -180,7 +181,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `exception.escalate` | `{key, version, note, evidence?: [file]}` — records in-app escalation to the case's current escalation owner; never sends mail/chat | manager |
 | `proposal.prepare` | `{kind, summary, evidence: [string], assumptions?, plan}` — see below | any role but viewer |
 | `proposal.approve` / `proposal.reject` | `{proposalId, version, note?}` | by kind; never the preparer (the owner may), never an agent |
-| `import.preview` | `{label, files: [{name, model?, content}], opening?: {countedOn, valuationBasis, countedBy}}` | manager, agent |
+| `import.preview` | `{label, kit?: 'odoo', files: [{name, model?, content}], opening?: {countedOn, valuationBasis, countedBy}}` for Odoo, or `{label, kit: 'katana', files: [{name, content}], katana?: {defaultKind?, defaultUnit?, asOf?}}` for one Katana Inventory list CSV. `defaultKind` is `buy` (the default) or `make`. `asOf` records the original inventory date as YYYY-MM-DD. | manager, agent |
 | `import.commit` | `{importId, version, acceptRejected?: <number of rejected rows>}` | manager |
 | `import.undo` | `{importId, version, reason}` | manager |
 | `role.set` | `{operatorId, role: manager\|sales\|planner\|buyer\|engineer\|production\|operator\|warehouse\|quality\|accounts\|agent\|viewer}` | owner |
