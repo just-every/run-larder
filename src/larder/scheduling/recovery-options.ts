@@ -103,7 +103,7 @@ export function recoveryOptions(c: Context, before: Plan, projection: ReturnType
       const change = { workOrderId, scheduleChoices: { ...(w.scheduleChoices ?? {}), ...selection }, priority: w.priority ?? 0, plannedStart: w.plannedStart ?? asOf.slice(0, 10) }
       Object.assign(w, change); return change
     })
-    const after = finitePlan(clone, c.people ?? [], asOf, days, { releaseBookings: true })
+    const after = finitePlan(clone, c.people ?? [], asOf, days, { releaseBookings: true, notBefore: c.now })
     const conflicts = protectedConflicts(s, after)
     const promises = after.promises.filter(p => p.workOrderIds.some((id: string) => affected.some(w => w.id === id))).map(p => ({ ...p, beforeDate: p.promiseDate, afterDate: p.promiseDate,
       feasible: p.workOrderIds.length > 0 && p.workOrderIds.every((id: string) => { const j = after.jobs.find(j => j.workOrderId === id); return j && !j.unscheduled && !!j.endsAt && j.endsAt <= p.promiseDate + 'T23:59:59.999Z' }),

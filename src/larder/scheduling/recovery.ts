@@ -1,5 +1,5 @@
 import { scheduleGrant, grantLapsed, grantRefusal, suspendGrant } from './grants'
-import { adoptionProblem, bookIntervals } from './booking'
+import { adoptionProblem, bookIntervals, recoveryBookingDeadline } from './booking'
 import { planningDigest } from './fingerprint'
 import { recoveryClassification, refuseRecoveryFacts } from './recovery-classification'
 export { planningDigest } from './fingerprint'
@@ -12,11 +12,11 @@ import { move, balance } from '../stock'
 // approve execution, change a customer date, buy, or perform an external action.
 // Internal interval booking alone may be delegated by a bounded human grant.
 import { canonicalJson } from '../../modules/import-kit/src/d1/index'
-import { bump, fresh, get, list, row, text, type Context, type State, type Row } from '../model'
+import { bump, fresh, get, list, row, text, type Actor, type Context, type State, type Row } from '../model'
 import { allow, approver } from '../roles'
 import { authorize, gate, requiresPersonSignature } from '../approval-policy'
 import { blindSessions } from '../count-visibility'
-import { scopeOf } from '../scope'
+import { effectiveScope, scopeOf } from '../scope'
 import { visibleState } from '../scope-view'
 import { largestJobDelay } from './delay'
 import { fail } from '../problem'
@@ -94,7 +94,7 @@ function scenario(c:Context,p:any,kind='scenario',event?:any) {
 
 function selection(c: Context, plan: Row, option: any) {
   const reviewed = option ? {...plan,after:option.after,changes:option.changes,effects:option.effects,protectionConflicts:option.protectionConflicts} : plan
-  const problem = adoptionProblem(c, reviewed)
+  const problem = adoptionProblem(c, reviewed, option ? recoveryBookingDeadline(c.s, reviewed) : undefined)
   if (problem) fail(problem.code, problem.message)
   if (!option) return { reviewed, classification: undefined }
   const comparison = recoveryClassification(c, option, planningDigest(c.s, c.people), 'compare')
@@ -111,9 +111,13 @@ function applySelection(plan: Row, option: any, classification: ReturnType<typeo
   Object.assign(plan, {after:option.after,changes:option.changes,effects:option.effects,protectionConflicts:option.protectionConflicts,selectedOptionId:option.id,promiseEffects:option.promiseEffects,decisionClassification:classification})
 }
 
+export function visibleRecoveryPlan(s: State, actor: Pick<Actor, 'id' | 'scope'>, planId: unknown) {
+  if (blindSessions(s, actor).length) return undefined
+  return visibleState(s, scopeOf(actor)).state.schedulePlans.find(plan => plan.id === planId)
+}
+
 export function agentRecoveryPlan(c: Context, planId: unknown) {
-  const plan = get(c.s, 'schedulePlans', planId)
-  if (blindSessions(c.s, c.actor).length || visibleState(c.s, scopeOf(c.actor)).hidden.has(plan.id)) fail('NOT_FOUND', 'That recovery plan is unavailable.')
+  const plan = visibleRecoveryPlan(c.s, c.actor, planId) ?? fail('NOT_FOUND', 'That recovery plan is unavailable.')
   approver(c, [...scheduleApprovers], plan.preparedBy)
   return plan
 }
@@ -161,6 +165,14 @@ export function recovery(c:Context,type:string,p:any):Row|undefined {
     const { option, classification } = agentRecoverySelection(c, plan, p)
     const note = text(p.reason, 'decision reason')
     const {id, name, operationId, approvers: policyApprovers} = c.actor.agentDoor
+    for (const person of policyApprovers) {
+      const live = c.people?.find(p => p.id === person.id)
+      const member = c.s.roles.find(r => r.id === person.id)
+      const custom = c.s.customRoles.find(r => r.id === member?.customRoleId)
+      if (!live || !visibleRecoveryPlan(c.s, {id:person.id,scope:effectiveScope(member, custom, c.s.locations)}, plan.id)) {
+        fail('FORBIDDEN', 'A company policy reviewer no longer has access to this recovery plan.')
+      }
+    }
     const agentDecision = {kind:'agent', agent:{id,name}, for:{id:c.actor.id,name:c.actor.name}, policyApprovers, operationId, commandId:c.commandId, at:c.now}
     applySelection(plan, option, classification)
     plan.agentDecision = agentDecision

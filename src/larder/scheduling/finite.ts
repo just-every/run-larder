@@ -16,9 +16,10 @@ type Segment = { startsAt: string; endsAt: string }
 export type ScheduledOperation = { key: string; workOrderId: string; reference: string; sequence: number; name: string; machineId: string; machine: string; machineSlot: number; operatorId: string; person: string; laborId: string; setupMinutes: number; runMinutes: number; queueMinutes: number; occupiedMinutes: number; startsAt: string; endsAt: string; intervals: Segment[]; predecessors: number[]; slackMinutes: number; critical: boolean; maintenanceIds: string[]; provisional: boolean; setupFamily: string; priorFamily: string; changeoverMinutes: number; cleanupMinutes: number; requiredTools: string[]; planningCost: string | null; comparisons: any[] }
 const iso = (n: number) => new Date(n).toISOString()
 const activeRoles = ['owner', 'manager', 'production', 'operator']
-export function finitePlan(s: State, people: Person[], at = new Date().toISOString(), days = 14, options: { releaseBookings?: boolean } = {}) {
+export function finitePlan(s: State, people: Person[], at = new Date().toISOString(), days = 14, options: { releaseBookings?: boolean; notBefore?: string } = {}) {
   const asOf = instant(at, 'plan start'), horizonDays = integer(days, 'plan horizon days', 1, 60)
   const from = Math.ceil(Date.parse(asOf) / 60000) * 60000, length = horizonDays * 1440, until = from + length * 60000
+  const earliestNewInterval = options.notBefore ? Date.parse(options.notBefore) : from
   const grids = new Map<string, ReturnType<typeof localGrid>>()
   const mask = (r: Row) => { if (!grids.has(r.timeZone)) grids.set(r.timeZone, localGrid(r.timeZone, from, length)); return calendarMask(r, grids.get(r.timeZone)!, from) }
   const machines: Resource[] = s.machineCalendars.flatMap(r => {
@@ -97,7 +98,7 @@ export function finitePlan(s: State, people: Person[], at = new Date().toISOStri
         // A configured sequence family needs an explicit qualified transition.
         if (family && !transition) continue
         const duration = Math.max(1, Math.ceil((effort + (transition?.minutes ?? 0) + (transition?.cleanupMinutes ?? 0)) * 100 / m.calendar.efficiency)), slots: number[] = []
-        for (let i = Math.max(0, Math.ceil((Math.max(ready, m.calendar.sequencing ? machineCursor.get(m.id) ?? from : from) - from) / 60000)); i < length; i++) {
+        for (let i = Math.max(0, Math.ceil((Math.max(ready, earliestNewInterval, m.calendar.sequencing ? machineCursor.get(m.id) ?? from : from) - from) / 60000)); i < length; i++) {
           if (best && i > best.slots[best.slots.length - 1]!) break
           if (m.available[i] && !m.used[i] && l.available[i] && l.used[i]! < l.capacity) slots.push(i)
           if (slots.length === duration) break

@@ -886,7 +886,9 @@ bounded and never claims that an unsearched recovery is impossible.
 `schedule.adopt` additionally accepts `optionId` alongside `planId`, `version`
 and `reason`. It adopts only the exact retained option under existing independent
 CAP-005 authority and GOV-009 signatures. Signatures for different options cannot
-combine. All current inputs and live people are rechecked before atomic booking.
+combine. All current inputs and live people are rechecked before atomic booking. An
+event option can use the remaining capacity of a window already in progress.
+The comparison expires when its first new interval passes or the UTC day changes.
 A new demand, stock or calendar trigger still leaves a comparison for review.
 Alternate-machine choices remain outside the separate automatic grant door.
 Customer promise amendments and spending retain their separate sales and buyer

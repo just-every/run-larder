@@ -8,11 +8,12 @@ import { materialPegging } from '../larder/material-pegging'
 import { supplyChanges } from '../larder/supply-changes'
 import { scopedRead } from '../larder/scope-view'
 import { activePeopleSql, load } from '../larder/storage'
-import { agentRecoveryPlan, agentRecoverySelection } from '../larder/scheduling/recovery'
+import { agentRecoveryPlan, agentRecoverySelection, visibleRecoveryPlan } from '../larder/scheduling/recovery'
+import type { ScheduledOperation } from '../larder/scheduling/finite'
 import { gateCommand } from '../larder/scope-gate'
 import { commandTime } from '../larder/clock'
 import { Problem } from '../larder/problem'
-import type { Context, Row } from '../larder/model'
+import { text, type Context, type Row } from '../larder/model'
 
 import { string,object,line,output,standard,write } from './definition'
 import { plannerDrafts } from './planner-drafts'
@@ -33,6 +34,16 @@ function recoveryAdoption(env: Bindings): ToolDefinition {
     outputSchema: {type:'object',properties:{id:string,version:{type:'integer'},bookingId:string,selectedOptionId:string,status:{const:'adopted'}},required:['id','version','bookingId','selectedOptionId','status']},
     revision: async (args, ctx) => (await planRecord(args, ctx)).version,
     target: async (args, ctx) => ({kind:'schedulePlans',id:(await planRecord(args, ctx)).id}),
+    async decisionVisible(person, target) {
+      if (target?.kind !== 'schedulePlans') return false
+      try {
+        const actor = await nativeActor(env, person)
+        return !!visibleRecoveryPlan(await load(env.DB), actor, target.id)
+      } catch (error) {
+        if (error instanceof ToolRefusal) return false
+        throw error
+      }
+    },
     async classify(args, ctx, completed) {
       try {
         const actor = await nativeActor(env, ctx.person)
@@ -41,6 +52,7 @@ function recoveryAdoption(env: Bindings): ToolDefinition {
         const c: Context = {s,actor,type:recoveryCommand,commandId:'',now:commandTime(),attachments:[]}
         const plan = agentRecoveryPlan(c, args.planId)
         if (completed) return [...completed]
+        text(args.reason, 'decision reason')
         c.people = (await env.DB.prepare(activePeopleSql).all<NonNullable<Context['people']>[number]>()).results
         const { option, classification } = agentRecoverySelection(c, plan, args)
         const facts = {measure:option.after.operations.length,optionDigest:classification.optionDigest,inputDigest:classification.inputDigest}
@@ -54,7 +66,10 @@ function recoveryAdoption(env: Bindings): ToolDefinition {
       const plan = await planRecord(args, ctx)
       const option = plan.recoveryOptions?.find((o: any) => o.id === args.optionId)
       if (!option) throw new ToolRefusal('resource_unavailable')
-      return {target:{id:plan.id,name:`${plan.name} · ${option.name}`},items:[...option.movedOperations.map((o: any) => `${o.reference} → ${o.machine}`), ...option.promiseEffects.map((p: any) => `${p.reference} · Ship ${p.afterDate}`)]}
+      return {target:{id:plan.id,name:`${plan.name} · ${option.name}`},items:[
+        ...option.sequence.map((op: ScheduledOperation & {position:number}) => `${op.position}. ${op.reference} · ${op.name} · ${op.machine} (slot ${op.machineSlot}) · ${op.person} · ${op.intervals.map(interval => `${interval.startsAt} to ${interval.endsAt}`).join(', ')}`),
+        ...option.promiseEffects.map((p: any) => `${p.reference} · Ship ${p.afterDate}`),
+      ]}
     },
     async run(args, ctx) {
       const { id, version, bookingId, selectedOptionId, status, changedPromiseCount, agentDecision } = await nativeCommand(env, recoveryCommand, args, ctx) as Row

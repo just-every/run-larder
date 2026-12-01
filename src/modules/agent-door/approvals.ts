@@ -49,7 +49,12 @@ export function approvalView(rt: Runtime, row: ApprovalRecord) {
     tool: saved.tool, classes: saved.classes, approvers: saved.approvers, approvals: JSON.parse(row.approvals), expires_at: saved.expires_at,
     prepared_by: preparedBy(saved.principal), rules: saved.result.decision?.classes.map(({ class: cls, rule, do: action }) => ({ class: cls, rule, do: action })) }
 }
-export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedApproval) => (saved as any).tombstone ? !!businessRole(rt.options.people, person) : person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0
+export function decisionVisible(rt: Runtime, person: Person, saved: { tool: string; summary?: ApprovalDisplaySummary }) {
+  const visible = rt.tools.find(tool => tool.name === saved.tool)?.decisionVisible
+  return visible ? visible(person, saved.summary?.nativeTarget ?? null) : true
+}
+
+export const canReadApproval = async (rt: Runtime, person: Person, saved: SavedApproval) => (saved as any).tombstone ? !!businessRole(rt.options.people, person) : (person.id === saved.principal.person.id || (await matchingRefs(rt, person, saved.principal.person.id, saved.approvers)).length > 0) && await decisionVisible(rt, person, saved)
 export async function approvalDoor(rt: Runtime, request: Request, person: Person, id?: string, action?: string): Promise<Response> {
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { randomUUID, webcrypto } from 'node:crypto'
 import { accessToken, autonomousPolicy, policyEnvelope, seconds, signJws } from '../../src/modules/agent-door/conformance/crypto.mjs'
 import { APPROVAL, DECISION, VERSION, errorCode } from '../../src/modules/agent-door/conformance/protocol.mjs'
-import { installation, workshop } from './harness.mjs'
+import { evidence, installation, workshop } from './harness.mjs'
 import { recoveryBusiness, recoveryFixture } from './recovery-fixture.mjs'
 
 async function pairedInstallation(t, held) {
@@ -35,15 +35,16 @@ async function pairedInstallation(t, held) {
   assert.equal(policyResponse.status, 200, await policyResponse.text())
   const bearer = await accessToken(context)
   const readBearer = await accessToken({...context,agentId:randomUUID()})
-  async function mcp(method, params = {}, token = bearer) {
+  async function mcp(method, params = {}, token = bearer, status = 200) {
     const response = await fetch(h.origin + '/mcp', { method:'POST', headers:{ Origin:h.origin, Authorization:`Bearer ${token}`,
       'Content-Type':'application/json', 'MCP-Protocol-Version':VERSION, 'Mcp-Method':method, ...(params.name ? {'Mcp-Name':params.name} : {}) },
       body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method,params:{...params,_meta:{'io.modelcontextprotocol/protocolVersion':VERSION}}}) })
     const body = await response.json()
-    assert.equal(response.status, 200, body.error?.message)
+    assert.equal(response.status, status, body.error?.message)
     return {body,result:body.result}
   }
   return {h,planner,dana,reviewer,context,mcp,
+    foreignToken:()=>accessToken({...context,business:randomUUID(),agentId:randomUUID()}),
     adopt:(name,args,requestState)=>mcp('tools/call',{name,arguments:args,requestState}),
     read:(name,args)=>mcp('tools/call',{name,arguments:args},readBearer)}
 }
@@ -54,9 +55,11 @@ function content(answer) {
 }
 
 for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${held ? 'waits for the named reviewer' : 'books under autonomous policy'}, preserves the ship date, refuses stale inputs and replays once`, async t => {
-  const {h,planner,dana,reviewer,context,mcp,adopt:callAdopt,read} = await pairedInstallation(t, held)
+  const {h,planner,dana,reviewer,context,mcp,foreignToken,adopt:callAdopt,read} = await pairedInstallation(t, held)
   const asOf = '2026-11-25T00:00:01.000Z'
-  const {names,order,job,po} = await recoveryFixture(h, await workshop(h), planner, {asOf})
+  const w = await workshop(h)
+  const {raw,names,order,job,po} = await recoveryFixture(h, w, planner, {asOf})
+  await h.command('opening.record', {locationId:w.loc.id,countedOn:'2026-11-25',valuationBasis:'owner-estimate',countedBy:'Workshop owner',evidence:evidence(),lines:[{itemId:raw.id,quantity:'1',unitCost:'8'}]})
   await h.command('po.revise', {poId:po.id,version:po.version,expectedDate:'2026-11-26',note:'Supplier reports one day late'})
   const listed = (await mcp('tools/list')).result.tools.find(definition => definition.name === 'larder.schedule.adopt')
   assert.deepEqual(listed._meta['com.runeditrun/classes'], ['standard'])
@@ -77,7 +80,7 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
     return plan
   }
   const argsFor = plan => ({planId:plan.id,version:plan.version,expected_revision:plan.version,optionId:plan.recoveryOptions[1].id,reason:'Keep the committed ship date during the outage',idempotency_key:randomUUID()})
-  const approval = async pending => {
+  const approval = async (pending, option) => {
     assert.equal(pending.result.resultType, 'input_required')
     assert.equal(pending.result._meta[DECISION].disposition, 'approval')
     const {id} = pending.result._meta[APPROVAL]
@@ -87,21 +90,35 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
     const {approval} = await read.json()
     assert.deepEqual(approval.approvers, [`person:${reviewer.sub}`])
     assert.ok(approval.summary.items.some(item => item.includes(order.promiseDate)))
-    return {path:`${path}/approve`,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}}
+    assert.ok(approval.summary.items.some(item => item.includes(option.sequence[0].machine) && item.includes(option.sequence[0].startsAt)))
+    return {path,body:{revision:approval.revision,summary_sha256:approval.summary_sha256}}
   }
 
+  // An outage can occur after the configured window starts. The retained new
+  // intervals must still be actionable, with enough time for the named review.
+  await h.advanceClock('2026-11-25T10:00:00.000Z')
   const stopped = await h.send('maintenance.create', {workCentre:names[0],kind:'breakdown',expectedReturnAt:'2026-11-30T00:00:00Z',repairOwner:'Machine supervisor',note:'Primary spindle stopped'})
   assert.equal(stopped.res.status, 200)
-  const staleArgs = argsFor(await readPlan(stopped.commandId))
+  const stoppedPlan = await readPlan(stopped.commandId)
+  const staleArgs = argsFor(stoppedPlan)
+  await mcp('tools/call', {name:listed.name,arguments:staleArgs}, await foreignToken(), 401)
   const beforeHold = await recoveryBusiness(h)
-  const staleApproval = held ? await approval(await adopt(staleArgs)) : null
+  const staleApproval = held ? await approval(await adopt(staleArgs), stoppedPlan.recoveryOptions[1]) : null
   assert.deepEqual(await recoveryBusiness(h), beforeHold)
+  if (staleApproval) {
+    await h.command('member.scope', {operatorId:dana.id,locations:[w.store.id],reason:'Reviewer loses access to the source bin'})
+    assert.equal((await h.request(staleApproval.path, {as:dana.cookie})).status, 403)
+    assert.equal((await h.request(`${staleApproval.path}/approve`, {method:'POST',body:staleApproval.body,as:dana.cookie})).status, 403)
+    const list = await h.request('/agents/api/approvals', {as:dana.cookie})
+    assert.deepEqual((await list.json()).approvals, [])
+    await h.command('member.scope', {operatorId:dana.id,locations:null,reason:'Restore the reviewer’s source-bin access'})
+  }
   const revised = await h.send('maintenance.update', {maintenanceId:stopped.body.result.id,version:stopped.body.result.version,expectedReturnAt:'2026-12-01T00:00:00Z',repairOwner:'Machine supervisor',note:'Replacement spindle delayed'})
   assert.equal(revised.res.status, 200)
   const afterRevision = await recoveryBusiness(h)
   assert.equal(errorCode(await adopt(staleArgs)), 'stale')
   if (staleApproval) {
-    const response = await h.request(staleApproval.path, {method:'POST',body:staleApproval.body,as:dana.cookie})
+    const response = await h.request(`${staleApproval.path}/approve`, {method:'POST',body:staleApproval.body,as:dana.cookie})
     assert.equal((await response.json()).approval.state, 'refused')
   }
   assert.deepEqual(await recoveryBusiness(h), afterRevision)
@@ -113,20 +130,18 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
   assert.deepEqual(await recoveryBusiness(h), signatureBaseline)
   await h.command('approval.policy', {category:'schedule',thresholdMinutes:0,signatures:2,enabled:false,reason:'Return to company planning policy'})
 
-  // The finite scheduler rounds its start up to the next minute. Commit must
-  // use that exact reviewed start even when the requested instant has passed.
-  await h.advanceClock('2026-11-25T00:00:02.000Z')
+  await h.advanceClock('2026-11-25T10:05:00.000Z')
   let answer = await adopt(args)
   const decision = answer.result._meta[DECISION]
   assert.deepEqual(decision.classes.map(({class:cls,facts})=>[cls,facts.measure,facts.optionDigest,facts.inputDigest]),
     [['standard',chosen.after.operations.length,chosen.classification.optionDigest,plan.inputDigest]])
   if (held) {
-    const pending = await approval(answer)
+    const pending = await approval(answer, chosen)
     const beforeWrongReviewer = await recoveryBusiness(h)
     assert.equal((await h.state()).scheduleBookings.length, 0)
-    assert.equal((await h.request(pending.path, {method:'POST',body:pending.body,as:planner.cookie})).status, 403)
+    assert.equal((await h.request(`${pending.path}/approve`, {method:'POST',body:pending.body,as:planner.cookie})).status, 403)
     assert.deepEqual(await recoveryBusiness(h), beforeWrongReviewer)
-    const approved = await h.request(pending.path, {method:'POST',body:pending.body,as:dana.cookie})
+    const approved = await h.request(`${pending.path}/approve`, {method:'POST',body:pending.body,as:dana.cookie})
     assert.equal((await approved.json()).approval.state, 'executed')
     answer = await adopt(args, answer.result.requestState)
   } else assert.equal(decision.disposition, 'autonomous')
@@ -154,4 +169,19 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
   assert.deepEqual(await recoveryBusiness(h), baseline)
   const lineage = baseline.commandAgents.find(row => row.command_id === booked.agentDecision.commandId)
   assert.deepEqual([lineage.agent_id,lineage.sponsor_id,JSON.parse(lineage.approvers)], [context.agentId,planner.id,booked.agentDecision.policyApprovers])
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const csv = await (await h.request('/api/larder/archive.csv')).text()
+  assert.ok(csv.includes('agentDecision') && csv.includes(booked.agentDecision.operationId))
+  const restored = await installation(); t.after(() => restored.close())
+  assert.equal((await restored.request('/api/larder/archive/restore', {method:'POST',body:archive})).status, 200)
+  const readback = await (await restored.request('/api/larder/archive')).json()
+  for (const collection of ['schedulePlans','scheduleBookings']) assert.deepEqual(readback.records[collection], archive.records[collection])
+  assert.deepEqual(readback.commandAgents, archive.commandAgents)
+  assert.deepEqual(readback.commands, archive.commands)
+  assert.equal(restored.outboundCount(), 0)
+
+  const custom = await h.command('role.custom', {name:'Planner without adoption',base:'planner',removedDoors:['schedule.adopt']})
+  await h.command('role.assign', {operatorId:planner.id,customRoleId:custom.id})
+  assert.equal(errorCode(await adopt(args)), 'forbidden')
+  assert.equal((await h.state()).scheduleBookings.length, 1)
 })

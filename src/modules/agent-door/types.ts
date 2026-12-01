@@ -69,6 +69,8 @@ export interface ToolDefinition {
   revision?(args: Record<string, unknown>, ctx: ToolContext): Promise<string | number | null>
   summary?(args: Record<string, unknown>, ctx: ToolContext): ApprovalSummary | Promise<ApprovalSummary>
   target?(args: Record<string, unknown>, ctx: ToolContext): NativeTarget | null | Promise<NativeTarget | null>
+  /** Narrow a named person's access to a retained approval or review using live native visibility. */
+  decisionVisible?(person: Person, target: NativeTarget | null): Promise<boolean>
   /** Resolve persisted native queue identity, bound to its originating admission. */
   continuationItem?(args: Record<string, unknown>, ctx: ToolContext): { id: string; operationId: string } | null | Promise<{ id: string; operationId: string } | null>
   undo?(saved: unknown, ctx: UndoContext): Promise<void>

@@ -4,7 +4,7 @@
 import { commandTime } from './clock'
 import { collections, type Actor, type State } from './model'
 
-export const blindSessions = (s: State, actor: Actor) => s.countSessions.filter(x => x.counterId === actor.id && x.status !== 'complete' && x.scheduledOn <= commandTime().slice(0, 10))
+export const blindSessions = (s: State, actor: Pick<Actor, 'id'>) => s.countSessions.filter(x => x.counterId === actor.id && x.status !== 'complete' && x.scheduledOn <= commandTime().slice(0, 10))
 
 export function blindView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const sessions = blindSessions(s, actor)

@@ -5,6 +5,7 @@ import { undoContext, type Effect } from './execution.ts'
 import { error, json, ToolRefusal } from './errors.ts'
 import { matchingRefs, businessRole } from './people.ts'
 import { appendEvents } from './events.ts'
+import { decisionVisible } from './approvals.ts'
 
 interface SavedReview { decision_id: string; tool: string; classes: ClassAndFacts[]; principal: Principal; reviewers: string[]; undo?: unknown; door: ToolContext['door']; summary?: ApprovalDisplaySummary }
 interface ReviewRecord { id: string; state: string; saved: string; marked_by: string | null; marked_at: string | null }
@@ -25,14 +26,14 @@ export async function reviewDoor(rt: Runtime, request: Request, person: Person, 
   if (!id) {
     if (request.method !== 'GET') return error('method_not_allowed', 405)
     const rows = (await rt.options.db.prepare('SELECT * FROM agent_door_reviews ORDER BY rowid DESC LIMIT 200').all<ReviewRecord>()).results
-    const visible = await Promise.all(rows.map(async row => { const saved: SavedReview = JSON.parse(row.saved); return ((saved as any).tombstone ? !!businessRole(rt.options.people, person) : (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length) ? reviewView(rt, row) : null }))
+    const visible = await Promise.all(rows.map(async row => { const saved: SavedReview = JSON.parse(row.saved); return ((saved as any).tombstone ? !!businessRole(rt.options.people, person) : (await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length > 0 && await decisionVisible(rt, person, saved)) ? reviewView(rt, row) : null }))
     return json({ reviews: visible.filter(row => row !== null) })
   }
   const row = await rt.options.db.prepare('SELECT * FROM agent_door_reviews WHERE id=?').bind(id).first<ReviewRecord>()
   if (!row) return error('not_found', 404)
   const saved: SavedReview = JSON.parse(row.saved)
   if ((saved as any).tombstone) return error('subject_erased', 409)
-  if (!(await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length) return error('forbidden', 403)
+  if (!(await matchingRefs(rt, person, saved.principal.person.id, saved.reviewers)).length || !await decisionVisible(rt, person, saved)) return error('forbidden', 403)
   if (request.method !== 'POST' || !['reviewed', 'flag', 'undo'].includes(action ?? '')) return error('method_not_allowed', 405)
   if (row.state === 'undoing') return error('review_conflict', 409)
   if (row.state === 'undone') return action === 'undo' ? json({ review: reviewView(rt, row) }) : error('review_closed', 409)

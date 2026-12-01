@@ -1,8 +1,16 @@
-import { bump, row, type Context, type Row } from '../model'
+import { bump, row, type Context, type Row, type State } from '../model'
 import { planningDigest } from './fingerprint'
+import type { ScheduledOperation } from './finite'
 
-export function adoptionProblem(c: Context, plan: Row): { code: string; message: string } | null {
-  if (plan.inputDigest !== planningDigest(c.s, c.people) || plan.day !== c.now.slice(0, 10) || Date.parse(plan.after.startsAt) < Date.parse(c.now)) return { code: 'STALE', message: 'Planning inputs, live people or planning window changed. Prepare a fresh scenario.' }
+// A retained option can use the remaining part of a window already in progress.
+// Its unchanged protection pins may predate the decision.
+export function recoveryBookingDeadline(s: State, plan: Row) {
+  const protectedKeys = new Set<string>(s.schedulePolicies[0]?.protectedOperations?.map((op: ScheduledOperation) => op.key))
+  return (plan.after.operations as ScheduledOperation[]).filter(op => !protectedKeys.has(op.key)).map(op => op.startsAt).sort()[0] ?? plan.after.startsAt
+}
+
+export function adoptionProblem(c: Context, plan: Row, deadline = plan.after.startsAt): { code: string; message: string } | null {
+  if (plan.inputDigest !== planningDigest(c.s, c.people) || plan.day !== c.now.slice(0, 10) || Date.parse(deadline) < Date.parse(c.now)) return { code: 'STALE', message: 'Planning inputs, live people or planning window changed. Prepare a fresh scenario.' }
   if (plan.after.unscheduled.some((u: any) => !plan.before.unscheduled.some((b: any) => b.workOrderId === u.workOrderId && b.sequence === u.sequence && b.reason === u.reason) || plan.changes.some((ch: any) => ch.workOrderId === u.workOrderId)) || plan.after.protectionConflicts?.length || plan.protectionConflicts.length) return { code: 'CAPACITY', message: 'An infeasible or protected operation prevents adoption; nothing was booked.' }
   if (plan.inventoryUnavailable?.length || plan.alternateSuppliers?.length) return { code: 'POLICY', message: 'Speculative inventory and supplier assumptions cannot authorize stock or spending. Realize them through their existing approved doors, then compare again.' }
   return null

@@ -21,7 +21,7 @@ export function effectiveScope(member: Row | undefined, custom: Row | undefined,
 }
 
 // Approval doors an owner may remove from a custom role.
-export const approvalDoor = /(^|\.)(approve|changeApprove|confirm|release|decide|reject|dispose|execute|revoke|tolerance|deviation\.approve|deputize)$/
+export const approvalDoor = /(^|\.)(approve|adopt|changeApprove|confirm|release|decide|reject|dispose|execute|revoke|tolerance|deviation\.approve|deputize)$/
 
 function leaves(value: unknown, visit: (s: string) => void) {
   if (typeof value === 'string') visit(value)
