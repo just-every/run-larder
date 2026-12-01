@@ -25,6 +25,9 @@ export type FinishedLandedValue = {
 // other share. This is also the basis recorded in the owner's review.
 export const landedShare = (amount: bigint, quantity: bigint, total: bigint) => amount * quantity / total
 
+const internalKinds = new Set(['transfer', 'release', 'batch-release', 'quality-hold', 'quality-release', 'recall-hold', 'nonconformance-hold'])
+export const isLandedInternal = (kind: string) => internalKinds.has(kind.replace(/-reversal$/, ''))
+
 function landedValues(s: State, m: Movement): FinishedLandedValue[] {
   if (!m.lotId) return []
   return s.purchaseOrders.flatMap(po => (po.landedCharges ?? [])
@@ -60,21 +63,26 @@ export function valuedAmount(s: State, m: Movement, { landed = true } = {}): big
   const value = line(s, m)
   const additions = landed ? landedValues(s, m) : []
   if (!value && !additions.length) return times(m.quantity, m.unitCost)
-  const before = s.movements
-    .filter((x) => x.sequence < m.sequence && x.itemId === m.itemId && x.lotId === m.lotId)
-    .reduce((n, x) => n + x.quantity, 0n)
-  const after = before + m.quantity
+  let before = 0n, landedBefore = 0n
+  for (const prior of s.movements) {
+    if (prior.sequence >= m.sequence) break
+    if (prior.itemId !== m.itemId || prior.lotId !== m.lotId) continue
+    before += prior.quantity
+    if (additions.length && !isLandedInternal(prior.kind)) landedBefore += prior.quantity
+  }
   let amount = times(m.quantity, m.unitCost)
   if (value) {
     const residual = decimal(value.roundingResidual ?? '0', 'rounding residual', { signed: true })
     const quantity = decimal(value.quantity)
-    amount = times(m.quantity, decimal(value.unitCost)) + residualAt(residual, after, quantity) - residualAt(residual, before, quantity)
+    amount = times(m.quantity, decimal(value.unitCost)) + residualAt(residual, before + m.quantity, quantity) - residualAt(residual, before, quantity)
   }
-  // Using the same cumulative split as approval moves each exact freight
-  // share with subsequent withdrawals and puts it back on a compensating leg.
+  // Internal legs offset at the same rate even when another location ships
+  // while stock is in transit. Only net consumption affects the COGS split.
+  const internal = isLandedInternal(m.kind)
   for (const v of additions) {
     const charge = decimal(v.amount, 'landed amount', { signed: true }), quantity = decimal(v.quantity)
-    amount += landedShare(charge, after, quantity) - landedShare(charge, before, quantity)
+    amount += internal ? landedShare(charge, m.quantity, quantity)
+      : landedShare(charge, landedBefore + m.quantity, quantity) - landedShare(charge, landedBefore, quantity)
   }
   return amount
 }

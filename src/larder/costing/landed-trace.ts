@@ -2,7 +2,7 @@ import { decimal, format } from '../decimal'
 import type { Movement, State } from '../model'
 import { fail } from '../problem'
 import { workMaterialPool } from '../production-trace'
-import { landedShare, type FinishedLandedValue } from './valuation'
+import { isLandedInternal, landedShare, type FinishedLandedValue } from './valuation'
 
 type OutputTrace = {
   movement: Movement
@@ -11,12 +11,11 @@ type OutputTrace = {
   inputQuantity: bigint
 }
 
-const internal = new Set(['transfer', 'release', 'batch-release', 'quality-hold', 'quality-release', 'recall-hold', 'nonconformance-hold'])
 const unsupported = () => fail('LANDED_TRACE', 'The lot has movements or production allocations that cannot be attributed exactly to stock, open WIP or shipped COGS.')
 
 function lotFlows(s: State, source: Movement, allowIssues: boolean) {
   const movements = s.movements.filter(m => m.lotId === source.lotId && m.itemId === source.itemId)
-  const uses = movements.filter(m => m.id !== source.id && !internal.has(m.kind))
+  const uses = movements.filter(m => m.id !== source.id && !isLandedInternal(m.kind))
   if (uses.some(m => m.quantity >= 0n || !(m.kind === 'shipment' && m.documentKind === 'shipments' ||
     allowIssues && m.kind === 'issue' && m.documentKind === 'workOrders'))) unsupported()
   const stock = movements.reduce((n, m) => n + m.quantity, 0n)

@@ -1913,7 +1913,7 @@
       "executable": false
     },
     "src/larder/costing/landed-trace.ts": {
-      "sha256": "c4b68612f9934589a96b69c298be41efaba7e9173dae8529f22653d1402bedac",
+      "sha256": "32565b91cb5f0f85ea3ea7b4577b6708d298e5ecd9317ec701269e45831d6d3a",
       "executable": false
     },
     "src/larder/costing/margins.ts": {
@@ -1925,7 +1925,7 @@
       "executable": false
     },
     "src/larder/costing/valuation.ts": {
-      "sha256": "8af387a547ae15bb159d9b5b632a0d4e58141d935fe2e3e9692db0a53e885212",
+      "sha256": "a8e884494aea221040c374274281dfbdcf68ad83640fb9bc1d8861e8d3ae5685",
       "executable": false
     },
     "src/larder/costing/variance-evidence.ts": {
@@ -5253,7 +5253,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "81be0fddd9b791c55983fa37ec5596f960abdc93c5a7dda1769ad57470a81730",
+      "sha256": "7de9c366065b90ca2a74b42410534b991b109e278033c1240f7358f5182c82a2",
       "executable": false
     },
     "tests/api/follow-up.test.mjs": {
