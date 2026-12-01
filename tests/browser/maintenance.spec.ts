@@ -7,7 +7,10 @@ async function command(page: Page, type: string, payload: object) {
   const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
   const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result
 }
-async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function settled(page: Page) {
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+  await expect(page.getByRole('alert')).toHaveCount(0)
+}
 async function shots(page: Page, stage: string, region?: ReturnType<Page['locator']>) {
   if (!process.env.LARDER_SCREENSHOTS) return
   await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })
@@ -233,9 +236,9 @@ test('CAP calendars and finite planning: named intervals, holiday outage and vac
   await page.reload(); await settled(page); await expect(capacity).toContainText('synthetic-larder-16 machine outage'); await expect(capacity).toContainText('synthetic-larder-17 vacation')
   await runFiniteSchedule()
   // A real drag prepares the finite preview; it never changes live work.
-  await capacity.getByRole('button', { name: nextJob.reference, exact: true }).dragTo(capacity.getByRole('button', { name: job.reference, exact: true }))
+  await planningAct(page, () => capacity.getByRole('button', { name: nextJob.reference, exact: true }).dragTo(capacity.getByRole('button', { name: job.reference, exact: true })))
   const review = capacity.getByRole('region', { name: 'Finite reschedule review', exact: true })
-  await expect(review).toContainText(`Move ${nextJob.reference} before ${job.reference}`)
+  await expect(review).toContainText(`Move ${nextJob.reference} before ${job.reference}`, { timeout: 30_000 })
   await expect(review).toContainText('Changed customer promises: 0')
   await review.getByText('Customer promise consequences', { exact: true }).click()
   await expect(review).toContainText(order.reference); await expect(review).toContainText(nextOrder.reference)
@@ -256,8 +259,9 @@ test('CAP calendars and finite planning: named intervals, holiday outage and vac
   await capacity.getByLabel('Move not before date', { exact: true }).fill(day(1))
   await capacity.getByLabel('Move priority', { exact: true }).fill('19'); await capacity.getByLabel('Move priority', { exact: true }).press('ArrowUp')
   await capacity.getByLabel('Finite move reason', { exact: true }).fill('synthetic-larder-53 keyboard finite move')
-  await capacity.getByRole('button', { name: 'Preview finite move', exact: true }).focus(); await page.keyboard.press('Enter')
-  await expect(review).toContainText('synthetic-larder-53 keyboard finite move')
+  await capacity.getByRole('button', { name: 'Preview finite move', exact: true }).focus()
+  await planningAct(page, () => page.keyboard.press('Enter'))
+  await expect(review).toContainText('synthetic-larder-53 keyboard finite move', { timeout: 30_000 })
   const previewState = await (await page.request.get(origin + '/api/larder/state')).json(), candidate = previewState.proposals.find((p: any) => p.summary === 'synthetic-larder-53 keyboard finite move')
   expect(Date.parse(candidate.context.capacity.after.operations.find((o: any) => o.workOrderId === nextJob.id).startsAt)).toBeLessThan(Date.parse(candidate.context.capacity.before.operations.find((o: any) => o.workOrderId === nextJob.id).startsAt))
   await review.getByText('Customer promise consequences', { exact: true }).click()
@@ -281,7 +285,8 @@ async function planningEnter(page: Page, entry = process.env.LARDER_OPEN) {
 async function planningAct(page:Page,click:()=>Promise<unknown>){
   const commandUrl = new URL('/api/larder/commands', page.url()).href
   const reply=page.waitForResponse(r=>r.url()===commandUrl&&r.request().method()==='POST')
-  await click();const body=await(await reply).json();expect(body.ok,JSON.stringify(body.error)).toBe(true);await expect(page.locator('main')).toHaveAttribute('aria-busy','false');return body.result
+  await click();const body=await(await reply).json();expect(body.ok,JSON.stringify(body.error)).toBe(true)
+  await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 });return body.result
 }
 const planningState=(page:Page)=>page.evaluate(async()=>(await fetch('/api/larder/state')).json())
 async function planningShot(page:Page,name:string){

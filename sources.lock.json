@@ -5693,7 +5693,7 @@
       "executable": false
     },
     "tests/browser/maintenance.spec.ts": {
-      "sha256": "5a9f43eee13bf492c935a8929a1d5595df86eb78a99c9c1772d99ffb270ac31b",
+      "sha256": "1adfdf28d757369006d801495c20ece7c8994301f469a2b7acfc4fd0c781b8bc",
       "executable": false
     },
     "tests/browser/mrpeasy-move-in.spec.ts": {
