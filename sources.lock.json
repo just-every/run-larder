@@ -300,6 +300,10 @@
       "sha256": "b51606e855584cbafcddfc228a892267b52531952221b102d80760134b6b5af1",
       "executable": false
     },
+    "fixtures/mrpeasy/items.csv": {
+      "sha256": "8aebf5b9b7fdffbcc273e939eee85dae15602c421214412172eb04cfb37e1707",
+      "executable": false
+    },
     "fixtures/odoo/mrp.bom.csv": {
       "sha256": "d223c0398e3962018e98e808c3fefa462f4efea79fba6179be4fbcef6515cf3c",
       "executable": false
@@ -2104,6 +2108,10 @@
       "sha256": "577db48f6fcde8767468e1dec75ea4de0d7aa6560e6e4e589cfb128f1e1ab497",
       "executable": false
     },
+    "src/larder/mrpeasy/items.ts": {
+      "sha256": "325ded4faed976b1f7be65f36e9f97f1e0b2ed9f1d11615c7d37ebb96c03a3ff",
+      "executable": false
+    },
     "src/larder/nonconformance.ts": {
       "sha256": "b7c95c0cc513e3b9735b80e240c07dc371270d70e932a7f7ccc281c63cd748cf",
       "executable": false
@@ -2113,7 +2121,7 @@
       "executable": false
     },
     "src/larder/odoo/csv.ts": {
-      "sha256": "f8ec16d5bea65d115dae08a027dc99dc55f6609d7605711e735165b42f3e493f",
+      "sha256": "6c3c85e7348571fd0a611272d161fe4b06a940ae36945ca6544e56db4c2cddce",
       "executable": false
     },
     "src/larder/odoo/imports.ts": {

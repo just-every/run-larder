@@ -1,0 +1,19 @@
+﻿Part No.,Part description,In stock,Booked,Available,"Expected, total","Expected, available",Unit of measurement,Procured,Inventory item,Product group,Tooling reviewed on
+00017,"Hinge, 1"" brass",120,15,105,40,40,pcs,Yes,Yes,Hardware,11/18/26
+WRK-COA-04,"Café coaster set, 4-pack",14,3,11,0,0,set,No,Yes,Finished goods,11/20/26
+HNG-SS-02,Stainless hinge,58,2,56,0,0,pcs,Yes,Yes,Hardware,
+CLTH-01,Cotton polishing cloth,25,0,25,0,0,,Yes,Yes,Consumables,10/29/26
+LUB-WAX,Beeswax finish,4.75,0.25,4.5,10,10,kg,Yes,Yes,Finishes,
+PACK-BOX-S,Small mailer,210,18,192,0,0,pcs,1,1,Packaging,
+DRW-OAK-1,"Oak tray
+drilled for handles",6,0,6,0,0,pcs,0,1,Finished goods,11/27/26
+WSH-004,Thin washer,600,60,540,100,100,pcs,,Yes,Hardware,
+
+BLANK-NAME,,22,0,22,0,0,pcs,Yes,Yes,Hardware,
+,Unnumbered insert,7,0,7,0,0,pcs,Yes,Yes,Hardware,
+DUP-009,Blackened hook,32,0,32,0,0,pcs,Yes,Yes,Hardware,
+dup-009,Hook in zinc finish,9,0,9,0,0,pcs,Yes,Yes,Hardware,
+SETUP-FEE,Laser setup charge,0,0,0,0,0,each,Yes,No,Services,
+FLAG-ERROR,Coil with unknown procurement type,13,0,13,0,0,m,Maybe,Yes,Metals,
+SHORT-ROW,Truncated stock row,10
+BRD-茶-02,Tea serving board,7,2,5,4,3,pcs,No,Yes,Finished goods,12/01/26
