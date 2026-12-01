@@ -16,7 +16,7 @@ export function PrintDocument({ larder, kind, record, children }: { larder: Lard
       const link = document.createElement('a')
       link.href = `/api/larder/attachments/${issued.attachmentId}`
       link.download = ''
-      document.body.append(link)
+      document.body.appendChild(link)
       link.click()
       link.remove()
       const reason = form.elements.namedItem('reason') as HTMLInputElement
