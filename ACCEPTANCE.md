@@ -290,7 +290,7 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-6, D-8
 1. In an empty installation complete setup using an actual workshop order; interrupt after BOM setup, resume and reach a feasible plan, production, shipment and reconciled ledger entry.
 
 **Evidence.** `tests/browser/first-order.spec.ts` — “US-003 an empty workshop resumes after its BOM and reconciles its first manufactured order”
-**Gap.** Today and Setup derive the next step from saved workshop records, link to Odoo preview diagnostics and guide the first order through finite planning, production, shipment and accountant handoff. The browser journey uses a synthetic order and ledger acknowledgement. An actual workshop order and ledger receipt remain unverified.
+**Gap.** Today and Setup show missing prerequisites from saved workshop records and route owners to Odoo preview diagnostics, finite planning, production, shipment and accountant handoff. The synthetic browser journey covers resuming after BOM setup, an early order confirmation, and matching shipment and reversal lines. An actual workshop order and ledger receipt remain unverified.
 
 ### Product engineering
 

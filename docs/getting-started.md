@@ -28,17 +28,17 @@ The first time you open the app, Larder asks you to review the owner of this ins
 
 A new installation starts empty. There are no sample items, stock or orders; everything you see is what you or your team recorded.
 
-## 3. The five first steps
+## 3. Run your first order
 
-**Today** shows a **Getting started** card until each step is done:
+The **First order guide** on **Today** and under **Settings → Items, contacts and locations** shows the next step from your saved records. You can close the app and come back to it later.
 
-1. **Add your locations and items, or move them in from Odoo.** Add them under **More → Items, contacts and locations**, or bring them across with [Move in from Odoo](move-in.md).
-2. **Record counted opening stock with its evidence.** On **Stock**, record what is on each shelf, when it was counted, who counted it and the count sheet or photo. See [Stock and counts](stock.md).
-3. **Give each made item a bill of materials.** Under **Make & buy → Bills of materials**. See [Make and buy](make-and-buy.md).
-4. **Confirm your first order and reserve its stock.** See [Take an order](orders.md).
-5. **Invite your team and give each person a role.** See [People and roles](people-and-roles.md).
+1. Add your items with their base units and conversions, then add a stock location. If you are [moving in from Odoo](move-in.md), preview the CSV files to see rejected rows and unread columns.
+2. Save a [bill of materials and routing](make-and-buy.md) for the item you make. Record supplier terms for the materials you buy.
+3. Set your machine and labor calendars in **Schedule**. Review and approve the costing policy before releasing work.
+4. [Confirm the first order](orders.md) and make a finite plan for any work you need to produce. Record [counted opening stock and its evidence](stock.md) or receive purchases to cover missing materials. Make the goods, then reserve, pick, pack and ship them.
+5. Download the accountant handoff CSV. Enter the ledger references and amounts your accountant returns. After the shipment lines match, the guide shows completion in Settings.
 
-Each step ticks itself off when the record exists. When all five are done the card goes away and Today shows only what needs attention.
+Use [People and roles](people-and-roles.md) to invite your team and assign each person a role.
 
 ## 4. Every morning
 

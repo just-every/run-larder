@@ -12,7 +12,7 @@ export function MoveIn({ larder }: { larder: Larder }) {
   const batch = batches.find(b => b.id === selected)
   return <>
     <SourceHistory larder={larder} />
-    {can(s, ['manager', 'agent']) && <Card title="Preview an Odoo export">
+    {can(s, ['manager', 'agent']) && <Card title="Preview an Odoo export" id="settings/move-in/preview">
       <p className="muted">Export each model from Odoo with “I want to update data (import-compatible export)” ticked, as CSV, and name each file after its model (res.partner.csv, uom.uom.csv, product.product.csv, stock.location.csv, mrp.bom.csv, stock.quant.csv, sale.order.csv, purchase.order.csv). The preview changes nothing.</p>
       <Form submit="Preview move-in" busy={larder.busy} onSubmit={async d => {
         const files = await Promise.all((d.getAll('files') as File[]).filter(f => f.size).map(async f => ({ name: f.name, content: await f.text() })))

@@ -19,6 +19,14 @@ test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals 
   const preview = await h.command('import.preview', { label: 'Odoo October cutover', files, opening })
   assert.equal(preview.status, 'previewed')
   assert.deepEqual(preview.counts, { contacts: 4, products: 4, locations: 2, boms: 1, openingLines: 3, salesOrders: 2, purchaseOrders: 2 })
+  const unread = [
+    { file: 'mrp.bom.csv', columns: ['code'] },
+    { file: 'res.partner.csv', columns: ['is_company'] },
+    { file: 'stock.quant.csv', columns: ['inventory_date'] },
+  ]
+  assert.deepEqual(preview.unsupported, unread)
+  const diagnostic = await (await h.request(`/api/larder/imports/${preview.id}.json`)).json()
+  assert.deepEqual(diagnostic.unsupported, unread)
   const reasons = preview.rejected.map(r => `${r.file}:${r.line}:${r.sourceId}`)
   for (const expected of ['uom.uom.csv:5:__export__.uom_uom_32_bb02', 'uom.uom.csv:6:__export__.uom_uom_33_cc03', 'product.product.csv:7:__export__.product_product_106_ebfc', 'product.product.csv:8:__export__.product_product_101_e1f2', 'product.product.csv:9:__export__.product_product_107_edfe', 'mrp.bom.csv:4:__export__.mrp_bom_12_b002', 'sale.order.csv:6:__export__.sale_order_304_c004'])
     assert.ok(reasons.includes(expected), `missing rejection ${expected} in ${reasons.join(' | ')}`)
@@ -46,6 +54,7 @@ test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals 
   assert.deepEqual(jobs.results.map(j => j.state), ['completed'])
   const originals = await h.db.prepare('SELECT name,sha256 FROM ik_originals ORDER BY name').all()
   assert.equal(originals.results.length, files.length)
+  assert.deepEqual(s.imports.find(i => i.id === preview.id).files.map(({ name, content }) => ({ name, content })), files)
   // Sending the same files again finds every row already moved in.
   const again = await h.command('import.preview', { label: 'Repeat', files: await odooFiles(['res.partner.csv']) })
   assert.equal(again.counts.contacts, 0); assert.ok(again.rejected.every(r => /Already moved in/.test(r.reason)))
