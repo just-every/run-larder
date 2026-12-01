@@ -165,6 +165,17 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
     await expect(page.getByRole('status').filter({ hasText: 'Work in progress requires access to costs and wages.' })).toBeVisible()
     await expect(exportLink).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'WIP roll-forward', exact: true })).toHaveCount(0)
+
+    const clocked = await command(owner, 'time.start', { workOrderId: work.id, sequence: 1, phase: 'cleanup' }, base)
+    const stopped = await command(owner, 'time.stop', { entryId: clocked.id }, base)
+    await owner.goto(base + '/app#make/wo/' + work.id)
+    await owner.reload()
+    const submitTime = owner.getByRole('button', { name: 'Submit recorded cleanup time for approval', exact: true })
+    await submitTime.click()
+    await expect(submitTime).toHaveCount(0)
+    const state = await (await owner.request.get(base + '/api/larder/state')).json()
+    const entry = state.timeEntries.find((e: any) => e.id === stopped.id)
+    expect(entry.corrections).toEqual([expect.objectContaining({ status: 'pending', startedAt: stopped.startedAt, stoppedAt: stopped.stoppedAt })])
   } finally {
     await context?.close()
     await stopDev(root, runtime)

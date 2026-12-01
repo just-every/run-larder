@@ -1140,7 +1140,8 @@ Both dates are required and inclusive. Optional `workOrderId` selects one
 document. The screen and both endpoints use the live owner, manager or accounts
 role and apply current location and cost restrictions. These reads write nothing.
 For members with costs and wages restricted, both endpoints return restricted
-totals and withhold balances, aging and all source rows.
+totals and withhold balances, aging and all source rows. Location-limited
+totals require access to every included source, even one with zero value.
 
 The roll-forward adds period additions to opening WIP, then subtracts output
 transfers and scrap to reach closing. Open balances age from the first recorded
@@ -1153,9 +1154,9 @@ owned subcontract receipts retain their recorded work values. Unconsumed
 vendor custody remains inventory, and owned WIP excludes customer property.
 
 Production labor enters WIP when a supervisor approves its time through
-`time.decide` on a correction request. To submit a clocked entry for costing
-approval, request a time correction with the verified stop, which can match
-the recorded stop. Labor uses the retained wage and burden rates and any
+`time.decide` on a correction request. A stopped clock entry's approval button
+submits the recorded start and stop through `time.correct`. Labor uses the
+retained wage and burden rates and any
 overtime premium under the pinned job policy. An additional approval on the
 same entry posts only the change. The report retains the time entry, approval,
 operation, hours and rate version for drill-through. Production labor is

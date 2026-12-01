@@ -227,9 +227,11 @@ test('WIP hides mixed-location job sources even when a hidden opening issue has 
   assert.equal(full.openingTransactions.length, 2)
   await h.command('member.scope', { operatorId: accounts.id, locations: [bench.id] })
   const scoped = await (await h.request(reportPath, { as: accounts.cookie })).json()
+  assert.deepEqual(Object.values(scoped.totals), Array(5).fill('restricted (includes other locations)'))
   assert.deepEqual(scoped.rows, [{ restricted: 'restricted (includes other locations)' }])
   assert.deepEqual(scoped.openingTransactions, [])
   const csv = await (await h.request(reportPath.replace('/wip?', '/wip.csv?'), { as: accounts.cookie })).text()
+  assert.deepEqual(wipCsvSection(csv, 'totals'), [scoped.totals])
   assert.deepEqual(wipCsvSection(csv, 'openingTransactions'), [])
 })
 

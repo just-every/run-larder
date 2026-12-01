@@ -36,7 +36,7 @@ equals closing WIP. The job table also shows how long each open balance has
 been carried. Open a job's sources to inspect stock movements and approved
 labor, including the original rates behind its opening balance.
 
-Larder recognizes labor on the day a supervisor approves its time correction.
-For a clock entry that already has the verified stop, request a correction
-with the same stop and have a supervisor approve it. **Download this report
+Larder recognizes labor on the day a supervisor approves it. On the work order,
+use **Submit recorded time for approval** on a stopped clock entry, or request
+a correction if its dates need to change. **Download this report
 CSV** exports the selected amounts and source transactions for reconciliation.

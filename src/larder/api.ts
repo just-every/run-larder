@@ -97,7 +97,7 @@ import { roleCommand } from './roles'
 import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped, names, scopeOf } from './scope'
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
-import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
+import { refuseHidden, restrictedFigure, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
 import { commit, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
@@ -329,7 +329,12 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       if (!costingReaders.includes(actor.role)) forbidden('Only accounts or managers may read cost reports.')
       let report
       if (path.startsWith('/costing/wip')) {
-        const wip = await read(s => wipReport(s, url.searchParams))
+        const { sourceCoverage, ...wip } = await read(s => {
+          const result = wipReport(s, url.searchParams)
+          // Compare the rows as a single value so an omitted scope source
+          // still restricts the totals when its financial contribution is zero.
+          return { ...result, sourceCoverage: scope.locations === null || scope.costs ? '' : JSON.stringify(result.rows) }
+        })
         if (scope.costs) {
           // Aging, transaction presence and missing evidence can reveal whether
           // a job carries value even after its monetary fields are redacted.
@@ -344,6 +349,10 @@ export async function larderResponse(request: Request, original: Bindings): Prom
           const visibleJobs = new Set(wip.rows.filter(row => row.reference).map(row => row.documentId))
           wip.transactions = wip.transactions.filter(transaction => visibleJobs.has(transaction.documentId))
           wip.openingTransactions = wip.openingTransactions.filter(transaction => visibleJobs.has(transaction.documentId))
+          if (sourceCoverage === restrictedFigure) {
+            wip.totals = Object.fromEntries(Object.keys(wip.totals).map(key => [key, restrictedFigure]))
+            wip.missing = wip.missing.filter(row => 'restricted' in row || visibleJobs.has(row.documentId))
+          }
         }
         report = wip
       } else report = await read(s => path.startsWith('/costing/margins') ? marginReport(s, url.searchParams) : path.startsWith('/costing/performance') ? performanceReport(s, url.searchParams) : varianceReport(s, url.searchParams))
