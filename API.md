@@ -137,7 +137,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `order.rank` | `{kind: sales\|work, orderId, version, rank}` — lower positive whole-number ranks first; preserves reservations/promises | manager, production, planner |
 | `work.expected` | `{workOrderId, version, expectedOn}` — declared MO completion ETA | manager, production, planner |
 | `so.quote` | `{orderId?, version?, customerId, promiseDate, customerReference?, note?, lines: [{itemId, quantity, unit?, unitPrice?}]}` | manager, sales |
-| `so.confirm` | `{orderId, version, reserve?: true}` | manager, sales |
+| `so.confirm` | `{orderId, version, reserve?: true}` or `{orderId, version, optionId}` to book a reviewed full batch | manager, sales |
 | `so.importChannel` | `{channel: shopify\|amazon, customerId, content}` — import a local order JSON file (see below) | manager, sales (unrestricted) |
 | `so.reserve` | `{orderId, locationId?}` | manager, sales, warehouse |
 | `so.cancelLine` | `{orderId, version, lineId, quantity, unit?, customerApproval, reason?}` | manager, sales |
@@ -1220,7 +1220,7 @@ overhead, later valuations, operation allocation, screens and external control
 account reconciliation remain COST-002 gaps. The response labels that basis and
 its external state as not connected and not reconciled. No journals are posted.
 
-## Costed quote preparation
+## Costed quote preparation and booking
 
 `so.review` prepares terms on an unconfirmed order (owner, manager or sales,
 with unrestricted commercial and location access). Send `orderId`, `version`,
@@ -1240,15 +1240,35 @@ uncertain dated stock, missing skills, maintenance and displacement keep a date
 unoffered. Expected receipts still require physical receipt and quality release.
 
 `quoteReview` retains totals, costs, margins, material sources and exact named
-machine and person intervals. Its `inputVersion` identifies its business inputs;
-any later write requires fresh preparation. It has no acceptance authority and
-changes no price on the original USD order. Confirmation refuses while a review
-is attached. `so.reviewClear` (`orderId`, `version`, `reason`) retains review
-history and reopens the original USD quote without applying reviewed terms.
-Native archive and empty restore preserve the review as inert history. Scoped
-members cannot prepare or replay reviews; location-scoped state omits them.
+machine and person intervals. Preparation leaves the original quote unchanged.
+`so.confirm {orderId, version, optionId}` selects a retained full batch with
+`bookingBlock: null`. The quote must still be valid and its planning inputs,
+calendar day and resource intervals must be current. A stale decision asks for
+fresh preparation. Current stock must cover every component and both resources
+must fit regular shifts. A future receipt, partial delivery or overtime option
+stays a comparison. The reviewed monetary amounts must reconcile with native
+order pricing, which currently supports this path without separate discounts or
+freight. The existing margin approval policy applies to the selected estimate.
 
-Explicit review disposition: editing an existing quote through `so.quote` refuses while a current costed review is attached, even when the edit includes a reason. Use `so.reviewClear` first with the exact current order version and a nonblank reason. Discard retains the complete review with disposition actor, time, reason, order version and review input version. It leaves original USD lines unchanged and creates no reservation or booking. A stale version, missing review, agent or restricted commercial scope refuses discard. Refreshing preparation retains the earlier review as history and keeps the confirmation block. A later edit or confirmation is a separate current-version command under existing authority and margin policy.
+Acceptance confirms the order at the retained ship date and recorded prices,
+releases its linked work with pinned recipes, reserves the full component
+quantities, and books the exact machine slots and qualified people. One D1 batch
+records these effects and the accepting person. The order's `quotePromise`
+links the accepted option, work, reserved quantities by location and booking.
+The finite schedule traces the linked work and active intervals. Retrying the
+same command returns its first result. A failed recheck changes none of these
+records or physical movements. Outstanding quoted work is allocated to its
+accepted order line in the order-status view. A capacity booking retains the
+reviewed intervals and holds the minutes within the displayed planning window.
+Shop-floor dispatch still uses the existing assignment and execution doors.
+
+To confirm an attached quote through the ordinary confirmation path, first use
+`so.reviewClear {orderId, version, reason}` to discard the attached review and
+keep its history. Native archive and empty restore preserve the records without
+executing them. Scoped members cannot prepare, accept or replay reviewed
+options. Location-scoped state omits their booking details.
+
+Editing an existing quote through `so.quote` requires discarding the attached review, even when the edit includes a reason. Discard retains the complete review with disposition actor, time, reason, order version and review input version. It leaves original lines unchanged and creates no reservation or booking. A stale version, missing review, agent or restricted commercial scope refuses discard. Refreshing preparation retains the earlier review as history. A later edit or confirmation is a separate current-version command under existing authority and margin policy.
 
 
 Legal holds preserve saved follow-up rows during automatic observation; reads still

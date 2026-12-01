@@ -168,7 +168,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
   gateCommand(actor, type, payload)
   refuseCommercialFacts(type, payload)
-  if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
+  const acceptsQuote = type === 'so.confirm' && payload.optionId !== undefined
+  if (acceptsQuote && (actor.agentDoor || !['owner', 'manager', 'sales'].includes(actor.role))) forbidden('A person with sales authority must accept the reviewed ship date.')
+  if ((acceptsQuote || ['so.review', 'so.reviewClear', 'so.invoice'].includes(type)) && isScoped(actor)) forbidden('Costed quote review requires unrestricted commercial and location access.')
   if ((type.startsWith('costing.') || type.startsWith('reports.')) && !costingReaders.includes(actor.role)) forbidden('Only accounts or managers may use costing.')
   const initial = await load(env.DB)
   if (blindSessions(initial, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
@@ -254,11 +256,11 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   // A command that loses a concurrent write is recomputed against the new state.
   for (let attempt = 0; attempt < 8; attempt++) {
     const before = await load(env.DB), s = structuredClone(before)
-    // A concurrent invoice may have committed since the first replay lookup.
+    // A concurrent invoice or quote acceptance may have committed since the first replay lookup.
     // Resolve that identity before evaluating the now-stale order versions.
-    if (type === 'so.invoice') {
+    if (type === 'so.invoice' || acceptsQuote) {
       const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return respond(replay)
+      if (replay) return respondSaved(replay)
     }
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
     if (blindSessions(s, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
@@ -302,9 +304,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       const replay = await saved(env.DB, commandId, digest, actor)
       if (replay) return respondSaved(replay)
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
-      // Native membership changes do not bump the domain version. Recompute
-      // the event as a review proposal if its delegated authorizer was revoked.
-      if (/CHECK constraint failed/.test(String((error as Error)?.message ?? '')) && newBookings(c,before).some(b=>b.automatic) && attempt < 7) continue
+      // Native membership changes do not bump the domain version. Recheck
+      // live people if a booking fence refused the write.
+      if (/CHECK constraint failed/.test(String((error as Error)?.message ?? '')) && newBookings(c,before).some(b=>b.automatic || b.kind === 'quote-promise') && attempt < 7) continue
       const message = String((error as Error)?.message ?? '')
       if (reportAuthority) await liveReportOwner(env.DB, payload.scheduleId, automaticReport)
       if (/oversold|reserved_stock|negative_stock/.test(message)) fail('DEPENDENCY', 'Stock changed underneath this action. Reload and try again.')

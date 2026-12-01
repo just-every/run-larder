@@ -3,14 +3,19 @@
 import { activeBom } from './bom'
 import { resolvedComponents } from './bom-explosion'
 import { cents, decimal, divide, format, SCALE, times } from './decimal'
-import { draftWork } from './production'
-import { averageCost } from './stock'
+import { draftWork, releaseWork } from './production'
+import { averageCost, reservedFor } from './stock'
+import { gate } from './approval-policy'
+import { saleExtension } from './sales-money'
 import { allow } from './roles'
 import { scopeOf } from './scope'
 import { fail, forbidden } from './problem'
-import { bump, date, fresh, get, list, oneOf, optionalText, text, type Context, type Row } from './model'
+import { bump, date, fresh, get, list, oneOf, optionalText, row, text, type Context, type Row } from './model'
 import { calendarMask, localGrid, instant, integer } from './scheduling/calendars'
 import { recoveryProjection } from './scheduling/recovery-options'
+import { bookQuoteIntervals, withinRegularShifts } from './scheduling/booking'
+import { planningDigest } from './scheduling/fingerprint'
+import type { ScheduledOperation } from './scheduling/finite'
 import { orderStatuses } from './order-status'
 import { requiredTypes } from './certificate-policy'
 
@@ -22,6 +27,7 @@ const centRatio = (numerator: bigint, denominator: bigint) => {
 }
 const extension = (q: bigint, price: bigint) => centRatio(q * price, SCALE)
 const rounded = (n: bigint) => decimal(cents(n), 'rounded money', { signed: true })
+const bookingInputDigest = (c: Context) => planningDigest({ ...c.s, salesOrders: c.s.salesOrders.filter(o => o.status !== 'quote'), followUps: [] }, [...(c.people ?? [])].sort((a, b) => a.id.localeCompare(b.id)))
 function realDate(value: unknown, label: string) {
   const d = date(value, label)
   if (new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) !== d) fail('INPUT', `${label} must be a real calendar date.`)
@@ -184,13 +190,60 @@ function alternatives(c: Context, order: Row, p: any) {
     reason: `${options.length} feasible comparisons retained. Immediate, partial and overtime options are offered only when their declared inputs pass; inspect unavailable comparisons.` }
 }
 
+function acceptQuote(c: Context, order: Row, p: any) {
+  if (Object.keys(p).some(key => !['orderId', 'version', 'optionId', 'note', 'override'].includes(key))) fail('INPUT', 'Send the quote version and a retained option. Larder supplies the date, terms and bookings.')
+  const review = order.quoteReview ?? fail('QUOTE_PREPARATION', 'Prepare and review a full-batch option first.')
+  const option = review.options.find((option: Row) => option.id === p.optionId) ?? fail('INPUT', 'Choose an option from this exact quote review.')
+  if (!review.bookingInputDigest) fail('STALE', 'Prepare fresh options before booking this quote.')
+  if (option.bookingBlock || option.kind !== 'full-batch') fail('QUOTE_BOOKING', option.bookingBlock || 'Only a reviewed full batch can be booked.')
+  const today = c.now.slice(0, 10)
+  if (review.validUntil < today) fail('QUOTE_EXPIRED', 'This quote has expired. Review the customer terms again.')
+  if (review.preparedAt.slice(0, 10) !== today || review.bookingInputDigest !== bookingInputDigest(c) || option.operations.some((op: ScheduledOperation) => op.startsAt < c.now))
+    fail('STALE', 'Stock, capacity or the planning window changed. Prepare fresh options before booking this date.')
+
+  const signed = gate(c, { category: 'margin', subjectKind: 'salesOrders', subject: order, measure: () => option.marginPercent == null ? null : decimal(option.marginPercent, 'reviewed margin', { signed: true }), permitted: ['manager'], preparedBy: review.preparedBy, terms: { optionId: option.id, reviewInputVersion: review.inputVersion }, p })
+  if (signed && 'pending' in signed) return signed.pending
+
+  const before = recoveryProjection({ ...c.s, salesOrders: c.s.salesOrders.filter(o => o.status !== 'quote') }, c.people, review.asOf, review.days, false, today).plan
+  const workByPreviewId = new Map<string, Row>()
+  const work = option.deliveries.map((delivery: Row) => {
+    const w = draftWork(c, { itemId: delivery.itemId, quantity: delivery.quantity, requiredBy: option.shipDate, plannedStart: option.plannedStart, reason: `Accepted ship date for ${order.reference}` })
+    w.quotePromise = { orderId: order.id, lineId: delivery.lineId, optionId: option.id, shipDate: option.shipDate }
+    releaseWork(c, w)
+    if (w.shortages.length) fail('STALE', 'The full batch can no longer be reserved from usable stock. Prepare fresh options.')
+    workByPreviewId.set(delivery.workOrderId, w)
+    return { workOrderId: w.id, lineId: delivery.lineId, materials: reservedFor(c.s, w.id).map(r => ({ reservationId: r.id, itemId: r.itemId, locationId: r.locationId, quantity: format(r.quantity) })) }
+  })
+  const operations = option.operations.map((op: ScheduledOperation) => {
+    const w = workByPreviewId.get(op.workOrderId)!
+    return { ...op, workOrderId: w.id, reference: w.reference, key: `${w.id}:${op.sequence}` }
+  })
+  const booking = bookQuoteIntervals(c, order, review, option, operations)
+  const disposition = { kind: 'accepted', actorId: c.actor.id, at: c.now, orderVersion: order.version, reviewInputVersion: review.inputVersion, optionId: option.id }
+  const quotePromise = { ...disposition, shipDate: option.shipDate, optionName: option.name, bookingId: booking.id, work }
+  bump(order, { status: 'confirmed', confirmedBy: c.actor.id, confirmedAt: c.now, promiseDate: option.shipDate,
+    currency: review.currency, functionalCurrency: 'USD', usdRate: review.usdRate, rateDate: review.rateDate, rateReference: review.rateReference, paymentTerms: review.paymentTerms,
+    lines: order.lines.map((line: Row) => ({ ...line, unitPrice: review.lines.find((price: Row) => price.lineId === line.id).unitPrice })),
+    quoteReview: null, quoteReviewHistory: [...(order.quoteReviewHistory ?? []), { ...review, disposition }], quotePromise })
+
+  const after = recoveryProjection({ ...c.s, salesOrders: c.s.salesOrders.filter(o => o.status !== 'quote') }, c.people, review.asOf, review.days, false, today).plan
+  const placed = new Set(after.operations.map(op => op.key))
+  const nextJobs = new Map(after.jobs.map(job => [job.workOrderId, job]))
+  if (after.protectionConflicts.length || operations.some((op: ScheduledOperation) => !placed.has(op.key)) || before.jobs.some(job => job.endsAt && (!nextJobs.get(job.workOrderId)?.endsAt || nextJobs.get(job.workOrderId)!.endsAt! > job.endsAt!)))
+    fail('STALE', 'The reviewed intervals no longer fit without displacing existing work. Prepare fresh options.')
+  if (signed) signed.consume(row(c, 'approvals', { subjectKind: 'salesOrders', subjectId: order.id, subjectVersion: p.version, decision: 'approved', role: c.actor.role, category: 'margin', signatureIds: signed.signatureIds, override: signed.override }).id)
+  return order
+}
+
 export function quoteReview(c: Context, type: string, p: any): Row | undefined {
-  if (!['so.review', 'so.reviewClear'].includes(type)) return
+  const accepting = type === 'so.confirm' && p.optionId !== undefined
+  if (!accepting && !['so.review', 'so.reviewClear'].includes(type)) return
   allow(c, ['manager', 'sales'])
   // Whole-installation planning cannot disclose records outside a member's sites.
   if (scopeOf(c.actor).locations !== null || scopeOf(c.actor).costs) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
   const order = get(c.s, 'salesOrders', p.orderId); fresh(order, p.version)
   if (order.status !== 'quote') fail('STATE', 'Costed preparation is available only on an unconfirmed quote.')
+  if (accepting) return acceptQuote(c, order, p)
   const history = [...(order.quoteReviewHistory ?? []), ...(order.quoteReview ? [order.quoteReview] : [])]
   if (type === 'so.reviewClear') {
     if (!order.quoteReview) fail('STATE', 'There is no current costed review to discard.')
@@ -223,10 +276,15 @@ export function quoteReview(c: Context, type: string, p: any): Row | undefined {
   const estimate = costEstimate(c, order, p), cost = estimate.totalCost === null ? null : decimal(estimate.totalCost)
   const marginAmount = cost === null ? null : usdAmount - cost
   const dates = alternatives(c, order, p)
+  const unsupportedTerms = discount > 0n || freight > 0n || lines.some((line: any) => saleExtension(decimal(line.quantity), line.unitPrice, format(rate)) !== decimal(line.usdAmount))
   for (const option of dates.options) {
     const cost = option.estimate.totalCost === null ? null : decimal(option.estimate.totalCost)
     const margin = cost === null ? null : usdAmount - cost
-    Object.assign(option, { totalUsdAmount: cents(usdAmount), marginUsdAmount: margin === null ? null : cents(margin), marginAmount: margin === null ? null : cents(centRatio(margin * SCALE, rate)), marginPercent: margin === null || usdAmount === 0n ? null : format(divide(times(margin, decimal('100')), usdAmount)) })
+    const bookingBlock = option.kind !== 'full-batch' ? 'Only full-batch dates can be accepted here.' :
+      option.material.some((effect: Row) => effect.supplies.some((supply: Row) => supply.kind !== 'stock')) ? 'Booking needs usable stock on hand for every component.' :
+      !withinRegularShifts(c.s, option.operations, dates.asOf, dates.days) ? 'Booking needs regular shifts for both the machine and the qualified person.' :
+      unsupportedTerms ? 'Booking needs line amounts that match native order pricing, with no separate freight or discount.' : null
+    Object.assign(option, { bookingBlock, totalUsdAmount: cents(usdAmount), marginUsdAmount: margin === null ? null : cents(margin), marginAmount: margin === null ? null : cents(centRatio(margin * SCALE, rate)), marginPercent: margin === null || usdAmount === 0n ? null : format(divide(times(margin, decimal('100')), usdAmount)) })
   }
-  return bump(order, { quoteReviewHistory: history, quoteReview: { preparedBy: c.actor.id, preparedAt: c.now, inputVersion: c.s.version + 1, status: 'preparation', currency, usdRate: format(rate), rateDate, rateReference, validUntil, paymentTerms: text(p.paymentTerms, 'payment terms', 1000), note: optionalText(p.note, 'quote assumptions', 1000), discountPercent: format(discount), freightAmount: cents(freight), freightUsdAmount: cents(extension(freight, rate)), lines, totalAmount: cents(amount), totalUsdAmount: cents(usdAmount), estimate, marginUsdAmount: marginAmount === null ? null : cents(marginAmount), marginAmount: marginAmount === null ? null : cents(centRatio(marginAmount * SCALE, rate)), marginPercent: marginAmount === null || usdAmount === 0n ? null : format(divide(times(marginAmount, decimal('100')), usdAmount)), ...dates, rounding: 'Exact six-place quantity times price rounded directly half away from zero to a cent per line; discount rounded per line; converted net lines and freight rounded separately; totals sum those cents. USD per one customer currency unit. No tax is estimated.', semantics: 'Preparation only; confirmation is refused while this review exists. No acceptance, booking, overtime authorization, invoice or outbound action. Discarding a review restores the ordinary USD quote, without applying these reviewed terms.' } })
+  return bump(order, { quoteReviewHistory: history, quoteReview: { preparedBy: c.actor.id, preparedAt: c.now, inputVersion: c.s.version + 1, bookingInputDigest: bookingInputDigest(c), status: 'preparation', currency, usdRate: format(rate), rateDate, rateReference, validUntil, paymentTerms: text(p.paymentTerms, 'payment terms', 1000), note: optionalText(p.note, 'quote assumptions', 1000), discountPercent: format(discount), freightAmount: cents(freight), freightUsdAmount: cents(extension(freight, rate)), lines, totalAmount: cents(amount), totalUsdAmount: cents(usdAmount), estimate, marginUsdAmount: marginAmount === null ? null : cents(marginAmount), marginAmount: marginAmount === null ? null : cents(centRatio(marginAmount * SCALE, rate)), marginPercent: marginAmount === null || usdAmount === 0n ? null : format(divide(times(marginAmount, decimal('100')), usdAmount)), ...dates, rounding: 'Exact six-place quantity times price rounded directly half away from zero to a cent per line; discount rounded per line; converted net lines and freight rounded separately; totals sum those cents. USD per one customer currency unit. No tax is estimated.', semantics: 'Preparing options does not book supply or capacity. Confirmation requires choosing an eligible option or discarding the review to return to the original quote.' } })
 }

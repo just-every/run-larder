@@ -134,7 +134,7 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       allow(c, ['manager', 'sales'])
       const order = get(c.s, 'salesOrders', p.orderId, 'order'); fresh(order, p.version)
       if (order.status !== 'quote') fail('STATE', 'Only a quote can be confirmed.')
-      if (order.quoteReview) fail('QUOTE_PREPARATION', 'Costed quote options are preparation only. Discard the review before confirming the original USD quote; reviewed prices and dates are not applied.')
+      if (order.quoteReview) fail('QUOTE_PREPARATION', 'Choose an eligible full-batch option or discard the review before confirming the original quote.')
       // GOV-002 margin floor: an order below it needs the policy's signatures from managers.
       const signed = gate(c, { category: 'margin', subjectKind: 'salesOrders', subject: order, measure: () => orderMargin(c.s, order.lines, order.usdRate ?? '1'), permitted: ['manager'], preparedBy: order.preparedBy, p })
       if (signed && 'pending' in signed) return signed.pending
