@@ -1,10 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { installation, parse } from '../api/harness.mjs'
 import { february, februaryCosts, monthEndWork, wipCsvSection, wipStart } from '../api/wip-fixture.mjs'
-import { freePort, freshCopy, setupLocal, startDev, stopDev } from './runtime.mjs'
+import { startDev, withFreshInstallation } from './runtime.mjs'
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 async function command(page: Page, type: string, payload: object, base = origin) {
   const r = await page.request.post(base + '/api/larder/commands', { headers: { Origin: base }, data: { commandId: crypto.randomUUID(), type, payload } })
@@ -75,10 +74,11 @@ test('FLOOR-003 six of ten complete, four handed on, two held and four backorder
   await page.setViewportSize({ width: 390, height: 900 }); await expect(row(1, 'Backordered')).toBeVisible()
 })
 
-test('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page: owner, browser }) => {
-  const parent = await mkdtemp(join(process.env.LARDER_WORK_DIR || tmpdir(), 'larder-wip-'))
-  const root = join(parent, 'installation')
-  let runtime: Awaited<ReturnType<typeof startDev>> | undefined
+const isolatedWip = test.extend<{ wipRuntime: Awaited<ReturnType<typeof startDev>> }>({
+  wipRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],
+})
+
+isolatedWip('COST-002 accounts drills through month-end WIP and reconciles the screen and CSV at 1440/390', async ({ page: owner, browser, wipRuntime: { origin: base, entry } }) => {
   let context: Awaited<ReturnType<typeof browser.newContext>> | undefined
   try {
     const h = await installation({ now: wipStart })
@@ -92,12 +92,7 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
     })()
     // Restore the dated source records through the normal HTTP door so the
     // browser and its download use the same fresh, live installation.
-    await freshCopy(process.cwd(), root)
-    const port = await freePort()
-    await setupLocal(root, port)
-    runtime = await startDev(root, port)
-    const base = runtime.origin
-    await owner.goto(runtime.entry)
+    await owner.goto(entry)
     await owner.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
     if (new URL(owner.url()).pathname === '/setup') {
       await owner.getByRole('checkbox').check()
@@ -178,7 +173,5 @@ test('COST-002 accounts drills through month-end WIP and reconciles the screen a
     expect(entry.corrections).toEqual([expect.objectContaining({ status: 'pending', startedAt: stopped.startedAt, stoppedAt: stopped.stoppedAt })])
   } finally {
     await context?.close()
-    await stopDev(root, runtime)
-    await rm(parent, { recursive: true, force: true, maxRetries: 5 })
   }
 })
