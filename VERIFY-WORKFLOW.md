@@ -8,18 +8,16 @@ coverage has twelve minutes.
 
 | Entry | Coverage |
 | --- | --- |
-| Branch push | Four push partitions, qualified reuse, or reviewed light coverage |
+| Branch push or pull request | Four push partitions, qualified reuse, or reviewed light coverage |
 | Monday and Thursday at 03:35 UTC | Four nightly partitions, or qualified nightly reuse |
+| Any tag push | All distinct verification partitions, always |
 | Manual or reusable Verify | The selected `push`, `nightly`, or `all` tier |
-
-For release-tag coverage, dispatch Verify on the tag. A tag dispatch runs all
-distinct partitions without reuse.
 
 The schedule is Base's deterministic seed-name transformation for `larder`:
 one static Monday and Thursday minute between 02:00 and 07:59 UTC. Main's
 concurrency key contains its run ID, so main runs cannot replace one another.
-Other refs cancel superseded runs. Event names keep branch pushes independent
-from scheduled and manual runs.
+Other refs cancel superseded runs. Event names keep pull request, branch push,
+scheduled and manual runs independent.
 
 ## Retained product wall
 
@@ -77,7 +75,9 @@ selected coverage; failures and cancellations cannot pass it.
 
 Reuse requires the newest eligible same-workflow, same-repository producer's
 successful latest attempt, required shard jobs and aggregate. An identical SHA
-on another branch may reuse full push proof. A single direct parent may
+on another branch may reuse full push proof. A same-repository pull request may
+reuse its head's full push proof when the tested merge tree matches the head
+tree. A single direct parent may
 supply proof for an identical Git tree. Missing, ambiguous, incomplete or
 inaccessible evidence runs full coverage.
 
@@ -96,7 +96,7 @@ Only successful complete nightly coverage on main, from a scheduled or manual
 run, saves `nightly-green-<full-sha>`. The immutable cache marker is a lookup
 hint: skipping also requires the newest trusted run's `nightly-proof`, every
 nightly partition and successful aggregate. A newer failed attempt defeats an
-old marker.
+old marker. Tag runs bypass reuse.
 
 ## Runner setup and adoption
 

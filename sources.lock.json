@@ -169,7 +169,7 @@
       "executable": false
     },
     ".github/workflows/verify.yml": {
-      "sha256": "974c7ed18c1e0c816c4b25ebfb78f4284453bc4d11bd893c4c92724deb2e2ff4",
+      "sha256": "4843b23d6a6ea2812f64f03fc55727047397967a64d552dc0d14e826a149e8a2",
       "executable": false
     },
     ".gitignore": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "6d6b898ba2ae9869f20abec614c4c67583f9ef4016f9029788e9aeb62ab3f6b0",
+      "sha256": "f40d4040edd0912eb974d55f987caac4b474289f0066b58d26c967d8cc416f50",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -5805,7 +5805,7 @@
       "executable": false
     },
     "VERIFY-WORKFLOW.md": {
-      "sha256": "de3670a78a166620c5b310fc8e8e31b99172cf272cf87a9c786dfedcc6e46a85",
+      "sha256": "77176b09784c0a88a01fc9ba431f5e8ca9159f5377ae526eb22e3b825fa2a143",
       "executable": false
     },
     "vite.config.ts": {
