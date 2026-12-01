@@ -5289,7 +5289,7 @@
       "executable": false
     },
     "tests/api/labels.test.mjs": {
-      "sha256": "b577a4356eb2a85cd11e9a5294088e0bfe0cef8fad7c130af30be50bc915ef74",
+      "sha256": "48c64c237b8693ab0aba365f32d2efc773fdf2c2c4b52086e49832028009d5af",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {

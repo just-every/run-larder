@@ -83,7 +83,11 @@ test('FLOOR-009 issued Zebra labels and pinned PDF travelers reprint with attrib
   await operator.run('print.document', travelerArgs, { error: 'INPUT' })
   const lotCopyArgs = { ...lotArgs, reason: 'Original label tore' }
   const retry = { commandId: 'floor-009-label-copy' }
-  const lotCopy = await warehouse.run('print.document', lotCopyArgs, retry)
+  const [lotCopy, concurrentRetry] = await Promise.all([
+    warehouse.run('print.document', lotCopyArgs, retry),
+    warehouse.run('print.document', lotCopyArgs, retry),
+  ])
+  assert.deepEqual(concurrentRetry, lotCopy)
   assert.deepEqual(await warehouse.run('print.document', lotCopyArgs, retry), lotCopy)
   const jobCopy = await operator.run('print.document', { ...travelerArgs, reason: 'Extra copy for the mill station' })
   assert.equal(jobCopy.reprint, true)
@@ -138,7 +142,8 @@ test('FLOOR-009 issued Zebra labels and pinned PDF travelers reprint with attrib
   assert.equal((await h.request(path(lotCopy), { as: warehouse.cookie })).status, 403)
   await warehouse.run('print.document', lotCopyArgs, { ...retry, error: 'FORBIDDEN' })
 
+  const beforeIssue = (await h.state()).movements
   await station.run('wo.issue', { workOrderId: work.id, lines: [{ itemId: found.item.id, lotId: found.lot.id, locationId: rack.id, quantity: '1' }] })
-  const posted = (await h.state()).movements.slice(-1)
+  const posted = (await h.state()).movements.slice(beforeIssue.length)
   assert.deepEqual(posted.map(m => [m.kind, m.lotId, m.quantity]), [['issue', lot.id, '-1']])
 })
