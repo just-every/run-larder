@@ -4,6 +4,7 @@
 
 - The signed-in header, navigation label, planner strip and browser titles use the application name entered during setup, with long names wrapping cleanly on desktop and mobile.
 - Updates the pinned RER CLI to 0.2.160.
+- The FLOOR-006 browser journey reloads the work order and checks each output lot's allocation, destination and disposition, instead of waiting on a busy marker that could time out.
 
 ## 0.1.5
 
