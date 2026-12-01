@@ -20,6 +20,7 @@ const businessArchive = async h => {
   return content
 }
 const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
 
 test('LARDER-020 an installation backup restores into a reset installation', async t => {
   const h = await installation({ publicCommands: true, now: '2026-10-29T12:00:00.000Z' }); t.after(() => h.close())
@@ -418,13 +419,25 @@ test('MOVE-008 source history searches original IDs and files, exports every rec
 })
 
 
+test('MOVE-008 restore refuses an unsupported archive collection before writing', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const content = await businessArchive(h)
+  delete content.checksum
+  delete content.ledger
+  content.records.futureAlertHistory = [{ id: 'old-notice', version: 1 }]
+  const response = await h.request('/api/larder/archive/restore', { method: 'POST', body: { ...content, checksum: digest(JSON.stringify(stable(content))) } })
+  const { error } = await response.json()
+  assert.equal(error.code, 'ARCHIVE')
+  assert.deepEqual(error.details.unsupported, ['futureAlertHistory'])
+  assert.equal((await h.state()).version, 0)
+})
+
 test('US-001 restore refuses undeclared or non-USD functional money without relabelling amounts or writing records', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-11-01', lines: [{ itemId: w.board.id, quantity: '2', unitPrice: '89.25' }] })
   const archive = await (await h.request('/api/larder/archive')).json()
   const target = await installation(); t.after(() => target.close())
-  const stable = value => Array.isArray(value) ? value.map(stable) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, stable(value[key])])) : value
   for (const currency of [undefined, 'AUD', 'EUR', 'usd', 'ZZZ']) {
     const altered = structuredClone(archive)
     if (currency === undefined) delete altered.currency

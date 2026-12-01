@@ -5221,7 +5221,7 @@
       "executable": false
     },
     "tests/api/backup.test.mjs": {
-      "sha256": "67e50f4cd86998cae7495c9ea47acc62e62b40ba201e69219de6f18be462102b",
+      "sha256": "0d94b88e7d44f2604b817dddc9b3c8d524cba8777f01fd8bc0f8551b6cc29413",
       "executable": false
     },
     "tests/api/bom-bulk.test.mjs": {
@@ -5277,7 +5277,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "93dcdbeb821b51352e3f2df64a02186773179487941996b8a24e12fbf0d54d5e",
+      "sha256": "e38b9182206a26acd7e5e3b49021ecf271d781c1b35d94b661763f3642c0ddc6",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
