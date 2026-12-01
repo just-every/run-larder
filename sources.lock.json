@@ -5425,7 +5425,7 @@
       "executable": false
     },
     "tests/browser/fishbowl-move-in.spec.ts": {
-      "sha256": "c3df199d5a7eafc2f4acfa14456f2cc78b71a92ba90f78b2065e5fe191936c8f",
+      "sha256": "e85042502df7c125ba2bf2d99e86d494c85e8af4a95694f24e9f2ab886d1dd4f",
       "executable": false
     },
     "tests/browser/follow-up.spec.ts": {

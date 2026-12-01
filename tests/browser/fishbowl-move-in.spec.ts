@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 
 const fixture = fileURLToPath(new URL('../../fixtures/fishbowl/Part.csv', import.meta.url))
+const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 
 test('MOVE-003 upload, review and commit a Fishbowl Part CSV in Settings', async ({ page }) => {
   if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
@@ -12,7 +13,7 @@ test('MOVE-003 upload, review and commit a Fishbowl Part CSV in Settings', async
     await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
     await page.waitForURL(u => u.pathname === '/app')
   }
-  await page.goto(process.env.LARDER_BASE_URL + '/app#settings')
+  await page.goto(origin + '/app#settings')
   await page.getByRole('link', { name: /^Move in/ }).click()
   await expect(page.getByRole('heading', { name: 'Move in', exact: true })).toBeVisible()
   const upload = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Preview a Fishbowl Part export', exact: true }) })
@@ -27,7 +28,7 @@ test('MOVE-003 upload, review and commit a Fishbowl Part CSV in Settings', async
   await expect(review.getByText('2 rows skipped on purpose')).toBeVisible()
   await review.getByRole('button', { name: 'Commit, leaving 6 rejected rows out' }).click()
   await expect(page.getByRole('heading', { name: 'Fishbowl workshop parts Committed' })).toBeVisible()
-  const response = await page.request.get('/api/larder/state')
+  const response = await page.request.get(origin + '/api/larder/state')
   expect(response.ok()).toBe(true)
   const item = (await response.json()).items.find((row: { sku: string }) => row.sku === '00043')
   expect(item).toMatchObject({ name: 'Walnut blank, 12" wide', kind: 'buy', baseUnit: 'ea' })
