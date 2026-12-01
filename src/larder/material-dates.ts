@@ -19,13 +19,20 @@ import { datedRequirementKey, openDatedSupply, demandOrder, materialMode, materi
 // recomputed with each newly proven output until the set stops growing; adding supply never removes cover.
 export function materialDates(s: State) {
   const today = utcToday()
-  let proven = new Set<string>(), plan = project(s, proven, today)
-  for (let pass = 0; pass <= s.workOrders.length; pass++) {
-    const next = plan.workFeasibility.filter(w => w.feasible).map(w => w.workOrderId)
-    if (next.every(id => proven.has(id))) break
-    proven = new Set(next); plan = project(s, proven, today)
+  let proven: string[] = [], pass = netMaterialPass(s, today, proven)
+  for (let completed = 1; pass.next && completed < materialPassLimit(s); completed++) {
+    proven = pass.next
+    pass = netMaterialPass(s, today, proven)
   }
-  return plan
+  return pass.plan
+}
+
+export const materialPassLimit = (s: State) => s.workOrders.length + 2
+
+export function netMaterialPass(s: State, asOf: string, proven: string[]) {
+  const known = new Set(proven), plan = project(s, known, asOf)
+  const feasible = plan.workFeasibility.filter(w => w.feasible).map(w => w.workOrderId)
+  return { plan, feasible, next: feasible.every(id => known.has(id)) ? null : feasible }
 }
 
 const remainingOutput = (w: Row) => max(0n, decimal(w.quantity) - decimal(w.output) - decimal(w.scrap))

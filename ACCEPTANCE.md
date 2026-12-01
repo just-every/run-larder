@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1815,15 +1815,15 @@ Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-6, D-8 · Regist
 
 #### OPS-001 — Durable scheduling and sync jobs
 
-Core · target · **missing** · Cites BASE-OPS-004, BASE-ROLE-001, BASE-DATA-001 · Rules D-6, D-8
+Core · target · **partial** · Cites BASE-OPS-004, BASE-ROLE-001, BASE-DATA-001 · Rules D-6, D-8
 
 **Requirement.** MRP, scheduling, large imports, reports, connector reconciliation and follow-up run as durable bounded jobs with progress, cancellation, restart recovery and measured limits. Size is defined by the Larder reference manufacturer dataset, produced by a deterministic documented generator kept with the tests (test data only): 3 US sites with 250 bins; 4,000 items ; 600 active BOMs up to 5 levels deep, averaging 12 and at most 80 lines, with shared subassemblies; 20 work centers (35 machines) and 45 operators on two shifts, routings averaging 5 operations; 800 open SOs (3,500 lines), 300 open MOs (1,500 operations, 120 in progress) and 400 open POs (1,600 lines); 24 months of history (250,000 stock movements, 30,000 closed SO lines, 6,000 closed MOs, 40,000 time entries, 15,000 lots/serials); and 30 concurrent users including 12 shop-floor tablets. The [operating rules](docs/contract/OPERATING-DETAILS.md#ops-001) retain the detailed bounds and record semantics.
 
 **Acceptance.**
 1. Generate the reference dataset into an empty installation; run MRP, finite scheduling, one day's Shopify/QBO catch-up and a full export within the stated budgets while 30 simulated users read and command; stop the worker mid-MRP and mid-sync and verify each resumes from its checkpoint with no duplicate posting or partial plan adoption; cancel a report; exhaust a configured USD budget; compare the measured-limits report with the budgets stated here.
 
-**Evidence.** None.
-**Gap.** No reference dataset generator, durable job runner, measured-limits report or restart/cancel/budget controls exist.
+**Evidence.** `tests/api/mrp-feasibility.test.mjs` — “OPS-001 Worker restart resumes dated netting, cancellation preserves stock and orders, and changed inputs flag results”; `tests/browser/material-run.spec.ts` — “OPS-001 Make & Buy shows dated shortages, progress, cancellation and stale results”
+**Gap.** Dated material planning checkpoints between netting passes and shows progress, cancellation and stale results in Make & Buy. The reference dataset, measured limits and budgets, and durable jobs for the other workflows remain open.
 
 ### Neighboring products
 

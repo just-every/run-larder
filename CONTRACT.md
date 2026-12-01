@@ -1971,8 +1971,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2115,7 +2115,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `HTTP-001` | Preserve Base public and private paths | target | done | `tests/browser/journey.spec.ts` — “HTTP-001 MRP-001 public Lobby, health and docs stay separate from private app and exports” |  |
 | `MOB-001` | Responsive accessible manufacturing | target | partial | `src/ui/make.tsx`; `tests/browser/journey.spec.ts` | Current order/stock/material/shipment journeys run at both widths; new target screens and full accessibility acceptance are absent. |
 | `MOB-002` | iOS and Android shop-floor apps | target | missing |  | iOS and Android shop-floor apps workflow and its acceptance journey are not implemented. |
-| `OPS-001` | Durable scheduling and sync jobs | target | missing |  | No reference dataset generator, durable job runner, measured-limits report or restart/cancel/budget controls exist. |
+| `OPS-001` | Durable scheduling and sync jobs | target | partial | `tests/api/mrp-feasibility.test.mjs` — “OPS-001 Worker restart resumes dated netting, cancellation preserves stock and orders, and changed inputs flag results”; `tests/browser/material-run.spec.ts` — “OPS-001 Make & Buy shows dated shortages, progress, cancellation and stale results” | Dated material planning checkpoints between netting passes and shows progress, cancellation and stale results in Make & Buy. The reference dataset, measured limits and budgets, and durable jobs for the other workflows remain open. |
 | `LINK-001` | General ledger and wholesale boundaries | target | missing |  | General ledger and wholesale boundaries workflow and its acceptance journey are not implemented. |
 | `LINK-002` | CRM identity and workflow boundaries | target | missing |  | CRM identity and workflow boundaries workflow and its acceptance journey are not implemented. |
 | `AGENT-001` | Maintain a feasible recovery plan | push-further | partial | `tests/api/schedule-approval.test.mjs` — “AGENT-001 supplier slip and breakdown continuously compute two material-feasible alternate plans, bind human selection, preserve the ship date and restore inert evidence”; `tests/api/flows.test.mjs` — “Qualified alternate comparison keeps pinned instructions, setup transitions, tools, labor, delivery and USD estimates through approval and restore”; `tests/api/flows.test.mjs` — “Event recovery persists once after restart, preserves frozen and manual work, exposes displacement and refuses automatic or external authority”; `tests/api/authority.test.mjs` — “GOV-015 GOV-016 costs-and-wages scope and custom roles: a restricted member never recovers a cost or wage, a custom role only narrows its base, and changes bind live”; `tests/api/backup.test.mjs` — “MOVE-008 source history searches original IDs and files, exports every record and restores without credentials or remote actions” | The cited recovery journeys compare feasible alternatives, preserve ship dates and exercise exact native approvals and stale refusals. Missing: server-computed risk classes and equivalent execution decided by two company policies, including all-autonomous agent execution. |

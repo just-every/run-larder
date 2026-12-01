@@ -96,10 +96,12 @@ export function changes(db: D1Database, c: Context, before: State): D1PreparedSt
   return out
 }
 
-export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan) {
+export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan, planningRun?: D1PreparedStatement[]) {
   const a = authority(c.actor)
   const report = c.reportAuthority ? authority(c.reportAuthority) : undefined
-  const response = { ok: true, result, version: before.version + 1 }
+  // Run controls use the same session, role, version and command identity
+  // fence as business writes. Their derived data does not advance inputs.
+  const response = { ok: true, result, version: before.version + (planningRun ? 0 : 1) }
   await db.batch([
     db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (${a.sql}) AND (SELECT version FROM larder_meta WHERE id=1)=? THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), ...a.params, before.version),
     ...(erasure ? [db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END)`).bind(crypto.randomUUID())] : []),
@@ -123,15 +125,15 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     ...(type === 'capacity.labor' ? (result as any).operatorIds.map((id: string) => db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active' AND ${roleSql} IN ('owner','manager','production','operator')) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), id)) : []),
     ...(type === 'proposal.approve' && (result as any).context?.capacity ? [...new Set<string>((result as any).context.capacity.after.operations.map((o: any) => o.operatorId))].map(id => db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators o WHERE o.id=? AND o.status='active' AND ${roleSql} IN ('owner','manager','production','operator')) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), id)) : []),
     ...bookingGuards(db, c, before),
-    ...changes(db, c, before),
+    ...(planningRun ?? changes(db, c, before)),
     ...(type === 'reports.schedule' ? [db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner') THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), c.actor.id), db.prepare('INSERT INTO larder_report_sessions(schedule_id,actor) VALUES(?,?)').bind((result as any).id, JSON.stringify(c.actor))] : []),
     ...(type === 'reports.cancel' ? [db.prepare('DELETE FROM larder_report_sessions WHERE schedule_id=?').bind((result as any).id)] : []),
     ...serviceKeyStatements(db, c, type, result),
     ...audit.map(e => db.prepare(auditInsertSql).bind(...auditParams(e))),
-    ...changeEvents(c, before, type).map(e => db.prepare(changeEventInsert).bind(...changeEventParams(e))),
+    ...(planningRun ? [] : changeEvents(c, before, type).map(e => db.prepare(changeEventInsert).bind(...changeEventParams(e)))),
     // GOV-013: the erasure door records its request, then replaces the subject's personal values, in this same batch.
     ...(erasure ? erasureStatements(db, c, erasure) : []),
-    db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
+    ...(planningRun ? [] : [db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1')]),
     db.prepare('INSERT INTO larder_commands VALUES(?,?,?,?,?,?)').bind(c.commandId, c.actor.id, type, digest, JSON.stringify(response), c.now),
     ...(c.actor.agentDoor ? [db.prepare('INSERT INTO larder_command_agents VALUES(?,?,?,?,?,?,?)').bind(c.commandId,c.actor.agentDoor.id,c.actor.agentDoor.name,c.actor.id,c.actor.name,c.actor.agentDoor.operationId,JSON.stringify(c.actor.agentDoor.approvers))] : []),
     db.prepare('DELETE FROM larder_guard'),

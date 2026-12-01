@@ -67,6 +67,7 @@ import { downtime } from './downtime'
 import { engineering } from './engineering'
 import { planning } from './planning'
 import { materialDates } from './material-dates'
+import { canRunMaterials, executeMaterialRunCommand, materialRunCommands, materialRunCron, materialRunRead, runDueMaterialPlan } from './material-run'
 import { materialPegging } from './material-pegging'
 import { supplyChange, supplyChanges } from './supply-changes'
 import { workTransfers } from './work-transfers'
@@ -175,6 +176,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
+  if (materialRunCommands.includes(type)) return respond(await executeMaterialRunCommand(env.DB, actor, commandId, type, digest, payload))
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
     // A recorded outcome that names a location the member has since lost stays closed to them.
@@ -292,6 +294,11 @@ export async function runDueReports(original: Bindings): Promise<void> {
   if (failures.length) throw new AggregateError(failures, 'Scheduled report generation failed.')
 }
 
+export async function runLarderSchedule(cron: string, env: Bindings): Promise<void> {
+  if (cron === materialRunCron) await runDueMaterialPlan(env.DB)
+  else await runDueReports(env)
+}
+
 export async function larderResponse(request: Request, original: Bindings): Promise<Response | null> {
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/api/larder/')) return null
@@ -299,6 +306,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     const env = runtimeBindings(original), actor = await current(request, env)
     const path = url.pathname.slice('/api/larder'.length)
     if (request.method === 'POST' && path === '/commands') return await command(env, actor, request)
+    if (request.method === 'GET' && path === '/planning/material-runs') return json(await materialRunRead(env.DB, actor))
     if (path !== '/state' && blindSessions(await load(env.DB), actor).length) forbidden('Downloads are unavailable during your assigned blind count.')
     if (request.method === 'POST' && path === '/archive/migrate-aud') return json(await migrateAudArchive(env, actor, request))
     if (request.method === 'POST' && path === '/archive/restore') return json(await restore(env, actor, request))
@@ -312,7 +320,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (detailResource) return json(publicDetail(await load(env.DB), actor, detailResource[1], detailResource[2]))
     if (path === '/retention/operator') return json(await operatorRetentionPreview(env.DB, await load(env.DB), actor, url.searchParams.get('operatorId')))
     if (path === '/retention/contact') return json(retentionPreview(await load(env.DB), actor, url.searchParams.get('partyId'), commandTime()))
-    if (path === '/state') { const s = await load(env.DB); return json(stateView(s, actor, { ...await people(env, actor), businessName: await larderBusinessPresentation(env).resolve('display_name','') })) }
+    if (path === '/state') { const s = await load(env.DB); return json(stateView(s, actor, { ...await people(env, actor), canRunMaterials: canRunMaterials(actor), businessName: await larderBusinessPresentation(env).resolve('display_name','') })) }
     // GOV-001: a scoped member reads these through their scope (see scope-view.ts); the audit, archive, handoff,
     // imports and attachment doors need an unscoped person.
     const scope = scopeOf(actor), scoped = isScoped(actor), read = async <T>(compute: (s: any) => T | Promise<T>) => scopedRead(await load(env.DB), scope, compute)

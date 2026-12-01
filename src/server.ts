@@ -11,7 +11,7 @@ import { rejectedResponse } from './base/rejected-response'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { larderAgentDoor, larderBusinessSettings } from './agent-door/index.server'
-import { larderResponse, runDueReports } from './larder/api'
+import { larderResponse, runLarderSchedule } from './larder/api'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -26,8 +26,8 @@ function noTransform(response: Response): Response {
 }
 
 export default withDemo({
-  async scheduled(_controller, env) {
-    await runDueReports(env)
+  async scheduled(controller, env) {
+    await runLarderSchedule(controller.cron, env)
   },
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)

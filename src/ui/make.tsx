@@ -31,6 +31,7 @@ import { SupplyChanges, ReceiptAllocation } from './supply-changes'
 import { SalesAllocation } from './sales-allocation'
 import { ReceiptJobAllocation } from './receipt-job-allocation'
 import { OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
+import { MaterialRun } from './material-run'
 
 const tabs = [{ id: 'subcontract', title: 'Subcontract' }, { id: 'plan', title: 'Shortages' }, { id: 'po', title: 'Purchase orders' }, { id: 'wo', title: 'Work orders' }, { id: 'boms', title: 'Bills of materials' }, { id: 'kits', title: 'Kits' }, { id: 'forecast', title: 'Forecast & MPS' }, { id: 'dispatch', title: 'Shop-floor dispatch' }, { id: 'quality', title: 'Quality plans' }, { id: 'policies', title: 'Inventory policies' }]
 
@@ -43,7 +44,7 @@ export function MakeBuy({ larder, section = 'plan', id }: { larder: Larder; sect
     {section === 'policies' && <InventoryPolicies larder={larder} />}
     {section === 'quality' && <QualityPlans larder={larder} />}
     {section === 'dispatch' && <Dispatch larder={larder} onSignOut={() => void signOut()} />}
-    {section === 'plan' && <><Shortages larder={larder} /><Replenishment larder={larder} /></>}
+    {section === 'plan' && <>{s.canRunMaterials && <MaterialRun larder={larder} />}<Shortages larder={larder} /><Replenishment larder={larder} /></>}
     {section === 'po' && (id && byId(s, 'purchaseOrders', id) ? <Purchase larder={larder} po={byId(s, 'purchaseOrders', id)!} /> : <Purchases larder={larder} />)}
     {section === 'wo' && (id && byId(s, 'workOrders', id) ? <Work larder={larder} w={byId(s, 'workOrders', id)!} /> : <Works larder={larder} />)}
     {section === 'forecast' && <Forecasts larder={larder} />}

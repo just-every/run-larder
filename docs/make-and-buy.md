@@ -8,6 +8,12 @@ See what is short and why, draft the purchase or work order that covers it, and 
 
 Press **Draft work order** for an item you make, or **Draft purchase order** for one you buy. Larder drafts the quantity that is short, dated for when it is needed, with your preferred supplier and price. A draft purchase order waits on **Today** under **Needs a person** until a manager or buyer approves it; a draft work order waits under **Work orders** until it is released.
 
+### Run dated material planning
+
+Under **Make & buy → Shortages**, select **Start material run** to review dated shortages across stock, open supply, customer demand, forecasts and bills of materials. Owners, managers and planners with unrestricted access can start and cancel the company's latest run. The Worker saves each netting pass so the run can continue after a restart. Locally, use **Run next pass** to advance without waiting for a scheduled trigger.
+
+Completed rows show the short quantity, need date and demand reference. If business records change or the UTC day rolls over, start a fresh run. Planning and cancellation leave stock, reservations and orders as they were.
+
 ## Purchase orders
 
 A purchase order moves through these steps:

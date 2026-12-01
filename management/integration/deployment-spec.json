@@ -186,6 +186,12 @@
       "name": "0029_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0030_material_run.sql",
+      "sha256": "f87ce2e465f1a1e2d31ed41ae38f4d78ac1bfa65fe2afcf491666e700d470994",
+      "sql": "-- One latest MRP run per installation database. Checkpoints and results are\n-- derived planning data, separate from inventory and order records.\nCREATE TABLE larder_material_run (\n  slot INTEGER PRIMARY KEY CHECK (slot = 1),\n  id TEXT NOT NULL,\n  version INTEGER NOT NULL,\n  requester TEXT NOT NULL,\n  progress TEXT NOT NULL,\n  shortages TEXT\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -213,7 +219,8 @@
     "INSTALLATION_KEY_PREVIOUS"
   ],
   "schedules": [
-    "*/15 * * * *"
+    "*/15 * * * *",
+    "* * * * *"
   ],
   "queueConsumers": [],
   "healthPath": "/health",
