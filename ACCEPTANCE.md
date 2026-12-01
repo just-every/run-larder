@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 28 | 37 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 41 | 37 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1729,15 +1729,15 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-AGENT-006, BASE-AGENT-00
 
 #### GOV-010 — Ledger approval threshold
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-6, D-8
 
 **Requirement.** Every ledger posting or journal adjustment at or above the owner's USD ledger threshold needs the policy signatures on its exact lines, with deputies, expiry, invalidation and the named owner override; CONN-001, CONN-002 and AGENT-004 post only through it. The [operating rules](docs/contract/OPERATING-DETAILS.md#gov-010) retain the detailed bounds and record semantics. Native-person signatures remain exact; an equivalent agent action carries money and commitment under the company’s policy.
 
 **Acceptance.**
 1. Through the first ledger door, route an above-threshold journal adjustment through dual approval with a deputy, change one line after one signature and inspect invalidation; log an owner override.
 
-**Evidence.** None.
-**Gap.** No Larder door posts to a ledger.
+**Evidence.** `tests/api/journal-approval.test.mjs` — “GOV-010 exact journal revisions need fresh signatures before the accountant CSV is released”, “GOV-010 ledger threshold includes equality, expired signatures and accountable owner override”; `tests/browser/journal-approval.spec.ts` — “GOV-010 Accounts prepares and revises a journal and reviewers release the revised CSV at 1440/390”
+**Gap.** Native source-linked USD adjustments use the owner’s threshold, exact revision signatures, deputies, expiry and an accountable override to release the accountant CSV. Provider posting and equivalent agent policy execution remain open.
 
 #### GOV-011 — Inventory-adjustment threshold on every write-off
 
@@ -1753,15 +1753,15 @@ Core · target · **done** · Cites BASE-ROLE-001, BASE-AGENT-006, BASE-AGENT-00
 
 #### GOV-012 — Auditable journal adjustments
 
-Core · target · **missing** · Cites BASE-AUDIT-001, BASE-ROLE-001, BASE-DATA-001 · Rules D-6, D-8
+Core · target · **partial** · Cites BASE-AUDIT-001, BASE-ROLE-001, BASE-DATA-001 · Rules D-6, D-8
 
 **Requirement.** A ledger adjustment stays linked to the manufacturing source decision and its exact before/after lines, reason and evidence.
 
 **Acceptance.**
 1. Extend the GOV-004 changed-BOM thread with a journal adjustment through the first ledger door; query it by record link, export JSON/CSV, refuse its deletion and confirm a planted provider token is absent.
 
-**Evidence.** None.
-**Gap.** No ledger door exists to audit.
+**Evidence.** `tests/api/journal-approval.test.mjs` — “GOV-010 ledger threshold includes equality, expired signatures and accountable owner override”
+**Gap.** Native journal preparation, revision and CSV release are linked in the audit, including accountable override. The combined changed-BOM and journal audit journey and connected ledger posting remain open.
 
 #### GOV-013 — Audit retention and purge authority
 

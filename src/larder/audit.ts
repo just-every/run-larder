@@ -43,7 +43,7 @@ export function scrub(value: unknown, depth = 0, retainStructure = false): unkno
 
 const byKind: Record<string, string> = {
   boms: 'revisions', configModels: 'revisions', kits: 'revisions', timeEntries: 'time', timeLocks: 'time', kitSales: 'commercial', bomChanges: 'revisions', engineeringChanges: 'revisions', catalogChanges: 'revisions', items: 'revisions', partyItems: 'revisions',
-  roles: 'roles', customRoles: 'roles', approvalPolicies: 'roles', approvalDelegations: 'roles', approvalSignatures: 'roles', imports: 'integrations', cutovers: 'integrations', historyImports: 'integrations', sourceHistory: 'integrations', handoffs: 'integrations',
+  roles: 'roles', customRoles: 'roles', approvalPolicies: 'roles', approvalDelegations: 'roles', approvalSignatures: 'roles', imports: 'integrations', cutovers: 'integrations', historyImports: 'integrations', sourceHistory: 'integrations', handoffs: 'integrations', journalAdjustments: 'integrations',
   qualityHolds: 'quality', inspections: 'quality', inspectionPlans: 'quality', nonconformances: 'quality', recalls: 'quality', certificates: 'quality', certificatePolicies: 'quality',
   workGroups: 'schedules', scheduleGrants: 'schedules', schedulePolicies: 'schedules', schedulePlans: 'schedules', scheduleBookings: 'schedules', machineCalendars: 'schedules', laborCalendars: 'schedules', laborRates: 'schedules', productionPlans: 'schedules', forecasts: 'schedules',
   receipts: 'stock', shipments: 'stock', returns: 'stock', transfers: 'stock', counts: 'stock', openings: 'stock', reversals: 'stock', lots: 'stock', countSessions: 'stock', subcontractCustody: 'stock', movements: 'stock',
@@ -94,6 +94,7 @@ export function auditEntries(c: Context, before: State, type: string, payload: a
     // terms, including nested dated promises, instead of size digests.
     // Credential and document scrubbing still applies to every field.
     const retainStructure = (kind === 'roles' && type === 'member.scope') ||
+      kind === 'journalAdjustments' ||
       (['engineeringChanges', 'boms'].includes(kind) && type.startsWith('engineering.')) ||
       (['purchaseOrders', 'approvals', 'approvalSignatures', 'salesOrders', 'orderChanges'].includes(kind) && ['po.draft', 'po.selectQuote', 'po.amend', 'po.approve', 'so.changePreview', 'so.changeApprove'].includes(type))
     out.push({

@@ -53,7 +53,8 @@ import { configurations, resolveFor } from './configurations'
 import { kits } from './kits'
 import { timeEntries, timeCosts } from './time-entries'
 import { exportBatch, imports, publishImport } from './odoo/imports'
-import { handoff, handoffCsv } from './handoff'
+import { handoff, handoffCsv, journalAccess, journalCsv } from './handoff'
+import { ledgerApprovalDoor } from './approval-policy'
 import { forecasts } from './forecast'
 import { inventory } from './inventory'
 import { certificates } from './certificates'
@@ -177,6 +178,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const digest = sha256(canonicalJson({ type, payload }))
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
+    if (type.startsWith('handoff.journal.')) {
+      const access = journalAccess(await load(env.DB), actor, (await people(env, actor)).people as any, commandTime())
+      if (!(type === ledgerApprovalDoor ? access.approve : access.prepare)) forbidden()
+    }
     // A recorded outcome that names a location the member has since lost stays closed to them.
     if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     return respond(previous)
@@ -211,7 +216,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     const before = await load(env.DB), s = structuredClone(before)
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
     if (blindSessions(s, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
-    const c: Context = { s, actor, commandId, type, now: commandTime(), attachments: [], reportAuthority, automaticReport, ...((type === 'proposal.prepare' || type === 'proposal.approve' || type === 'proposal.reject' || type.startsWith('approval.') || ['po.approve', 'count.approve', 'count.reject', 'so.confirm', 'so.changeApprove', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.reject', 'lot.dispose', 'nonconformance.deviation.approve', 'supply.change.approve', 'po.tolerance'].includes(type) || type.startsWith('schedule.') || type === 'nest.import' || type === 'so.review' || type.startsWith('replenishment.') || ['maintenance.create','maintenance.update','maintenance.release','wo.operation.pause','wo.operation.resume','wo.operation.progress','wo.operation.complete','po.revise','po.confirm','order.rank','work.expected'].includes(type)) ? { people: (await people(env, actor)).people as any } : {}) }
+    const c: Context = { s, actor, commandId, type, now: commandTime(), attachments: [], reportAuthority, automaticReport, ...((type === 'proposal.prepare' || type === 'proposal.approve' || type === 'proposal.reject' || type.startsWith('approval.') || [ledgerApprovalDoor, 'po.approve', 'count.approve', 'count.reject', 'so.confirm', 'so.changeApprove', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.reject', 'lot.dispose', 'nonconformance.deviation.approve', 'supply.change.approve', 'po.tolerance'].includes(type) || type.startsWith('schedule.') || type === 'nest.import' || type === 'so.review' || type.startsWith('replenishment.') || ['maintenance.create','maintenance.update','maintenance.release','wo.operation.pause','wo.operation.resume','wo.operation.progress','wo.operation.complete','po.revise','po.confirm','order.rank','work.expected'].includes(type)) ? { people: (await people(env, actor)).people as any } : {}) }
     if (type === 'member.scope') {
       const target = await env.DB.prepare('SELECT id,version,role,status FROM oa_operators WHERE id=?').bind(payload.operatorId).first<import('./scope-classification').ScopeTarget>()
       if (!target) fail('NOT_FOUND', 'Choose an invited person.')
@@ -256,7 +261,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       if (reportAuthority) await liveReportOwner(env.DB, payload.scheduleId, automaticReport)
       if (/oversold|reserved_stock|negative_stock/.test(message)) fail('DEPENDENCY', 'Stock changed underneath this action. Reload and try again.')
       if (/CHECK constraint failed/.test(message) && (await env.DB.prepare(`SELECT CASE WHEN (${authority(actor).sql}) THEN 1 ELSE 0 END AS ok`).bind(...authority(actor).params).first<{ ok: number }>())?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
-      if (/CHECK constraint failed/.test(message) && c.scopeTarget && attempt < 7) continue
+      if (/CHECK constraint failed/.test(message) && (c.scopeTarget || type === ledgerApprovalDoor) && attempt < 7) continue
       throw error
     }
   }
@@ -388,11 +393,12 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       const pack = await certificatePack(env.DB, all, certificateDownload[1]), shown = seen ? stubHidden(pack, seen.hidden) : pack
       return json(scope.costs ? redactCosts(shown) : shown)
     }
-    const csv = /^\/handoffs\/([-0-9a-f]{36})\.csv$/.exec(path)
+    const csv = /^\/handoffs\/(journals\/)?([-0-9a-f]{36})\.csv$/.exec(path)
     if (csv) {
       if (!['owner', 'manager', 'accounts'].includes(actor.role)) forbidden()
-      const h = get(await load(env.DB), 'handoffs', csv[1], 'handoff')
-      return new Response(handoffCsv(h), { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="larder-${h.reference}.csv"` } })
+      const journal = Boolean(csv[1])
+      const h = get(await load(env.DB), journal ? 'journalAdjustments' : 'handoffs', csv[2], journal ? 'journal adjustment' : 'handoff')
+      return new Response(journal ? journalCsv(h) : handoffCsv(h), { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="larder-${h.reference}.csv"` } })
     }
     const exported = /^\/imports\/([-0-9a-f]{36})\.json$/.exec(path)
     if (exported) return json(exportBatch(await load(env.DB), exported[1]))

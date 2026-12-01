@@ -2,7 +2,7 @@
 
 Hand your accountant a valued batch of what moved, and match it line by line to their ledger.
 
-Larder prepares operational costs, receipts and invoice lines for your accountant's ledger. It posts no journals; the ledger stays the authority.
+Larder prepares operational costs, receipts, invoice lines and journal adjustments for your accountant's ledger. The accountant posts the approved entries in the external ledger.
 
 ## Prepare a batch
 
@@ -17,6 +17,14 @@ Each line carries its date, type, document, party and their reference, item, qua
 - **Correction (reversal)**: a reversed movement from an earlier batch, pointing back to the line it corrects. A reversed shipment is valued at the order price, so it offsets its invoice line exactly.
 
 **Download CSV** gives the accountant the same lines, with a `line` column that identifies each one.
+
+## Prepare and review a journal adjustment
+
+Open a handoff batch and choose the source line under **Prepare journal adjustment**. Enter the journal date, reason and accounts for each debit and credit. Enter positive USD amounts in whole cents and make the debit and credit totals equal.
+
+The owner sets the USD threshold, signature count and lifetime for **Journal adjustments** in **Settings → Approvals**. An adjustment at or above the threshold needs the stated number of distinct reviewers. Below the threshold, one independent reviewer can release it. Accounts, managers and the owner can review another person's draft. A deputy can sign for a qualified principal while their delegation is active.
+
+Reviewers see the source batch and the exact account lines. Saving a revision invalidates prior signatures. The owner can record an emergency override with a reason and an accountable owner or manager. Once the review is complete, the journal locks and **Download journal CSV** gives the accountant the approved revision, separate debit and credit columns, and the source batch and line identifiers.
 
 ## Record the acknowledgement
 

@@ -23,9 +23,9 @@ import { commandTime } from './clock'
 import { shortages } from './planning'
 import { positions } from './stock'
 import { fefoPlans, lotStatuses } from './lot-dates'
-import { pendingHandoffCount } from './handoff'
+import { journalAccess, pendingHandoffCount } from './handoff'
 import { signatureStatus } from './approval-policy'
-import { collections, type Actor, type Row, type State } from './model'
+import { collections, type Actor, type Context, type Row, type State } from './model'
 import { isScoped, names, scopeOf } from './scope'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
@@ -56,11 +56,15 @@ export function stateView(s: State, actor: Actor, extra: Record<string, unknown>
 function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const blind = blindView(s, actor, extra)
   if (blind) return blind
-  const today = commandTime().slice(0, 10), followUpCases = followUpView(s, today)
+  const now = commandTime(), today = now.slice(0, 10), followUpCases = followUpView(s, today)
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
-  records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
+  const people = extra.people as Context['people'], journals = journalAccess(s, actor, people, now)
+  if (!(journals.prepare || journals.approve)) records.journalAdjustments = []
+  records.approvalSignatures = s.approvalSignatures
+    .filter(x => x.category !== 'ledger' || journals.prepare || journals.approve)
+    .map(x => ({ ...x, status: signatureStatus(s, x, now, people) }))
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, ...order }) => order)
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).
   records.reworkOrders = s.reworkOrders.map(r => readsWages(actor, r) ? r : withoutWages(r))
@@ -89,7 +93,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
     followUpCases,
     lotStatuses: lotStatuses(s, today),
     fefoPlans: fefoPlans(s, today),
-    pendingHandoff: pendingHandoffCount(s),
+    pendingHandoff: pendingHandoffCount(s), journalAccess: journals,
     ...extra,
   }
 }

@@ -17,9 +17,9 @@ import { integer } from './scheduling/calendars'
 import { planningDigest } from './scheduling/fingerprint'
 
 // Categories whose approval doors honour a policy today. A threshold for any other
-// category is refused rather than stored and ignored: no Larder door posts to a ledger yet.
+// category is refused rather than stored and ignored.
 // A schedule threshold is whole minutes of per-job delay.
-export const enforcedCategories = ['spend', 'inventoryAdjustment', 'margin', 'quality', 'schedule'] as const
+export const enforcedCategories = ['spend', 'inventoryAdjustment', 'margin', 'quality', 'schedule', 'ledger'] as const
 // A margin policy is a floor in percent: an order below it, or whose margin is unknown,
 // needs the signatures. Every other category is a USD amount at or above its threshold.
 const floors = ['margin']
@@ -27,7 +27,9 @@ const nonApprovers = ['agent', 'viewer', 'operator']
 const maxDelegationMs = 30 * 86400000
 // Who holds each category's authority in their own role (the owner holds every one). A door
 // may narrow it to its own roles; each signature records the roles it was given under.
-const permittedFor: Record<string, string[]> = { spend: ['manager', 'buyer'], inventoryAdjustment: ['manager', 'quality', 'warehouse'], margin: ['manager'], quality: ['manager', 'quality', 'warehouse'], schedule: ['manager', 'planner', 'production'] }
+export const ledgerApprovers: Role[] = ['manager', 'accounts']
+export const ledgerApprovalDoor = 'handoff.journal.approve'
+const permittedFor: Record<string, string[]> = { spend: ['manager', 'buyer'], inventoryAdjustment: ['manager', 'quality', 'warehouse'], margin: ['manager'], quality: ['manager', 'quality', 'warehouse'], schedule: ['manager', 'planner', 'production'], ledger: ledgerApprovers }
 const holdsCategory = (role: string, category: string) => role === 'owner' || (permittedFor[category] ?? []).includes(role)
 type Person = { id: string; role: string }
 
@@ -42,6 +44,7 @@ const inputsOf: Record<string, (s: State, r: Row, terms: any, people?: Person[])
   counts: (s, n) => ({ itemId: n.itemId, locationId: n.locationId, lotId: n.lotId, counted: n.counted, system: n.system, variance: n.variance, unitCost: n.unitCost, movedSince: s.movements.some(m => m.sequence > n.frontier && m.itemId === n.itemId && m.locationId === n.locationId && (!n.sessionId || m.lotId === n.lotId)) }),
   salesOrders: (s, o) => ({ currency: o.currency ?? 'USD', usdRate: o.usdRate ?? '1', customerId: o.customerId, promiseDate: o.promiseDate, status: o.status, lines: o.lines.map((l: any) => ({ id: l.id, itemId: l.itemId, quantity: l.quantity, cancelled: l.cancelled ?? '0', unitPrice: l.unitPrice, standardCost: lineCost(s, l.itemId) })) }),
   orderChanges: (s, x) => ({ status: x.status, stateVersion: x.stateVersion, lines: x.after.lines.map((l: any) => ({ ...l, standardCost: lineCost(s, l.itemId) })) }),
+  journalAdjustments: (_s, j) => ({ source: j.source, date: j.date, reason: j.reason, currency: j.currency, lines: j.lines }),
   qualityHolds: (s, h) => ({ status: h.status, held: h.held, lots: h.lots, inspections: s.inspections.filter(i => i.planId === h.planId && i.subjectId === h.subjectId).map(i => i.id), quarantine: h.held.map((x: any) => format(balance(s, s.lots.find(l => l.id === x.lotId)?.itemId ?? '', x.locationId, 'quarantine', x.lotId))) }),
   nonconformances: (s, n, t) => ({ status: n.status, remaining: n.remaining, lotVersion: s.lots.find(l => l.id === n.lotId)?.version ?? null, inspections: s.inspections.filter(i => i.subjectId === n.id).map(i => i.id), deviation: t?.deviationId ? (n.deviationProposals ?? []).find((d: any) => d.id === t.deviationId) ?? null : null }),
   // A schedule plan stops counting once the planning inputs it was built on have changed; a grant or a
@@ -66,7 +69,7 @@ const digestOf = (s: State, kind: string, r: Row, terms: unknown, people?: Perso
 // they are restricted from costs, is closed to their deputy too (GOV-001).
 function principalHolds(s: State, principalId: string, door: string | undefined) {
   const member = s.roles.find(r => r.id === principalId), scope = effectiveScope(member, s.customRoles.find(r => r.id === member?.customRoleId), s.locations)
-  return !door || (!scope.removed.includes(door) && !(scope.costs && costDoors.test(door)))
+  return !door || (!scope.removed.includes(door) && !(scope.costs && costDoors.test(door)) && (door !== ledgerApprovalDoor || scope.locations === null))
 }
 
 // A delegation is live while it is active and in date and its principal still holds the authority for the door.
@@ -79,7 +82,12 @@ function liveDelegation(s: State, d: Row | undefined, people: Person[] | undefin
 // it was given under (judged against the active people).
 export function authorityHeld(s: State, sig: Row, now: string, people: Person[]) {
   const signer = people.find(x => x.id === sig.signerId), permitted: string[] = sig.permitted ?? permittedFor[sig.category] ?? []
+  if (sig.category === 'ledger' && !principalHolds(s, sig.signerId, ledgerApprovalDoor)) return false
   return !!signer && (sig.delegationId ? !nonApprovers.includes(signer.role) && liveDelegation(s, s.approvalDelegations.find(d => d.id === sig.delegationId), people, permitted, now, sig.door) : signer.role === 'owner' || permitted.includes(signer.role))
+}
+
+export function approvalDeputy(s: State, personId: string, people: Person[] | undefined, now: string, category: string, permitted: readonly string[], door?: string) {
+  return s.approvalDelegations.find(d => d.deputyId === personId && d.categories.includes(category) && liveDelegation(s, d, people, permitted, now, door))
 }
 
 // valid: counts toward approval now; invalidated: the version or exact inputs changed; expired;
@@ -90,7 +98,7 @@ export function signatureStatus(s: State, sig: Row, now: string, people?: Person
   if (sig.consumedBy) return 'used'
   const subject = (s as any)[sig.subjectKind]?.find((r: Row) => r.id === sig.subjectId) as Row | undefined
   if (!subject || subject.version !== sig.subjectVersion || digestOf(s, sig.subjectKind, subject, sig.terms, people) !== sig.inputsDigest) return 'invalidated'
-  if (now > sig.expiresAt) return 'expired'
+  if (now >= sig.expiresAt) return 'expired'
   if (people && !authorityHeld(s, sig, now, people)) return 'withdrawn'
   return 'valid'
 }
@@ -99,7 +107,7 @@ export function signatureStatus(s: State, sig: Row, now: string, people?: Person
 export function authorize(c: Context, permitted: Role[], category: string, preparedBy?: string): { seat: string; deputy?: Row } {
   if (c.actor.role === 'agent' || c.actor.role === 'viewer') forbidden('Agents prepare; a person with authority approves.')
   const own = c.actor.role === 'owner' || permitted.includes(c.actor.role as Role)
-  const deputy = own ? undefined : c.s.approvalDelegations.find(d => d.deputyId === c.actor.id && d.categories.includes(category) && liveDelegation(c.s, d, c.people, permitted, c.now, c.type))
+  const deputy = own ? undefined : approvalDeputy(c.s, c.actor.id, c.people, c.now, category, permitted, c.type)
   if (!deputy) { approver(c, permitted, preparedBy); return { seat: c.actor.id } }
   if (preparedBy && (preparedBy === c.actor.id || preparedBy === deputy.principalId)) forbidden('A different person must approve what you or your principal prepared.')
   return { seat: deputy.principalId, deputy }
@@ -136,7 +144,7 @@ export function gate(c: Context, o: Decision): Gate | null {
     if (!named) fail('INPUT', 'Name the accountable owner or manager for this override.', { field: 'override.accountableId' })
     override = { reason: text(o.p.override?.reason, 'override reason', 400), accountableId: named!.id, accountableName: named!.name, overriddenAt: c.now }
   }
-  if (live.some(x => x.signerId === c.actor.id || x.seat === who.seat)) fail('DUPLICATE_SIGNATURE', 'You, or the person you stand in for, already signed these exact inputs. A different person must sign next.')
+  if (live.some(x => [x.signerId, x.seat].some(id => id === c.actor.id || id === who.seat))) fail('DUPLICATE_SIGNATURE', 'You, or the person you stand in for, already signed these exact inputs. A different person must sign next.')
   const needed = override ? 1 : policy.signatures
   const signature = row(c, 'approvalSignatures', {
     category: o.category, policyId: policy.id, policyVersion: policy.version, signaturesRequired: policy.signatures, expiryMinutes: policy.expiryMinutes, subjectKind: o.subjectKind, subjectId: o.subject.id, subjectVersion: o.subject.version, inputsDigest: digestOf(c.s, o.subjectKind, o.subject, terms, c.people), terms, permitted: o.permitted, door: c.type,
