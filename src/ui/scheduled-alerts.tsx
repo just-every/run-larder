@@ -19,7 +19,11 @@ function AlertPolicy({ larder, kind, policy }: { larder: Larder; kind: keyof typ
     ...rows(s, 'people').filter(p => p.role !== 'agent').map(p => ({ value: `person:${p.id}`, label: p.name })),
     ...roles.filter(role => role !== 'agent').map(role => ({ value: `role:${role}`, label: `Role · ${words(role)}` })),
   ]
-  const profile = rows(s, 'businessProfiles')[0]
+  const optionsFor = (entry: Parameters<typeof selectedAudience>[0]) => {
+    const saved = selectedAudience(entry)
+    return saved && !audience.some(option => option.value === saved)
+      ? [{ value: saved, label: 'Unavailable team member' }, ...audience] : audience
+  }
   return <details>
     <summary>{title} · {policy ? (policy.enabled ? 'Enabled' : 'Paused') : 'Set up'}</summary>
     <p className="muted">{kind === 'low-stock'
@@ -31,14 +35,14 @@ function AlertPolicy({ larder, kind, policy }: { larder: Larder; kind: keyof typ
       escalateAfterMinutes: Number(text(d, 'delay')),
     })}>
       <label className="check wide"><input name="enabled" type="checkbox" defaultChecked={policy?.enabled ?? true} /> Enable alerts</label>
-      <Choose label="Recipient" name="recipient" options={audience} defaultValue={selectedAudience(policy?.recipient)} />
-      <Choose label="Escalation recipient" name="escalation" options={audience} defaultValue={selectedAudience(policy?.escalation)} />
-      <Choose label="US time zone" name="timeZone" options={usTimeZones.map(value => ({ value, label: value }))} defaultValue={policy?.timeZone ?? profile?.timeZone ?? 'America/New_York'} />
+      <Choose label="Recipient" name="recipient" options={optionsFor(policy?.recipient)} defaultValue={selectedAudience(policy?.recipient)} />
+      <Choose label="Escalation recipient" name="escalation" options={optionsFor(policy?.escalation)} defaultValue={selectedAudience(policy?.escalation)} />
+      <Choose label="US time zone" name="timeZone" options={usTimeZones.map(value => ({ value, label: value }))} defaultValue={policy?.timeZone ?? s.alertDefaults?.timeZone ?? 'America/New_York'} />
       <Field label="Escalation delay (minutes)" name="delay" type="number" min="15" max="10080" defaultValue={policy?.escalateAfterMinutes ?? 60} />
       <Field label="Working hours start" name="startsAt" type="time" defaultValue={policy?.startsAt ?? '09:00'} />
       <Field label="Working hours end" name="endsAt" type="time" defaultValue={policy?.endsAt ?? '17:00'} />
       <fieldset className="wide"><legend>Working days</legend>{weekdays.map((name, index) => <label className="check" key={name}>
-        <input type="checkbox" name="weekday" value={index} defaultChecked={(policy?.weekdays ?? profile?.workingWeek ?? [1, 2, 3, 4, 5]).includes(index)} /> {name}
+        <input type="checkbox" name="weekday" value={index} defaultChecked={(policy?.weekdays ?? s.alertDefaults?.weekdays ?? [1, 2, 3, 4, 5]).includes(index)} /> {name}
       </label>)}</fieldset>
     </Form>
   </details>

@@ -99,7 +99,7 @@ import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
 import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
-import { commit, commitAlertTick, load, roleSql, saved, authority } from './storage'
+import { activeAlertPeople, alertRosterChanged, commit, commitAlertTick, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
 import { get, type Actor, type Context, type Row } from './model'
@@ -218,7 +218,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
     if (blindSessions(s, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
     const c: Context = { s, actor, commandId, type, now: commandTime(), attachments: [], reportAuthority, automaticReport, ...((type === 'proposal.prepare' || type === 'proposal.approve' || type === 'proposal.reject' || type.startsWith('approval.') || ['po.approve', 'count.approve', 'count.reject', 'so.confirm', 'so.changeApprove', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.reject', 'lot.dispose', 'nonconformance.deviation.approve', 'supply.change.approve', 'po.tolerance'].includes(type) || type.startsWith('schedule.') || type === 'nest.import' || type === 'so.review' || type.startsWith('replenishment.') || ['maintenance.create','maintenance.update','maintenance.release','wo.operation.pause','wo.operation.resume','wo.operation.progress','wo.operation.complete','po.revise','po.confirm','order.rank','work.expected'].includes(type)) ? { people: (await people(env, actor)).people as any } : {}) }
-    if (type === 'alert.save' || type === 'alert.check') c.people = await activePeople(env.DB)
+    const alertPeople = type === 'alert.save' || type === 'alert.check' ? await activeAlertPeople(env.DB) : undefined
+    if (alertPeople) c.people = alertPeople
     if (type === 'member.scope') {
       const target = await env.DB.prepare('SELECT id,version,role,status FROM oa_operators WHERE id=?').bind(payload.operatorId).first<import('./scope-classification').ScopeTarget>()
       if (!target) fail('NOT_FOUND', 'Choose an invited person.')
@@ -247,7 +248,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       return respond((await saved(env.DB, commandId, digest, actor)) ?? fail('IMPORT_PUBLICATION', 'The import did not finish. Send the same command again to resume it.'))
     }
     try {
-      const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure)
+      const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure, alertPeople)
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)
@@ -264,6 +265,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       if (/oversold|reserved_stock|negative_stock/.test(message)) fail('DEPENDENCY', 'Stock changed underneath this action. Reload and try again.')
       if (/CHECK constraint failed/.test(message) && (await env.DB.prepare(`SELECT CASE WHEN (${authority(actor).sql}) THEN 1 ELSE 0 END AS ok`).bind(...authority(actor).params).first<{ ok: number }>())?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
       if (/CHECK constraint failed/.test(message) && c.scopeTarget && attempt < 7) continue
+      if (/CHECK constraint failed/.test(message) && alertPeople && attempt < 7 && await alertRosterChanged(env.DB, alertPeople)) continue
       throw error
     }
   }
@@ -305,13 +307,14 @@ async function runDueAlerts(original: Bindings) {
     const before = await load(db)
     if (!before.alertPolicies.some(p => p.enabled) && !before.alertOccurrences.some(r => !r.closedAt)) return
     const s = structuredClone(before)
-    const { initial, escalated, closed } = recordDueAlerts(s, commandTime(), await activePeople(db), 'scheduler')
-    if (!initial && !escalated && !closed) return
+    const people = await activeAlertPeople(db)
+    const { initial, escalated, closed, updated } = recordDueAlerts(s, commandTime(), people, 'scheduler')
+    if (!initial && !escalated && !closed && !updated) return
     try {
-      await commitAlertTick(db, before, s)
+      await commitAlertTick(db, before, s, people)
       return
     } catch (error) {
-      if (attempt === 7 || (await load(db)).version === before.version) throw error
+      if (attempt === 7 || ((await load(db)).version === before.version && !await alertRosterChanged(db, people))) throw error
     }
   }
 }

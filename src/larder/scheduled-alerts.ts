@@ -1,6 +1,6 @@
 import { usTimeZones } from './business'
 import { decimal, format, max } from './decimal'
-import { purchaseDue } from './follow-up-criteria'
+import { outstandingPurchaseLines } from './follow-up-criteria'
 import { acceptedPurchases } from './follow-up-material'
 import { bump, fresh, get, list, newId, oneOf, row, text, type Actor, type Context, type Row, type State } from './model'
 import { fail, forbidden } from './problem'
@@ -21,10 +21,12 @@ type Policy = Row & {
 type Source =
   | { kind: 'low-stock'; key: string; itemId: string; locationId: string; title: string; available: string; threshold: string; unit: string }
   | { kind: 'overdue-po'; key: string; poId: string; title: string; dueOn: string }
+type CurrentSource = Source & { outstanding?: ReturnType<typeof outstandingPurchaseLines> }
 type Notice = { at: string; recipientIds: string[]; by: string; source?: Source }
 type Occurrence = Row & {
   source: Source; policyId: string; initial: Notice; escalation: Notice | null
   snoozedUntil: string | null; closedAt: string | null; closure?: 'resolved' | 'restored'
+  overdueLineIds?: string[]
 }
 
 export const canManageAlerts = (actor: Actor) => !actor.agentDoor && ['owner', 'manager'].includes(actor.role) && scopeOf(actor).locations === null
@@ -47,10 +49,11 @@ function clock(value: unknown, label: string) {
   return time
 }
 
-function audience(value: any, people: Person[]): Audience {
+function audience(value: any, people: Person[], pausedAudience?: Audience): Audience {
   const kind = oneOf(value?.kind, ['person', 'role'] as const, 'recipient type')
   if (kind === 'role') return { kind, value: oneOf(value?.value, roles.filter(role => role !== 'agent'), 'recipient role') }
   const id = text(value?.value, 'recipient', 100)
+  if (pausedAudience?.kind === 'person' && pausedAudience.value === id) return { kind, value: id }
   if (!people.some(p => p.id === id && p.role !== 'agent')) fail('INPUT', 'Choose an active team member.')
   return { kind, value: id }
 }
@@ -78,20 +81,22 @@ export function alertCommand(c: Context, type: string, p: any): Row | undefined 
   const data = {
     kind, enabled: p.enabled, timeZone: oneOf(p.timeZone, usTimeZones, 'US time zone'),
     weekdays: weekdays.sort(), startsAt, endsAt,
-    recipient: audience(p.recipient, c.people ?? []), escalation: audience(p.escalation, c.people ?? []),
+    recipient: audience(p.recipient, c.people ?? [], p.enabled ? undefined : current?.recipient),
+    escalation: audience(p.escalation, c.people ?? [], p.enabled ? undefined : current?.escalation),
     escalateAfterMinutes: duration(p.escalateAfterMinutes, 'Escalation delay'), updatedBy: c.actor.id, updatedAt: c.now,
   }
   return current ? bump(current, data) : row(c, 'alertPolicies', data)
 }
 
-function sources(s: State, kind: Kind, now: string): Map<string, Source> {
-  const found = new Map<string, Source>()
+function sources(s: State, kind: Kind, now: string): Map<string, CurrentSource> {
+  const found = new Map<string, CurrentSource>()
   if (kind === 'overdue-po') {
     const accepted = acceptedPurchases(s)
     for (const po of s.purchaseOrders) {
       if (po.status === 'draft') continue
-      const dueOn = purchaseDue(po, accepted)
-      if (dueOn) found.set(po.id, { kind, key: po.id, poId: po.id, dueOn, title: `${po.reference} is overdue` })
+      const outstanding = outstandingPurchaseLines(po, accepted)
+      if (outstanding.length) found.set(po.id, { kind, key: po.id, poId: po.id, dueOn: outstanding[0].dueOn,
+        title: `${po.reference} is overdue`, outstanding })
     }
   } else {
     const locations = new Map(s.locations.map(l => [l.id, l]))
@@ -111,10 +116,13 @@ function sources(s: State, kind: Kind, now: string): Map<string, Source> {
   return found
 }
 
-function closeResolved(now: string, open: Occurrence[], current: (kind: Kind) => Map<string, Source>) {
+function closeResolved(now: string, open: Occurrence[], current: (kind: Kind) => Map<string, CurrentSource>) {
   let closed = 0
   for (const entry of open) {
-    if (current(entry.source.kind).has(entry.source.key)) continue
+    const source = current(entry.source.kind).get(entry.source.key)
+    // A revised date leaves a tracked obligation open. Future lines that
+    // have never been overdue cannot hold an otherwise resolved alert open.
+    if (source && (!entry.overdueLineIds || source.outstanding?.some(line => entry.overdueLineIds!.includes(line.id)))) continue
     bump(entry, { closedAt: now, closure: 'resolved' })
     closed++
   }
@@ -122,7 +130,7 @@ function closeResolved(now: string, open: Occurrence[], current: (kind: Kind) =>
 }
 
 function sourceLookup(s: State, now: string) {
-  const cache = new Map<Kind, Map<string, Source>>()
+  const cache = new Map<Kind, Map<string, CurrentSource>>()
   return (kind: Kind) => {
     if (!cache.has(kind)) cache.set(kind, sources(s, kind, now))
     return cache.get(kind)!
@@ -145,22 +153,30 @@ export function recordDueAlerts(s: State, now: string, people: Person[], by: str
   })
   const recipients = (target: Audience, source: Source) => eligible.filter(p => canSeeSource(p.locations, source) &&
     (target.kind === 'person' ? p.id === target.value : p.role === target.value)).map(p => p.id).sort()
-  let initial = 0, escalated = 0
+  let initial = 0, escalated = 0, updated = 0
   for (const policy of policies(s)) {
     if (!policy.enabled) continue
     const [local] = localGrid(policy.timeZone, Date.parse(now), 1)
     if (!policy.weekdays.includes(local.weekday) || local.minute < minutes(policy.startsAt) || local.minute >= minutes(policy.endsAt)) continue
     const pending = new Map(open.filter(x => x.policyId === policy.id && !x.closedAt).map(x => [x.source.key, x]))
-    for (const source of current(policy.kind).values()) {
+    for (const { outstanding, ...source } of current(policy.kind).values()) {
       if (source.kind === 'overdue-po' && source.dueOn >= local.day) continue
+      const overdueLineIds = outstanding?.filter(line => line.dueOn < local.day).map(line => line.id)
       const entry = pending.get(source.key)
       if (!entry) {
         const recipientIds = recipients(policy.recipient, source)
         if (!recipientIds.length) continue
         s.alertOccurrences.push({ id: newId(), version: 1, createdAt: now, createdBy: by, policyId: policy.id, source,
-          initial: { at: now, recipientIds, by }, escalation: null, snoozedUntil: null, closedAt: null })
+          initial: { at: now, recipientIds, by }, escalation: null, snoozedUntil: null, closedAt: null,
+          ...(overdueLineIds ? { overdueLineIds } : {}) })
         initial++
-      } else if (!entry.escalation && (!entry.snoozedUntil || entry.snoozedUntil <= now) && timestamp(entry.initial.at, policy.escalateAfterMinutes) <= now) {
+        continue
+      }
+      if (overdueLineIds?.some(id => !entry.overdueLineIds?.includes(id))) {
+        bump(entry, { overdueLineIds: [...new Set([...(entry.overdueLineIds ?? []), ...overdueLineIds])] })
+        updated++
+      }
+      if (!entry.escalation && (!entry.snoozedUntil || entry.snoozedUntil <= now) && timestamp(entry.initial.at, policy.escalateAfterMinutes) <= now) {
         const recipientIds = recipients(policy.escalation, source)
         if (!recipientIds.length) continue
         bump(entry, { escalation: { at: now, recipientIds, by, source } })
@@ -168,14 +184,16 @@ export function recordDueAlerts(s: State, now: string, people: Person[], by: str
       }
     }
   }
-  return { initial, escalated, closed }
+  return { initial, escalated, closed, updated }
 }
 
 export function alertView(s: State, actor: Actor) {
   const manage = canManageAlerts(actor), { locations } = scopeOf(actor)
+  const profile = s.businessProfiles[0]
   const visible = actor.agentDoor || actor.role === 'agent' ? [] : (s.alertOccurrences as Occurrence[]).filter(x => canSeeSource(locations, x.source))
   return {
     canManageAlerts: manage,
+    alertDefaults: manage && profile ? { timeZone: profile.timeZone, weekdays: profile.workingWeek } : null,
     alertPolicies: manage ? policies(s) : [],
     alertOccurrences: manage ? visible : [],
     myAlerts: visible.flatMap(entry => ([['alert', entry.initial], ['escalation', entry.escalation]] as const)

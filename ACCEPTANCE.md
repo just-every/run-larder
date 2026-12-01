@@ -1450,7 +1450,7 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-6
 1. Run a clock across low-stock and overdue thresholds, snooze one case, restart before escalation and resolve another; inspect one due notification per policy and stopped follow-up after resolution.
 2. AUTO-002 inherits notification delivery and its stop conditions from COST-008; in-app snapshots supply no external delivery authority.
 
-**Evidence.** `tests/api/alerts.test.mjs` — “AUTO-002 in-app alerts honor working hours and recipients, survive restart, and stop after resolution”; `tests/browser/follow-up.spec.ts` — “AUTO-002 Today configures, displays and snoozes in-app alerts”
+**Evidence.** `tests/api/alerts.test.mjs` — “AUTO-002 in-app alerts honor working hours and recipients, survive restart, and stop after resolution” and “AUTO-002 separates staggered overdue PO occurrences and checks recipients at commit”; `tests/browser/follow-up.spec.ts` — “AUTO-002 Today configures, displays and snoozes in-app alerts”
 **Gap.** Today supports persistent in-app low-stock and overdue-PO policies, named or role-based recipients, US working windows, snooze, once-only escalation and source-driven closure. Expiry, overdue-job, quality and integration alerts, external delivery and receipt outcomes, and policy-driven replenishment or rescheduling remain open.
 
 #### AUTO-003 — Integration repair queue

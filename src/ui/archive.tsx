@@ -16,7 +16,11 @@ export function Archive({ larder }: { larder: Larder }) {
     const file = d.get('archive') as File
     const res = await fetch('/api/larder/archive/restore', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: await file.text() })
     const body: any = await res.json()
-    setResult(body.ok ? `Restored ${body.result.movements} movements and ${body.result.positions} stock positions; every position matched the archive.` : body.error.message)
+    if (body.ok) {
+      const { movements, positions, pausedAlerts, stoppedAlerts } = body.result
+      const alerts = pausedAlerts || stoppedAlerts ? ` Paused alert policies: ${pausedAlerts}. Stopped open alerts: ${stoppedAlerts}. Alert history was retained.` : ''
+      setResult(`Restored ${movements} movements and ${positions} stock positions. Every position matched the archive.${alerts}`)
+    } else setResult(body.error.message)
     await larder.refresh()
     return body.ok
   }

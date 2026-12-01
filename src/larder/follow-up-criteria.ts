@@ -20,7 +20,13 @@ const link = (kind: string, r: Row): Related => ({ kind, id: r.id, reference: r.
 const unique = (rows: Related[]) => [...new Map(rows.map(r => [`${r.kind}:${r.id}`, r])).values()]
 const itemName = (s: State, id: string) => s.items.find(i => i.id === id)?.name ?? id
 
-export const purchaseDue = (po: Row, accepted: Map<string, bigint>): string | undefined => po.lines.filter((l: any) => (accepted.get(`${po.id}:${l.id}`) ?? 0n) < decimal(l.quantity)).map((l: any) => purchaseDate(po, l)).sort()[0]
+export function outstandingPurchaseLines(po: Row, accepted: Map<string, bigint>) {
+  return (po.lines as { id: string; quantity: string; expectedDate?: string }[])
+    .filter(line => (accepted.get(`${po.id}:${line.id}`) ?? 0n) < decimal(line.quantity))
+    .map(line => ({ id: line.id, dueOn: purchaseDate(po, line) as string }))
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+}
+const purchaseDue = (po: Row, accepted: Map<string, bigint>) => outstandingPurchaseLines(po, accepted)[0]?.dueOn
 function workComplete(w: Row): boolean {
   return w.status === 'closed' && decimal(w.output) + decimal(w.scrap) >= decimal(w.quantity)
 }

@@ -408,8 +408,9 @@ with an exclusive end. Delay and snooze durations are whole minutes from
 Low stock means free usable stock is below the highest positive catalog reorder
 point, safety stock or minimum for an item and location. A purchase order becomes
 overdue the local day after an outstanding line's expected date. Usable
-acceptance closes the purchase occurrence. Moving the expected date into the
-future defers escalation while the receipt obligation remains open.
+acceptance of the lines tracked by an alert closes that occurrence. A later
+outstanding line can start a separate occurrence when it becomes overdue.
+Escalation waits while every outstanding line has a current or future ETA.
 
 Worker cron checks every 15 minutes. The manager's `alert.check {}` command uses the same due rules.
 Each open occurrence records one initial alert and at most one escalation.
@@ -420,7 +421,9 @@ can alert again. State exposes notices addressed to the signed-in team member
 in `myAlerts` and the management records in `alertPolicies` and `alertOccurrences`. Stock
 notices require access to the named location and purchase notices require access
 to all locations. These are in-app records. Portable archive restore pauses
-policies and ends pending occurrences while retaining their alert history.
+enabled policies and stops open occurrences. It retains the archived enabled
+setting and alert history, reports the numbers paused and stopped, and refuses
+unsupported record collections before writing.
 
 ## BUY-004 subcontract service and customer custody
 

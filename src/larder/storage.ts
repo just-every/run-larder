@@ -12,6 +12,24 @@ import { collections, type Actor, type Context, type State } from './model'
 
 export const roleSql = `CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='roles' AND id=o.id) THEN (SELECT json_extract(data,'$.role') FROM larder_records WHERE kind='roles' AND id=o.id) WHEN o.role='owner' THEN 'owner' ELSE 'viewer' END`
 
+type AlertPerson = NonNullable<Context['people']>[number] & { version: number }
+export async function activeAlertPeople(db: D1Database) {
+  return (await db.prepare(`SELECT o.id,o.display_name AS name,o.version,${roleSql} AS role
+    FROM oa_operators o WHERE o.status='active' ORDER BY o.id`).all<AlertPerson>()).results
+}
+
+// Native membership can change independently of the Larder state version.
+const alertRosterMatches = `(SELECT json_group_array(json_array(id,version))
+  FROM (SELECT id,version FROM oa_operators WHERE status='active' ORDER BY id)) = ?`
+const alertRoster = (people: AlertPerson[]) => JSON.stringify(people.map(({ id, version }) => [id, version]))
+const alertRosterGuard = (db: D1Database, people: AlertPerson[]) =>
+  db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN ${alertRosterMatches} THEN 1 ELSE 0 END)`)
+    .bind(crypto.randomUUID(), alertRoster(people))
+
+export async function alertRosterChanged(db: D1Database, people: AlertPerson[]) {
+  return (await db.prepare(`SELECT ${alertRosterMatches} AS matches`).bind(alertRoster(people)).first<{ matches: number }>())?.matches !== 1
+}
+
 // True only while this exact session is live, its operator active and unchanged,
 // and the operator still holds the role, scope and custom role the command was checked against (GOV-001).
 export const authority = (a: Actor) => a.agentDoor ? doorAuthority(a) : ({
@@ -98,24 +116,26 @@ export function changes(db: D1Database, c: Pick<Context, 's' | 'attachments'>, b
 
 // The Worker cron can only reconcile its own persisted state. The version
 // fence includes the policy, source conditions and role records it read.
-export async function commitAlertTick(db: D1Database, before: State, s: State) {
+export async function commitAlertTick(db: D1Database, before: State, s: State, people: AlertPerson[]) {
   const updates = changes(db, { s, attachments: [] }, before)
   const guardId = crypto.randomUUID()
   const statements = [
     db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT version FROM larder_meta WHERE id=1)=? THEN 1 ELSE 0 END)').bind(guardId, before.version),
+    alertRosterGuard(db, people),
     ...updates,
     db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
-    db.prepare('DELETE FROM larder_guard WHERE id=?').bind(guardId),
+    db.prepare('DELETE FROM larder_guard'),
   ]
   await db.batch(statements)
 }
 
-export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan) {
+export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan, alertPeople?: AlertPerson[]) {
   const a = authority(c.actor)
   const report = c.reportAuthority ? authority(c.reportAuthority) : undefined
   const response = { ok: true, result, version: before.version + 1 }
   await db.batch([
     db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (${a.sql}) AND (SELECT version FROM larder_meta WHERE id=1)=? THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), ...a.params, before.version),
+    ...(alertPeople ? [alertRosterGuard(db, alertPeople)] : []),
     ...(erasure ? [db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END)`).bind(crypto.randomUUID())] : []),
     // Native target changes do not advance the business version. Fence the
     // exact person facts used for classification in the same batch as access.

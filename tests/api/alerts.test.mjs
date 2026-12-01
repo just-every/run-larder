@@ -113,11 +113,88 @@ test('AUTO-002 in-app alerts honor working hours and recipients, survive restart
   t.after(() => otherCompany.close())
   await tick(otherCompany)
   assert.deepEqual((await otherCompany.state()).alertOccurrences, [])
-  assert.equal((await otherCompany.request('/api/larder/archive/restore', { method: 'POST', body: archive })).status, 200)
+  const imported = await otherCompany.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(imported.status, 200)
+  const { result } = await imported.json()
+  assert.equal(result.pausedAlerts, 2)
+  assert.equal(result.stoppedAlerts, 1)
   await tick(otherCompany)
   const restored = await otherCompany.state()
   assert.equal(restored.alertOccurrences.length, 3)
   assert.ok(restored.alertOccurrences.every(x => x.closedAt))
   assert.ok(restored.alertPolicies.every(x => !x.enabled))
   assert.deepEqual(restored.myAlerts, [])
+  const reexported = await (await otherCompany.request('/api/larder/archive')).json()
+  assert.deepEqual(reexported.records.alertPolicies.map(({ enabledBeforeRestore, restoredAt, ...policy }) => {
+    assert.ok(restoredAt)
+    return { ...policy, enabled: enabledBeforeRestore }
+  }), archive.records.alertPolicies)
+  assert.deepEqual(reexported.records.alertOccurrences.map(entry => {
+    if (entry.closure !== 'restored') return entry
+    assert.ok(entry.closedAt)
+    const { closure, ...history } = entry
+    return { ...history, closedAt: null }
+  }), archive.records.alertOccurrences)
+})
+
+test('AUTO-002 separates staggered overdue PO occurrences and checks recipients at commit', async t => {
+  let interleave = async () => {}
+  const h = await installation({ now: '2026-07-13T16:00:00.000Z', beforeCommit: event => interleave(event) })
+  t.after(() => h.close())
+  const manager = await h.person('staggered-manager@example.test', 'manager')
+  const buyer = await h.person('staggered-buyer@example.test', 'buyer')
+  const location = await h.command('location.save', { name: 'Receiving' })
+  const item = await h.command('item.save', { sku: 'TUBING', name: 'Tubing', kind: 'buy', baseUnit: 'each' })
+  const supplier = await h.command('party.save', { name: 'Tubing supplier', kind: 'supplier' })
+  let po = await h.command('po.draft', { supplierId: supplier.id, expectedDate: '2026-07-10', reason: 'Staggered delivery',
+    lines: [
+      { itemId: item.id, quantity: '1', unitPrice: '2' },
+      { itemId: item.id, quantity: '1', unitPrice: '2', expectedDate: '2026-07-14' },
+    ] })
+  po = await h.command('po.approve', { poId: po.id, version: po.version })
+  const settings = { kind: 'overdue-po', version: 0, enabled: true, timeZone: 'America/Los_Angeles', weekdays: [1, 2, 3, 4, 5],
+    startsAt: '09:00', endsAt: '17:00', recipient: { kind: 'person', value: buyer.id },
+    escalation: { kind: 'person', value: manager.id }, escalateAfterMinutes: 15 }
+  const policy = await manager.run('alert.save', settings)
+  const attempts = []
+  interleave = async ({ type, stateVersion }) => {
+    if (type !== 'alert.check') return
+    attempts.push(stateVersion)
+    if (attempts.length === 1) {
+      const revoked = await h.request('/auth/operator/status', { method: 'POST', body: { operatorId: buyer.id, status: 'inactive' } })
+      assert.equal(revoked.status, 200)
+    }
+  }
+  assert.equal((await manager.run('alert.check', {})).recorded.initial, 0)
+  assert.equal(attempts.length, 2)
+  assert.equal(attempts[0], attempts[1], 'Native deactivation leaves the Larder version unchanged')
+  interleave = async () => {}
+
+  const paused = await manager.run('alert.save', { ...settings, version: policy.version, enabled: false })
+  await manager.run('alert.save', { ...settings, version: paused.version }, { error: 'INPUT' })
+  await manager.run('alert.save', { ...settings, version: paused.version, recipient: { kind: 'role', value: 'manager' } })
+  const tick = async () => assert.equal((await (await h.mf.getWorker()).scheduled()).outcome, 'ok')
+  const entries = async () => (await h.state(manager.cookie)).alertOccurrences
+  await tick()
+  const [first] = await entries()
+  assert.deepEqual(first.overdueLineIds, [po.lines[0].id])
+  assert.deepEqual(first.initial.recipientIds, [manager.id])
+
+  po = await h.command('po.revise', { poId: po.id, lineId: po.lines[0].id, expectedDate: '2026-07-14', version: po.version, note: 'Supplier updated shipping date' })
+  await h.advanceClock('2026-07-13T16:30:00.000Z')
+  await tick()
+  assert.equal((await entries())[0].closedAt, null)
+  assert.equal((await entries())[0].escalation, null)
+  await h.command('receipt.create', { poId: po.id, supplierReference: 'Accepted first delivery', lines: [
+    { lineId: po.lines[0].id, locationId: location.id, quantity: '1', inspection: 'accept' },
+  ] })
+  assert.equal((await entries())[0].closedAt, '2026-07-13T16:30:00.000Z')
+  await h.advanceClock('2026-07-15T16:00:00.000Z')
+  await tick()
+  const [resolved, second] = await entries()
+  assert.equal(resolved.id, first.id)
+  assert.equal(resolved.escalation, null)
+  assert.equal(second.source.poId, po.id)
+  assert.deepEqual(second.overdueLineIds, [po.lines[1].id])
+  assert.equal(second.closedAt, null)
 })
