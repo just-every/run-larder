@@ -1,4 +1,4 @@
-// The Odoo move-in kit's commands: preview (a dry run that writes only the
+// Move-in commands: preview (a dry run that writes only the
 // review record), commit (published through Base's import kit, which journals
 // the job and keeps the original files) and undo (refused once later work
 // depends on what was moved in).
@@ -6,6 +6,7 @@ import type { Bindings } from '../../auth.server'
 import { applyD1ImportBatches, canonicalJson, createD1ImportJob, planD1Import, sha256, undoD1Import, type D1ImportContext, type D1Sql, type D1TargetAdapter, type SourceBundle, type TargetRow } from '../../modules/import-kit/src/d1/index'
 import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { decimal, format } from '../decimal'
+import { applyFishbowlParts, FISHBOWL_PARTS_MAPPING, mapFishbowlParts } from '../fishbowl/parts'
 import { fail } from '../problem'
 import { allow, approver } from '../roles'
 import { authority, load } from '../storage'
@@ -29,22 +30,41 @@ function sourceCurrency(input: any): Currency {
 }
 
 function preview(c: Context, p: any) {
+  const kit = oneOf(p.kit ?? 'odoo', ['odoo', 'fishbowl'] as const, 'move-in source')
   const files: OdooFile[] = list(p.files, 'files', 8).map((f: any) => ({ name: text(f.name, 'file name', 200), model: f.model, content: typeof f.content === 'string' ? f.content : fail('INPUT', 'Each file needs its CSV text.') }))
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
+  const common = { label: text(p.label, 'label', 200), kit, status: 'previewed', preparedBy: c.actor.id }
+  if (kit === 'fishbowl') {
+    if (files.length !== 1) fail('KIT_FILE', 'Choose one Fishbowl Part CSV.')
+    const kind = oneOf(p.kind ?? 'buy', ['buy', 'make'] as const, 'procurement type')
+    const plan = mapFishbowlParts(c.s, files[0], kind)
+    return row(c, 'imports', { ...common, mappingVersion: FISHBOWL_PARTS_MAPPING, kind, files: describeFiles(files, plan), opening: null, valuation: null, plan, fingerprint: sha256(canonicalJson(plan)), counts: { parts: plan.items.length }, rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+  }
   const currency = sourceCurrency(p.currency)
   const plan = mapOdoo(c.s, files, unitsBefore(c.s), currency)
   const opening = plan.openings.length ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
-  const described = files.map(f => { const bytes = new TextEncoder().encode(f.content); const meta = plan.files.find(x => x.name === f.name)!; return { name: f.name, model: meta.model, rows: meta.rows, sha256: sha256(bytes), size: bytes.length, content: f.content } })
+  const described = describeFiles(files, plan)
   const valuation = opening ? valuate(c.s, files, plan, currency, opening.countedOn) : null
-  return row(c, 'imports', { label: text(p.label, 'label', 200), kit: 'odoo', mappingVersion: MAPPING, files: described, opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+  return row(c, 'imports', { ...common, mappingVersion: MAPPING, files: described, opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported })
+}
+
+function describeFiles(files: OdooFile[], plan: { files: { name: string; model: string; rows: number }[] }) {
+  return files.map(f => {
+    const bytes = new TextEncoder().encode(f.content), meta = plan.files.find(x => x.name === f.name)!
+    return { ...meta, sha256: sha256(bytes), size: bytes.length, content: f.content }
+  })
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
 export function stagePlan(s: State, batch: Row) {
+  if (batch.kit === 'fishbowl') {
+    const plan = mapFishbowlParts(s, batch.files[0], batch.kind)
+    return { kit: 'fishbowl' as const, plan, valuation: null, fingerprint: sha256(canonicalJson(plan)) }
+  }
   const currency: Currency = batch.currency ?? usdCurrency, plan = mapOdoo(s, batch.files.map((f: any) => ({ name: f.name, model: f.model, content: f.content })), unitsBefore(s), currency)
   const valuation = batch.opening ? valuate(s, batch.files, plan, currency, batch.opening.countedOn) : null
-  return { plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
+  return { kit: 'odoo' as const, plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
 }
 
 function snapshot(before: State, after: State, importId: string) {
@@ -81,10 +101,11 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       approver(c, ['manager'])
       if (batch.status !== 'previewed') fail('STATE', 'Only a previewed move-in can be committed.')
       if (batch.rejected.length && p.acceptRejected !== batch.rejected.length) fail('REVIEW_REJECTED', `${batch.rejected.length} rows were rejected. Review them and confirm they stay out of this move-in.`, { rejected: batch.rejected.length })
-      const { plan, fingerprint } = stagePlan(c.s, batch)
-      if (fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
+      const staged = stagePlan(c.s, batch)
+      if (staged.fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
       const before = structuredClone(c.s)
-      applyPlan(c, batch, plan)
+      if (staged.kit === 'fishbowl') applyFishbowlParts(c, batch, staged.plan)
+      else applyPlan(c, batch, staged.plan)
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
       return bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
@@ -170,7 +191,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     matchesCount(n) { return sql('(SELECT COUNT(*) FROM larder_import_graphs)=?', n) },
   }
   const context: D1ImportContext = {
-    destination: 'larder', namespace: 'odoo', mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
+    destination: 'larder', namespace: batch.kit ?? 'odoo', mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
     storage: { database: db, targets },
     authorization: { principalId: 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
@@ -193,7 +214,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
   const payload = { fingerprint: batch.fingerprint, files: batch.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, rows: f.rows })), counts: batch.counts, rejected: batch.rejected.length }
   const source: SourceBundle = {
     artifacts: batch.files.map((f: any) => ({ name: f.name, sha256: f.sha256, size: f.size, original: { status: 'available', base64: base64(new TextEncoder().encode(f.content)) } })),
-    records: [{ namespace: 'odoo', kind: 'larder-batch', sourceId: batch.id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: batch.files[0].sha256, location: { artifact: batch.files[0].name, row: 1 } }],
+    records: [{ namespace: context.namespace, kind: 'larder-batch', sourceId: batch.id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: batch.files[0].sha256, location: { artifact: batch.files[0].name, row: 1 } }],
     diagnostics: [],
   }
   const plan = await planD1Import(source, { version: batch.mappingVersion, map: () => ({ effects: [{ targetKind: 'batch', targetId: batch.id, value: descriptor as any }] }) } as any, context)

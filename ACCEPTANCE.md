@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1493,15 +1493,15 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 
 #### MOVE-003 — Fishbowl Manufacturing move-in
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-1
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-1
 
 **Requirement.** Import Fishbowl CSV exports using each export type's actual header layout for parts/products, BOMs, inventory, customers/vendors and orders, plus authorized API/report captures of work/manufacture orders and history. Preserve part/product distinction, UOM, tracking fields, BOM stages and open balances; source version is recorded, and current-cost allocation reports are not accepted as historical WIP valuation.
 
 **Acceptance.**
 1. Preview a verified source-format fixture of the Fishbowl package including tracked inventory and partial work/shipment, reconcile part/product mappings and actual quantities/costs, then complete the migrated job without duplicate receipts.
 
-**Evidence.** None.
-**Gap.** Fishbowl Manufacturing move-in workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/fishbowl-move-in.test.mjs` — Fishbowl Part CSV preview, commit, source retention, repeated imports, undo and installation isolation.
+**Gap.** The stocked-part catalogue moves in. Product records, stock balances, BOMs, orders, open work, history and the full cutover journey remain open.
 
 #### MOVE-004 — Complete Odoo Manufacturing move-in
 

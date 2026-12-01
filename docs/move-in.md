@@ -19,7 +19,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-On **More → Move in from Odoo**, give the move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
+On **Settings → Move in**, give the move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 
@@ -36,6 +36,10 @@ Confirmed sales orders arrive confirmed but unreserved, so reserve them when you
 ## Try it beside what you have
 
 Move in a copy of your Odoo export on your own computer and run this week's orders through both. Nothing in Larder writes back to Odoo.
+
+## Move in from Fishbowl Manufacturing
+
+In the Fishbowl Advanced client, choose **File → Export → Part** and save as CSV. In **Settings → Move in → Preview a Fishbowl Part export**, upload the UTF-8 CSV and review the proposed catalogue items and any rejected rows before committing. Items default to **Buy**. Choose **Make** before previewing if the file lists parts you manufacture. Larder keeps the original file and skips parts already in your catalogue. [Fishbowl export instructions](https://help.fishbowlinventory.com/advanced/s/article/Imports-and-Exports)
 
 ## Keep closed source history
 
