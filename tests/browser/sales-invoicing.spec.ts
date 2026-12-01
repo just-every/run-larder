@@ -54,6 +54,8 @@ for (const width of [1440, 390]) {
     }
     const partial = await order('4', '2'), first = await order('1', '1'), second = await order('2', '2'), unshipped = await order('1')
     await page.goto(origin + `/app#orders/${partial.id}`)
+    await page.reload()
+    await expect(page.getByRole('heading', { name: partial.reference, exact: true })).toBeVisible({ timeout: 20_000 })
     await page.getByText('Invoice some…', { exact: true }).click()
     const quantity = page.getByRole('textbox', { name: 'Line 1: Spacer ring invoice quantity' })
     await expect(page.getByText('2 each available to invoice')).toBeVisible()

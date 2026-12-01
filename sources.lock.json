@@ -5485,7 +5485,7 @@
       "executable": false
     },
     "tests/browser/sales-invoicing.spec.ts": {
-      "sha256": "d64f032fdc849d2b4658f3ad85d8acf453d1a86c8615f86f4e3c713b5ba7ba01",
+      "sha256": "ca9ee074c171bd8468f890b3cba17db6e4e8067576ee208aca3c12cdbad1c6fb",
       "executable": false
     },
     "tests/browser/scopes.spec.ts": {
