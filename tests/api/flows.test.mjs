@@ -2247,8 +2247,13 @@ async function purchasingFixture(h, quarantine = false) {
   const receipt = await h.command('receipt.create', { poId: po.id, supplierReference: 'synthetic-larder-434', lines: [{ lineId: po.lines[0].id, locationId: location.id, quantity: '10', lot: 'synthetic-larder-435', inspection: quarantine ? 'quarantine' : 'accept' }] })
   const current = async () => (await h.state()).purchaseOrders.find(x => x.id === po.id)
   const run = async (type, payload, opts) => h.command(type, { poId: po.id, version: (await current()).version, reason: 'synthetic-larder-436 reviewed', ...payload }, opts)
-  return { item, location, supplier, po, receipt, current, run }
+  const resolve = async (billId, varianceDecisions, file = evidence()) => run('po.bill.resolve', {
+    billId, varianceDecisions, evidence: file, reviewVersion: (await h.state()).invoiceReviews[billId].version,
+  })
+  return { item, location, supplier, po, receipt, current, run, resolve }
 }
+
+const invoiceDecision = (lineId, kind, reason, decision = 'accept') => ({ lineId, kind, reason, decision })
 
 test('Supplier RMA settles a partial rejected lot with quarantined replacement and reconciled original-bill credit without rewriting stock', async t => {
   const h = await installation(); t.after(() => h.close())
@@ -2257,7 +2262,7 @@ test('Supplier RMA settles a partial rejected lot with quarantined replacement a
   const original = await sent()
   const capture = await p.run('po.bill.capture', { reference: 'synthetic-larder-439', currency: 'USD', lines: [{ lineId: p.po.lines[0].id, quantity: '1', unitPrice: '2' }], evidence: evidence() })
   let billId = capture.bills[0].id
-  await p.run('po.bill.resolve', { billId, evidence: evidence('Invoice reviewed against rejected receipt') })
+  await p.resolve(billId, [invoiceDecision(p.po.lines[0].id, 'quantity', 'Accept the original bill for subsequent credit matching')], evidence('Invoice reviewed against rejected receipt'))
   await p.run('po.bill.approve', { billId })
   const payload = { poId: p.po.id, version: (await p.current()).version, receiptId: p.receipt.id, movementId: p.receipt.lines[0].movementId, quantity: '4', purpose: 'rejected', supplierRma: 'synthetic-larder-440', dueDate: '2099-12-01', reason: 'Rejected surface finish', evidence: evidence() }
   await agent.run('po.claim.open', payload, { error: 'FORBIDDEN' })
@@ -2275,7 +2280,7 @@ test('Supplier RMA settles a partial rejected lot with quarantined replacement a
   await p.run('po.claim.credit', { claimId, quantity: '2', amount: '4', billId, reference: 'synthetic-larder-444', evidence: evidence() }, { error: 'CREDIT_QUANTITY' })
   const rest = await p.run('po.bill.capture', { reference: 'synthetic-larder-456', currency: 'USD', lines: [{ lineId: p.po.lines[0].id, quantity: '9', unitPrice: '2' }], evidence: evidence() })
   billId = rest.bills.at(-1).id
-  await p.run('po.bill.resolve', { billId, evidence: evidence() }); await p.run('po.bill.approve', { billId })
+  await p.resolve(billId, [invoiceDecision(p.po.lines[0].id, 'quantity', 'Accept outstanding billed units for supplier credit matching')]); await p.run('po.bill.approve', { billId })
   await p.run('po.claim.credit', { claimId, quantity: '2', amount: '5', billId, reference: 'synthetic-larder-444', evidence: evidence() }, { error: 'CREDIT_VARIANCE' })
   await p.run('po.claim.credit', { claimId, quantity: '2', amount: '4', billId, reference: 'synthetic-larder-444', evidence: evidence() })
   await p.run('po.claim.close', { claimId }, { error: 'CLAIM_OPEN' })
@@ -2319,15 +2324,93 @@ test('Supplier invoices retain three-way variances, refuse self-resolution and d
   assert.deepEqual([po.bills[0].lines[0].priceVariance, po.bills[0].lines[0].acceptedQuantity, po.bills[0].amount], ['1', '10', '15'])
   await accounts.run('po.bill.resolve', { poId: po.id, version: po.version, billId, reason: 'Self', evidence: evidence() }, { error: 'FORBIDDEN' })
   await p.run('po.bill.approve', { billId }, { error: 'STATE' })
-  await p.run('po.bill.resolve', { billId, evidence: evidence() })
+  await p.resolve(billId, [
+    invoiceDecision(capture.lines[0].lineId, 'quantity', 'This invoice bills the first four accepted units'),
+    invoiceDecision(capture.lines[0].lineId, 'price', 'Reviewed the supplier price difference'),
+  ])
   po = await p.run('po.bill.approve', { billId })
   assert.equal(po.billingStatus, 'Partially billed'); assert.equal(po.paymentState, 'not connected')
   await p.run('po.bill.capture', capture, { error: 'DUPLICATE_BILL' })
   po = await p.run('po.bill.capture', { ...capture, reference: 'synthetic-larder-449', lines: [{ lineId: p.po.lines[0].id, quantity: '6', unitPrice: '2' }] })
   const second = po.bills[1].id
-  await p.run('po.bill.resolve', { billId: second, evidence: evidence() }); po = await p.run('po.bill.approve', { billId: second })
+  await p.resolve(second, []); po = await p.run('po.bill.approve', { billId: second })
   assert.equal(po.billingStatus, 'Billed'); assert.ok(po.bills.every(b => b.paymentState === 'not connected'))
   await h.invariant()
+})
+
+test('BUY-003 each invoice variance needs a decision and a receipt change requires a renewed review before one local handoff', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const accounts = await h.person('synthetic-larder-892@example.test', 'accounts')
+  const dock = await h.command('location.save', { name: 'synthetic-larder-892 dock' })
+  const supplier = await h.command('party.save', { name: 'synthetic-larder-892 supplier', kind: 'supplier' })
+  const item = await h.command('item.save', { sku: 'synthetic-larder-892', name: 'Invoice material', kind: 'buy', baseUnit: 'each' })
+  let po = await h.command('po.draft', { supplierId: supplier.id, expectedDate: '2026-12-01', reason: 'Two approved deliveries',
+    lines: [{ itemId: item.id, quantity: '10', unitPrice: '2' }, { itemId: item.id, quantity: '3', unitPrice: '4' }],
+  })
+  po = await h.command('po.approve', { poId: po.id, version: po.version })
+  const [first, second] = po.lines
+  const receipt = await h.command('receipt.create', { poId: po.id, supplierReference: 'synthetic-larder-892 delivery', lines: [
+    { lineId: first.id, locationId: dock.id, quantity: '10', lot: 'synthetic-larder-892-held', inspection: 'quarantine' },
+    { lineId: second.id, locationId: dock.id, quantity: '3' },
+  ], documents: [evidence('Supplier packing slip')] })
+  const current = async () => (await h.state()).purchaseOrders.find(p => p.id === po.id)
+  const run = async (type, payload, options) => h.command(type, { poId: po.id, version: (await current()).version, reason: 'Reviewed supplier document', ...payload }, options)
+  const reference = 'synthetic-larder-892 invoice'
+  po = await run('po.bill.capture', { reference, currency: 'USD', freight: '1', tax: '2', evidence: evidence('Original invoice'), lines: [
+    { lineId: first.id, quantity: '6', unitPrice: '3' }, { lineId: second.id, quantity: '3', unitPrice: '5' },
+  ] })
+  const bill = po.bills[0], billId = bill.id
+  const review = async () => (await h.state(accounts.cookie)).invoiceReviews[billId]
+  const resolve = async (version, reviewVersion, varianceDecisions, options) => accounts.run('po.bill.resolve', {
+    poId: po.id, version, billId, reviewVersion, varianceDecisions, reason: 'Accounts reviewed the comparison', evidence: evidence('Variance evidence'),
+  }, options)
+  const initial = await review()
+  assert.deepEqual(initial.lines.map(l => [l.poQuantity, l.poUnitPrice, l.acceptedQuantity, l.priorBilledQuantity, l.quantityVariance, l.priceVariance]), [
+    ['10', '2', '0', '0', '6', '1'], ['3', '4', '3', '0', '0', '1'],
+  ])
+  assert.equal(initial.lines[1].receipts[0].documents[0].sha256, receipt.documents[0].sha256)
+  const quantity = invoiceDecision(first.id, 'quantity', 'Follow up on held units', 'hold')
+  const prices = [invoiceDecision(first.id, 'price', 'Accepted the first line price'), invoiceDecision(second.id, 'price', 'Accepted the second line price')]
+  await resolve(po.version, initial.version, prices, { error: 'VARIANCE_DECISION' })
+  await resolve(po.version, initial.version, [quantity, prices[0], prices[0]], { error: 'VARIANCE_DECISION' })
+  po = await resolve(po.version, initial.version, [quantity, ...prices])
+  const previousResolution = po.bills[0].resolution
+  assert.equal(previousResolution.by, accounts.id)
+  assert.equal(previousResolution.inputs.evidence.sha256, bill.evidence.sha256)
+  assert.deepEqual(previousResolution.varianceDecisions, [quantity, ...prices])
+  await run('po.bill.approve', { billId }, { error: 'VARIANCE_DECISION' })
+  const reviewed = await review()
+  assert.equal(reviewed.current, true)
+
+  const release = await h.command('quarantine.decide', { itemId: item.id, locationId: dock.id, lotId: receipt.lines[0].lotId, quantity: '4', decision: 'release', reason: 'Accepted four units after inspection' })
+  assert.equal((await current()).version, po.version)
+  const changed = await review()
+  assert.equal(changed.current, false)
+  assert.deepEqual([changed.lines[0].acceptedQuantity, changed.lines[0].quantityVariance, changed.lines[0].receipts[0].acceptanceId], ['4', '2', release.id])
+  await resolve(po.version, reviewed.version, [quantity, ...prices], { error: 'STALE' })
+  await run('po.bill.approve', { billId }, { error: 'STALE' })
+  const receiptsOnly = await h.command('handoff.prepare', {})
+  assert.ok(receiptsOnly.lines.every(l => l.supplierInvoiceId !== billId))
+  await h.command('handoff.prepare', {}, { error: 'NOTHING_TO_HAND_OFF' })
+
+  const renewed = [invoiceDecision(first.id, 'quantity', 'Accepted the two remaining billed units after reviewing the release'), ...prices]
+  po = await resolve(po.version, changed.version, renewed)
+  const resolution = po.bills[0].resolution
+  assert.notEqual(resolution.id, previousResolution.id)
+  assert.deepEqual(resolution.varianceDecisions, renewed)
+  const approval = { poId: po.id, version: po.version, billId, reason: 'Owner approved the renewed decisions' }
+  const commandId = crypto.randomUUID(), approved = await h.command('po.bill.approve', approval, { commandId })
+  assert.equal(approved.bills[0].approval.resolutionId, resolution.id)
+  assert.equal((await h.state()).pendingHandoff, 1)
+  const batch = await accounts.run('handoff.prepare', {})
+  assert.deepEqual(batch.lines.map(l => [l.supplierInvoiceId, l.resolutionId, l.partyReference, l.amount, l.movementIds]), [[billId, resolution.id, reference, '36', []]])
+  const csv = await (await h.request(`/api/larder/handoffs/${batch.id}.csv`, { as: accounts.cookie })).text()
+  assert.equal(csv.split('\r\n').filter(line => line.includes(reference)).length, 1)
+  await h.restart()
+  assert.deepEqual(await h.command('po.bill.approve', approval, { commandId }), approved)
+  await run('po.bill.approve', { billId }, { error: 'STATE' })
+  await h.command('handoff.prepare', {}, { error: 'NOTHING_TO_HAND_OFF' })
+  assert.equal((await h.invariant()).pendingHandoff, 0)
 })
 
 test('Late landed charges allocate exact stock and open WIP corrections by explicit policy, reject stale approval and hand off each correction once', async t => {

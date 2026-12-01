@@ -1,4 +1,5 @@
 import { supplierTerms, quotedLines, validateQuoteLines, purchaseDate, purchaseNextDate } from './supplier-terms'
+import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { commercialClassification, purchaseTerms } from './commercial-classification'
 import { plansFor, receiptInspections } from './quality-holds'
 // Purchase orders: draft, approve, supplier confirmation, revised delivery,
@@ -16,7 +17,9 @@ import { authorize, gate } from './approval-policy'
 import { averageCost, balance, move } from './stock'
 import { lotBlock, lotDates } from './lot-dates'
 import { damaged, overAllowance, tolerancePercent } from './receiving'
-import { bump, date, fresh, get, list, newId, nextReference, oneOf, optionalText, row, text, type Context, type Row } from './model'
+import { acceptedPurchaseSources } from './follow-up-material'
+import { hiddenLocations, names, scopeOf } from './scope'
+import { bump, date, fresh, get, list, newId, nextReference, oneOf, optionalText, row, text, type Context, type Row, type State } from './model'
 
 export function draftPurchase(c: Context, p: any, preparedBy?: string): Row {
   const supplier = get(c.s, 'parties', p.supplierId, 'supplier')
@@ -197,6 +200,75 @@ function deliveryTargets(po: Row, lineId: unknown): any[] {
   return targets
 }
 
+type InvoiceLine = { lineId: string; itemId: string; quantity: string; unitPrice: string }
+type VarianceKind = 'quantity' | 'price'
+const priorBills = (po: Row) => (po.bills ?? []).filter((b: any) => b.status === 'ready for handoff')
+
+function invoiceInputs(s: State, po: Row, bill: any, accepted = acceptedPurchaseSources(s)) {
+  const approval = s.approvals.find(a => a.id === po.approvalId)
+  const lines = (bill.lines as InvoiceLine[]).map(l => {
+    const ordered = po.lines.find((line: any) => line.id === l.lineId)
+    const receipts = accepted.get(`${po.id}:${l.lineId}`) ?? []
+    const billed = priorBills(po).flatMap((other: any) => other.id === bill.id ? [] : other.lines
+      .filter((line: InvoiceLine) => line.lineId === l.lineId)
+      .map((line: InvoiceLine) => ({ billId: other.id, reference: other.reference, quantity: line.quantity }))) as { billId: string; reference: string; quantity: string }[]
+    const acceptedQuantity = receipts.reduce((n, r) => n + decimal(r.quantity), 0n)
+    const priorBilledQuantity = billed.reduce((n, b) => n + decimal(b.quantity), 0n)
+    const cumulative = priorBilledQuantity + decimal(l.quantity)
+    const poQuantity = ordered?.quantity ?? '0', poUnitPrice = ordered?.unitPrice ?? null
+    const exceedsOrder = cumulative - decimal(poQuantity)
+    const quantityVariance = format(cumulative - acceptedQuantity)
+    const priceVariance = poUnitPrice === null || bill.currency !== po.currency ? null : format(decimal(l.unitPrice) - decimal(poUnitPrice))
+    const varianceKinds: VarianceKind[] = []
+    if (quantityVariance !== '0' || exceedsOrder > 0n) varianceKinds.push('quantity')
+    if (priceVariance !== null && priceVariance !== '0') varianceKinds.push('price')
+    return {
+      lineId: l.lineId, itemId: l.itemId, quantity: l.quantity, unitPrice: l.unitPrice,
+      poQuantity, poUnitPrice, receipts, priorBills: billed,
+      acceptedQuantity: format(acceptedQuantity), priorBilledQuantity: format(priorBilledQuantity),
+      quantityVariance, orderQuantityVariance: format(exceedsOrder > 0n ? exceedsOrder : 0n), priceVariance, varianceKinds,
+    }
+  })
+  return {
+    invoiceId: bill.id, reference: bill.reference, supplierId: po.supplierId, currency: bill.currency,
+    evidence: bill.evidence, freight: bill.freight, tax: bill.tax, amount: bill.amount,
+    poId: po.id, poCurrency: po.currency, poApprovalId: approval?.id ?? null, approvedTerms: approval?.terms ?? null, lines,
+  }
+}
+
+function invoiceReviewVersion(po: Row, inputs: ReturnType<typeof invoiceInputs>) {
+  return sha256(canonicalJson({ poVersion: po.version, inputs }))
+}
+
+export type InvoiceReview = ReturnType<typeof invoiceReviewView>[string]
+
+export function invoiceReviewView(s: State, actor: Context['actor']) {
+  if (!['owner', 'accounts'].includes(actor.role) || scopeOf(actor).costs) return {}
+  const active = s.purchaseOrders.flatMap(po => (po.bills ?? [])
+    .filter((bill: any) => ['captured', 'resolved'].includes(bill.status)).map((bill: any) => ({ po, bill }))) as { po: Row; bill: any }[]
+  if (!active.length) return {}
+  const accepted = acceptedPurchaseSources(s)
+  return Object.fromEntries(active.map(({ po, bill }) => {
+    const inputs = invoiceInputs(s, po, bill, accepted)
+    return [String(bill.id), {
+      version: invoiceReviewVersion(po, inputs), lines: inputs.lines, poCurrency: inputs.poCurrency,
+      current: bill.status === 'resolved' && bill.resolutionPoVersion === po.version && canonicalJson(bill.resolution?.inputs ?? null) === canonicalJson(inputs),
+    }] as const
+  }))
+}
+
+function invoiceDecisions(inputs: ReturnType<typeof invoiceInputs>, decisions: unknown) {
+  const expected = new Map<string, { lineId: string; kind: VarianceKind }>()
+  for (const line of inputs.lines) for (const kind of line.varianceKinds) expected.set(`${line.lineId}:${kind}`, { lineId: line.lineId, kind })
+  if (!Array.isArray(decisions) || decisions.length !== expected.size) return fail('VARIANCE_DECISION', 'Record a separate decision for every quantity and price difference.')
+  return decisions.map(entry => {
+    const key = `${entry?.lineId}:${entry?.kind}`, variance = expected.get(key)
+    if (!variance) return fail('VARIANCE_DECISION', 'Each decision must name a current line variance once.')
+    expected.delete(key)
+    return { ...variance, decision: oneOf(entry.decision, ['accept', 'hold'] as const, 'variance decision'), reason: text(entry.reason, 'variance reason', 400) }
+  })
+}
+
 // Financial records stay on their original PO and travel in the existing archive.
 // Decisions below prepare accountant handoffs; they never contact a provider.
 function purchaseAccounting(c: Context, type: string, p: any): Row {
@@ -221,34 +293,35 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
       const line = po.lines.find((l: any) => l.id === x.lineId) ?? fail('NOT_FOUND', 'Choose a purchase order line.')
       if (seen.has(line.id)) fail('INPUT', 'List each purchase order line once.'); seen.add(line.id)
       const quantity = decimal(x.quantity, 'billed quantity', { positive: true }), unitPrice = decimal(x.unitPrice, 'invoice unit price')
-      const accepted = c.s.receipts.filter(r => r.poId === po.id).flatMap(r => r.lines).filter((l: any) => l.lineId === line.id && l.inspection === 'accept').reduce((n: bigint, l: any) => n + decimal(l.quantity), 0n)
-      const prior = bills.filter((b: any) => b.status === 'ready for handoff').flatMap((b: any) => b.lines).filter((l: any) => l.lineId === line.id).reduce((n: bigint, l: any) => n + decimal(l.quantity), 0n)
-      return { lineId: line.id, itemId: line.itemId, quantity: format(quantity), unitPrice: format(unitPrice), acceptedQuantity: format(accepted), priorBilledQuantity: format(prior), quantityVariance: format(quantity + prior - accepted), priceVariance: format(unitPrice - decimal(line.unitPrice)) }
+      return { lineId: line.id, itemId: line.itemId, quantity: format(quantity), unitPrice: format(unitPrice) }
     })
     const freight = decimal(p.freight ?? '0', 'freight'), tax = decimal(p.tax ?? '0', 'tax')
-    bills.push({ ...stamp(), reference, currency, lines, freight: format(freight), tax: format(tax), amount: format(lines.reduce((n: bigint, l: any) => n + times(decimal(l.quantity), decimal(l.unitPrice)), freight + tax)), evidence: attach(c, p.evidence), preparedBy: c.actor.id, status: 'captured', paymentState: 'not connected' })
+    const captured = { ...stamp(), reference, currency, lines, freight: format(freight), tax: format(tax), amount: format(lines.reduce((n, l) => n + times(decimal(l.quantity), decimal(l.unitPrice)), freight + tax)), evidence: attach(c, p.evidence), preparedBy: c.actor.id, status: 'captured', paymentState: 'not connected' }
+    bills.push({ ...captured, lines: invoiceInputs(c.s, po, captured).lines })
     return saved()
   }
   if (type === 'po.bill.resolve') {
     allow(c, ['accounts'])
     const b = bill(); approver(c, ['accounts'], b.preparedBy)
     if (!['captured', 'resolved'].includes(b.status)) fail('STATE', 'Resolve a captured invoice before approval.')
-    // Recompute against current receipts and approved bills at decision time.
-    for (const l of b.lines) {
-      const accepted = c.s.receipts.filter(r => r.poId === po.id).flatMap(r => r.lines).filter((x: any) => x.lineId === l.lineId && x.inspection === 'accept').reduce((n: bigint, x: any) => n + decimal(x.quantity), 0n)
-      const prior = bills.filter((x: any) => x.status === 'ready for handoff').flatMap((x: any) => x.lines).filter((x: any) => x.lineId === l.lineId).reduce((n: bigint, x: any) => n + decimal(x.quantity), 0n)
-      l.acceptedQuantity = format(accepted); l.priorBilledQuantity = format(prior); l.quantityVariance = format(decimal(l.quantity) + prior - accepted)
-    }
-    Object.assign(b, { resolution: { ...stamp(), evidence: attach(c, p.evidence) }, resolutionPoVersion: po.version + 1, status: 'resolved' })
+    const inputs = invoiceInputs(c.s, po, b)
+    if (names(inputs, hiddenLocations(c.s, scopeOf(c.actor)))) fail('FORBIDDEN', 'This invoice uses receipts outside your location scope.')
+    if (p.reviewVersion !== invoiceReviewVersion(po, inputs)) fail('STALE', 'Read the current invoice comparison before recording decisions.')
+    const varianceDecisions = invoiceDecisions(inputs, p.varianceDecisions ?? [])
+    Object.assign(b, {
+      lines: inputs.lines, status: 'resolved', resolutionPoVersion: po.version + 1,
+      resolution: { ...stamp(), inputs, varianceDecisions, evidence: attach(c, p.evidence), ...(b.preparedBy === c.actor.id ? { ownerException: true } : {}) },
+    })
     return saved()
   }
   if (type === 'po.bill.approve') {
     allow(c, [])
     const b = bill()
     if (b.status !== 'resolved') fail('STATE', 'Resolve the exact invoice before owner approval.')
-    if (b.resolutionPoVersion !== po.version) fail('STALE', 'Receipt or bill inputs changed after resolution; resolve the invoice again.')
+    if (b.resolutionPoVersion !== po.version || canonicalJson(b.resolution?.inputs ?? null) !== canonicalJson(invoiceInputs(c.s, po, b))) fail('STALE', 'Receipt or bill inputs changed after resolution; resolve the invoice again.')
     if (b.currency !== po.currency) fail('CURRENCY', 'Cross-currency bills need the connected ledger and a recorded conversion; no USD handoff is inferred.')
-    Object.assign(b, { status: 'ready for handoff', approval: stamp() })
+    if (b.resolution.varianceDecisions.some((d: any) => d.decision === 'hold')) fail('VARIANCE_DECISION', 'Held variances need a renewed review before owner approval.')
+    Object.assign(b, { status: 'ready for handoff', approval: { ...stamp(), resolutionId: b.resolution.id } })
     po.billingStatus = po.lines.every((l: any) => bills.filter((b: any) => b.status === 'ready for handoff').flatMap((b: any) => b.lines).filter((b: any) => b.lineId === l.id).reduce((n: bigint, b: any) => n + decimal(b.quantity), 0n) >= decimal(l.quantity)) ? 'Billed' : 'Partially billed'
     po.paymentState = 'not connected'
     return saved()

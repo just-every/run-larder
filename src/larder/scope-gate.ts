@@ -6,6 +6,7 @@ import { scopeOf } from './scope'
 import { costDoors, offersCost } from './scope-cost'
 
 export function gateCommand(actor: Actor, type: string, payload: unknown) {
+  if (type.startsWith('po.bill.') && actor.role !== 'owner' && (type === 'po.bill.approve' || actor.role !== 'accounts')) forbidden('Only accounts may review supplier invoices and only the owner may approve them.')
   if (type.startsWith('so.allocation') && actor.role !== 'owner') forbidden('Only the owner reviews and approves sales reservation splits pending policy approval.')
   if (type.startsWith('batch.') && !((['batch.plan', 'batch.review', 'batch.void'].includes(type) ? ['owner', 'manager', 'accounts', 'planner'] : ['owner']).includes(actor.role))) forbidden('Only the owner approves and posts batch allocations or releases output.')
   const scope = scopeOf(actor)

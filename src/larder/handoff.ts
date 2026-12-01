@@ -53,7 +53,15 @@ function describe(s: State, m: Movement) {
 
 export function pendingHandoffCount(s: State) {
   const done = handedOff(s)
-  return s.movements.filter(m => !done.has(m.id) && !internal.has(m.kind)).length + pendingValuations(s).length + purchasingCorrections(s).length
+  return s.movements.filter(m => !done.has(m.id) && !internal.has(m.kind)).length + pendingValuations(s).length + pendingSupplierInvoices(s).length + purchasingCorrections(s).length
+}
+
+function pendingSupplierInvoices(s: State) {
+  // Older approvals preceded invoice entries in the handoff. Leave them in their recorded state.
+  const done = new Set(s.handoffs.flatMap(h => h.lines.map((line: any) => line.supplierInvoiceId)))
+  return s.purchaseOrders.flatMap(po => (po.bills ?? [])
+    .filter((bill: any) => bill.status === 'ready for handoff' && bill.approval?.resolutionId && !done.has(bill.id))
+    .map((bill: any) => ({ po, bill }))) as { po: Row; bill: any }[]
 }
 
 function pendingValuations(s: State) {
@@ -70,7 +78,18 @@ export function handoffLines(s: State) {
     return { id: newId(), movementIds: [m.id], ...d, quantity: format(m.quantity), amount: format(d.amount), amountCents: cents(d.amount), corrects, date: m.createdAt.slice(0, 10) }
   })
   const valuationLines = pendingValuations(s).flatMap(v => v.lines.map((l: any) => ({ id:newId(),movementIds:[],valuationIds:[v.id],sourceMovementIds:[l.movementId],itemSku:s.items.find(i=>i.id===l.itemId)?.sku??'',itemName:s.items.find(i=>i.id===l.itemId)?.name??'',type:'Production valuation correction (no stock quantity)',party:'',partyReference:'',document:s.workOrders.find(w=>w.id===v.workOrderId)?.reference??'',unitAmount:l.unitCost,quantity:'0',amount:l.valueChange,amountCents:cents(decimal(l.valueChange,'valuation correction',{signed:true})),corrects:null,date:v.approvedAt.slice(0,10) })))
-  return [...movementLines,...valuationLines,...purchasingCorrections(s)]
+  const invoiceLines = pendingSupplierInvoices(s).map(({ po, bill }) => {
+    const receipts: { movementId: string; locationId: string }[] = bill.lines.flatMap((line: any) => line.receipts)
+    return {
+      id: newId(), movementIds: [], supplierInvoiceId: bill.id, billId: bill.id, resolutionId: bill.approval.resolutionId,
+      sourceMovementIds: [...new Set(receipts.map(r => r.movementId))],
+      locationIds: [...new Set(receipts.map(r => r.locationId))],
+      type: 'Supplier invoice (local payable handoff)', party: s.parties.find(p => p.id === po.supplierId)?.name ?? '',
+      document: po.reference, partyReference: bill.reference, itemSku: '', itemName: '', quantity: '0', unitAmount: '0',
+      amount: bill.amount, amountCents: cents(decimal(bill.amount)), corrects: null, date: bill.approval.at.slice(0, 10),
+    }
+  })
+  return [...movementLines, ...valuationLines, ...invoiceLines, ...purchasingCorrections(s)]
 }
 
 export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount']

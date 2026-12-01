@@ -1,4 +1,5 @@
-import { can, itemName, personName, rows, type Rec } from './api'
+import { can, itemName, personName, rows, unitOf, type Rec } from './api'
+import type { InvoiceReview } from '../larder/purchasing'
 import type { Larder } from './app'
 import { Card, Choose, Details, Field, Form, Table, fileBase64, text } from './controls'
 import { day, qty, words } from './format'
@@ -56,11 +57,66 @@ export function PurchaseAccounting({ larder, po }: { larder: Larder; po: Rec }) 
         <Field label="Invoice reference" name="reference" /><Field label="Invoice currency" name="currency" defaultValue={po.currency} /><Field label="Freight" name="freight" inputMode="decimal" required={false} /><Field label="Tax" name="tax" inputMode="decimal" required={false} />
         {po.lines.map((l: any) => <div className="line" key={l.id}><Field label={`Invoice quantity for ${itemName(s, l.itemId)}`} name={`quantity.${l.id}`} inputMode="decimal" required={false} /><Field label={`Invoice unit price for ${itemName(s, l.itemId)}`} name={`price.${l.id}`} defaultValue={l.unitPrice} inputMode="decimal" required={false} /></div>)}<DecisionFields />
       </Form></details>}
-      {(po.bills ?? []).map((bill: any) => <section aria-label={`Invoice ${bill.reference}`} key={bill.id}><h3>{bill.reference} · {bill.status}</h3><p>{bill.currency} {bill.amount} · freight {bill.freight} · tax {bill.tax}</p>
-        <Table head={['Item', 'Invoice quantity', 'Accepted', 'Previously billed', 'Quantity variance', 'Price variance']}>{bill.lines.map((l: any) => <tr key={l.lineId}><td>{itemName(s, l.itemId)}</td><td>{l.quantity}</td><td>{l.acceptedQuantity}</td><td>{l.priorBilledQuantity}</td><td>{l.quantityVariance}</td><td>{l.priceVariance}</td></tr>)}</Table><Details label="Invoice evidence and decisions" value={bill} s={s} />
-        {accounts && (owner || bill.preparedBy !== s.actor.id) && ['captured', 'resolved'].includes(bill.status) && <Form submit="Resolve reviewed variances" busy={larder.busy} note={owner && bill.preparedBy === s.actor.id ? 'Owner exception: resolving your own capture; evidence and matching safeguards still apply.' : 'Resolve independently of the invoice capturer.'} onSubmit={async d => run('po.bill.resolve', d, { billId: bill.id, evidence: await proof(d) })}><DecisionFields /></Form>}
-        {owner && bill.status === 'resolved' && <Form submit="Approve invoice handoff" busy={larder.busy} onSubmit={d => run('po.bill.approve', d, { billId: bill.id })}><Field label="Invoice approval reason" name="reason" /></Form>}
-      </section>)}
+      {(po.bills ?? []).map((bill: Rec) => <SupplierInvoice key={bill.id} {...{ larder, po, bill, run }} />)}
     </Card>
   </>
+}
+
+const varianceOptions = [{ value: 'accept', label: 'Accept for local handoff' }, { value: 'hold', label: 'Hold for follow-up' }]
+
+function SupplierInvoice({ larder, po, bill, run }: {
+  larder: Larder; po: Rec; bill: Rec; run: (type: string, data: FormData, payload: object) => Promise<any>
+}) {
+  const s = larder.state!, owner = can(s, [])
+  const review: InvoiceReview | undefined = s.invoiceReviews?.[bill.id]
+  const canResolve = review && (owner || bill.preparedBy !== s.actor.id)
+  const poCurrency = review?.poCurrency ?? bill.resolution?.inputs?.poCurrency ?? po.currency
+  const crossCurrency = bill.currency !== poCurrency
+  const held = bill.resolution?.varianceDecisions?.some((d: any) => d.decision === 'hold')
+  const lines: InvoiceReview['lines'] = review?.lines ?? bill.lines
+  const variances = review?.lines.flatMap((line, i) => line.varianceKinds.map(kind => ({
+    lineId: line.lineId, kind, name: `${kind}.${line.lineId}`,
+    label: `${words(kind)} variance on line ${i + 1}, ${itemName(s, line.itemId)}`,
+  }))) ?? []
+  const originalTerms = rows(s, 'approvals').find(a => a.id === po.approvalId)?.terms?.lines ?? []
+  return <section aria-label={`Invoice ${bill.reference}`}>
+    <h3>{bill.reference} · {bill.status}</h3>
+    <p>{bill.currency} {bill.amount} · freight {bill.freight} · tax {bill.tax}
+      {bill.evidence && can(s, ['accounts', 'manager']) && <> · <a href={`/api/larder/attachments/${bill.evidence.id}`}>Download original invoice</a></>}
+    </p>
+    {crossCurrency && <p>Invoice currency {bill.currency} differs from PO currency {poCurrency}. Owner approval requires a recorded ledger conversion.</p>}
+    {review && bill.status === 'resolved' && !review.current && <p role="status">Invoice review is out of date. Review the current comparison and record new decisions.</p>}
+    {review?.current && held && <p role="status">This invoice is on hold. Record a new review before approval.</p>}
+    <Table head={['Item', 'Invoice', 'Approved PO terms', 'Accepted receipts', 'Previously billed', 'Quantity variance', 'Price variance']}>
+      {lines.map((line, i) => {
+        const original = originalTerms.find((term: any) => term.id === line.lineId)
+        const ordered = line.poQuantity ?? original?.quantity, price = line.poUnitPrice ?? original?.unitPrice
+        return <tr key={line.lineId}>
+        <td>{itemName(s, line.itemId)}<small>Line {i + 1} · {unitOf(s, line.itemId)}</small></td>
+        <td>{qty(line.quantity)} × {bill.currency} {line.unitPrice}</td>
+        <td>{ordered === undefined ? '—' : <>{qty(ordered)} × {poCurrency} {price ?? '—'}</>}</td>
+        <td>{qty(line.acceptedQuantity)}{line.receipts?.map((r, j) => <small key={j}>{r.reference} · {qty(r.quantity)}</small>)}</td>
+        <td>{qty(line.priorBilledQuantity)}{line.priorBills?.map(b => <small key={b.billId}>{b.reference} · {qty(b.quantity)}</small>)}</td>
+        <td>{qty(line.quantityVariance)}{line.orderQuantityVariance && line.orderQuantityVariance !== '0' && <small>{qty(line.orderQuantityVariance)} over approved PO quantity</small>}</td>
+        <td>{crossCurrency || line.priceVariance == null ? '—' : `${poCurrency} ${line.priceVariance}`}</td>
+      </tr>
+      })}
+    </Table>
+    <Details label="Invoice evidence and decisions" value={bill} s={s} />
+    {canResolve && <Form key={review.version} submit="Resolve reviewed variances" busy={larder.busy}
+      note={owner && bill.preparedBy === s.actor.id ? 'Owner exception applies to your own invoice capture. Review each difference and attach evidence.' : 'Record a decision and reason for each difference.'}
+      onSubmit={async d => run('po.bill.resolve', d, {
+        billId: bill.id, reviewVersion: review.version, evidence: await proof(d),
+        varianceDecisions: variances.map(({ lineId, kind, name }) => ({ lineId, kind, decision: text(d, name), reason: text(d, `${name}.reason`) })),
+      })}>
+      {variances.map(({ name, label }) => <div className="line" key={name}>
+        <Choose label={label} name={name} options={varianceOptions} />
+        <Field label={`Reason for ${label[0].toLowerCase()}${label.slice(1)}`} name={`${name}.reason`} maxLength={400} />
+      </div>)}
+      <DecisionFields />
+    </Form>}
+    {owner && review?.current && !held && !crossCurrency && <Form submit="Approve invoice handoff" busy={larder.busy} onSubmit={d => run('po.bill.approve', d, { billId: bill.id })}>
+      <Field label="Invoice approval reason" name="reason" />
+    </Form>}
+  </section>
 }

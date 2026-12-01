@@ -24,6 +24,7 @@ import { shortages } from './planning'
 import { positions } from './stock'
 import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
+import { invoiceReviewView, type InvoiceReview } from './purchasing'
 import { signatureStatus } from './approval-policy'
 import { collections, type Actor, type Row, type State } from './model'
 import { isScoped, names, scopeOf } from './scope'
@@ -44,6 +45,7 @@ export function stateView(s: State, actor: Actor, extra: Record<string, unknown>
     const full = fullView(s, actor, extra) as Record<string, any>, seen = fullView(visible.state, actor, extra) as Record<string, any>
     const records = new Set<string>([...collections, 'actor', 'version', 'movements', 'reservations'])
     out = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, records.has(k) || k in extra ? v : reconcile(full[k], v)]))
+    out.invoiceReviews = Object.fromEntries(Object.entries<InvoiceReview>(seen.invoiceReviews ?? {}).filter(([id, review]) => full.invoiceReviews?.[id]?.version === review.version))
     // Cancelling hidden entries can leave the same numeric total. These balances
     // still depend on hidden sources, so equality alone cannot authorize them.
     out.ownershipBalances = seen.ownershipBalances.map((r: any) => [...s.movements, ...s.transfers, ...s.custodyLedger].some(source => source.itemId === r.itemId && names(source, visible.hidden)) ? { itemId: r.itemId, restricted: 'restricted (includes other locations)' } : r)
@@ -68,7 +70,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   records.workOrders = records.workOrders.map(w => job(w, w))
   records.handoffs = records.handoffs.map(h => names(h, wages.movements) ? redactCosts(h) : h)
   return {
-    version: s.version, actor, ...records, salesMoney: saleTotals(s), supplierPerformance: supplierPerformance(s),
+    version: s.version, actor, ...records, salesMoney: saleTotals(s), supplierPerformance: supplierPerformance(s), invoiceReviews: invoiceReviewView(s, actor),
     workMaterialPools: Object.fromEntries(s.workOrders.filter(w => w.status === 'released' || (w.outputs ?? []).some((b: any) => !b.allocations)).map(w => [w.id, job(w, materialPoolView(s, w))])),
     workTransferCosts: Object.fromEntries(s.workOrders.map(w => [w.id, wages.jobs.has(w.id) ? restricted : format(materialCost(s, w))])),
     operationLedgers: Object.fromEntries(s.workOrders.filter(w => w.status === 'released' && w.routing?.length).map(w => [w.id, job(w, operationLedger(w, materialCost(s, w), lineId => reservedQuantity(s, w.id, lineId)))])),

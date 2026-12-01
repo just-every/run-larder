@@ -1093,12 +1093,23 @@ default awaiting ct approval; the contract gaps remain partial.
 - `po.bill.capture` (accounts) takes `reference`, explicit `currency`, `lines`
   containing `lineId`, `quantity`, `unitPrice`, optional `freight` and `tax`, and
   `evidence`. Supplier invoice references are unique for that supplier.
-- `po.bill.resolve` (independent accounts, owner exception) takes `billId` and
-  `evidence`, retaining current accepted receipt and prior approved bill quantities.
-  Resolve again if another PO change invalidates that decision.
+- `GET /api/larder/state` provides `invoiceReviews[billId]` to owner and accounts
+  with the current comparison `version`, quantity and unit price on the invoice
+  and approved PO, accepted receipt sources, prior locally approved bills and
+  line differences.
+- `po.bill.resolve` (independent accounts, owner exception) takes `billId`,
+  `reviewVersion` from that comparison, `evidence`, and `varianceDecisions`. A
+  decision contains `lineId`, `kind` (`quantity` or `price`), `decision`
+  (`accept` or `hold`) and a required `reason`. Include one decision per
+  applicable difference and use an empty array for a match. Quantity compares
+  cumulative billed to accepted units and flags billing above the PO quantity.
+  Prices are compared in the same currency. A held difference or changed
+  comparison requires a renewed review before owner approval.
 - `po.bill.approve` (owner) takes `billId`; it approves only the resolved version,
-  refusing cross-currency approval without a connected ledger conversion. Billing
-  quantity states are recorded on the PO; payment stays `not connected`.
+  refusing cross-currency approval without a connected ledger conversion. The
+  next `handoff.prepare` includes one local payable entry for each invoice
+  approved through this review, identified by `supplierInvoiceId`. Billing
+  quantity states are recorded on the PO and payment stays `not connected`.
 - `po.claim.open` (warehouse or manager) takes `receiptId`, original `movementId`,
   `quantity`, `purpose` (`rejected` or `excess`), `supplierRma`, `dueDate`, `evidence`.
   The initiator owns the claim. Claims never exceed that original receipt quantity.

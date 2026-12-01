@@ -84,30 +84,39 @@ export function physicalShortages(s: State, today: string) {
 // Receipt lines and their movements are posted together in the same order.
 // A held receipt earns acceptance only when its own FIFO chunk is released.
 // Other held stock (returns, openings, output, etc.) must occupy that FIFO too.
-export function acceptedPurchases(s: State): Map<string, bigint> {
+type AcceptedReceipt = {
+  receiptId: string; reference: string; documents: { id: string; name: string; sha256: string; size: number }[]
+  movementId: string; locationId: string; lotId: string; quantity: string; acceptanceId: string; acceptedAt: string
+}
+
+export function acceptedPurchaseSources(s: State) {
   const ordered = [...s.movements].sort((a, b) => a.sequence - b.sequence)
   const reversed = new Set(ordered.filter(m => m.reversesId).map(m => m.reversesId))
-  const sources = new Map<string, string>()
+  const sources = new Map<string, Pick<AcceptedReceipt, 'receiptId' | 'reference' | 'documents'> & { key: string }>()
   for (const r of s.receipts) {
     const movements = ordered.filter(m => m.documentKind === 'receipts' && m.documentId === r.id && m.kind === 'receipt' && m.quantity > 0n)
+    const lines = new Map<string, { lineId: string }>(r.lines.map((line: any) => [line.movementId, line]))
     movements.forEach((m, index) => {
-      const line = r.lines[index]
-      if (line) sources.set(m.id, `${r.poId}:${line.lineId}`)
+      const line = lines.get(m.id) ?? r.lines[index]
+      if (line) sources.set(m.id, { key: `${r.poId}:${line.lineId}`, receiptId: r.id, reference: r.reference, documents: r.documents ?? [] })
     })
   }
-  const accepted = new Map<string, bigint>()
-  const credit = (m: Movement, quantity: bigint, acceptedAt: string) => {
-    const key = sources.get(m.id)
+  const accepted = new Map<string, AcceptedReceipt[]>()
+  const credit = (m: Movement, quantity: bigint, acceptance: Movement) => {
+    const source = sources.get(m.id)
     // Usability belongs to acceptance time; natural expiry after acceptance
     // must not reopen a supplier obligation already fulfilled with usable stock.
-    const blocked = lotBlock(s.lots.find(l => l.id === m.lotId), acceptedAt.slice(0, 10))
-    if (key && !reversed.has(m.id) && !blocked) accepted.set(key, (accepted.get(key) ?? 0n) + quantity)
+    if (!source || !quantity || reversed.has(m.id) || reversed.has(acceptance.id) || lotBlock(s.lots.find(l => l.id === m.lotId), acceptance.createdAt.slice(0, 10))) return
+    const { key, ...receipt } = source
+    const entries = accepted.get(key) ?? []
+    entries.push({ ...receipt, movementId: m.id, locationId: m.locationId, lotId: m.lotId, quantity: format(quantity), acceptanceId: acceptance.documentId, acceptedAt: acceptance.createdAt })
+    accepted.set(key, entries)
   }
   type Chunk = { movement: Movement; left: bigint }
   const pools = new Map<string, Chunk[]>()
   for (const m of ordered) {
     if (m.status === 'available') {
-      if (m.kind === 'receipt' && m.quantity > 0n) credit(m, m.quantity, m.createdAt)
+      if (m.kind === 'receipt' && m.quantity > 0n) credit(m, m.quantity, m)
       continue
     }
     const key = JSON.stringify([m.itemId, m.locationId, m.lotId])
@@ -121,10 +130,16 @@ export function acceptedPurchases(s: State): Map<string, bigint> {
     for (const chunk of consume) {
       const take = min(left, chunk.left)
       chunk.left -= take; left -= take
-      if (m.kind === 'release' && m.documentKind === 'approvals' && s.approvals.some(a => a.id === m.documentId && a.decision === 'released')) credit(chunk.movement, take, m.createdAt)
+      if (m.kind === 'release' && m.documentKind === 'approvals' && s.approvals.some(a => a.id === m.documentId && a.decision === 'released')) credit(chunk.movement, take, m)
       if (!left) break
     }
   }
   return accepted
+}
+
+export function acceptedPurchases(s: State): Map<string, bigint> {
+  return new Map([...acceptedPurchaseSources(s)].map(([key, entries]) => [
+    key, entries.reduce((total, entry) => total + decimal(entry.quantity), 0n),
+  ]))
 }
 
