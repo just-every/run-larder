@@ -11,8 +11,10 @@ export const webhookCaseKind = 'webhook-delivery'
 type Receiver = { endpoint: string; signingSecret: string }
 export type SealedReceiver = { signingSecret: string; sealed: string }
 
+export const isWebhookOwner = (actor: Actor) => actor.role === 'owner' && !actor.agentDoor
+
 export function webhookOwner(actor: Actor) {
-  if (actor.role !== 'owner' || actor.agentDoor) forbidden('Only the signed-in owner manages production webhooks.')
+  if (!isWebhookOwner(actor)) forbidden('Only the signed-in owner manages production webhooks.')
 }
 
 function receiverUrl(value: unknown, env: Bindings): URL {
@@ -81,7 +83,7 @@ export function queueProductionWebhooks(c: Context, events: ChangeEvent[]) {
     if (event.type !== productionEvent) continue
     for (const s of c.s.webhookSubscriptions.filter(s => s.status === 'active')) {
       row(c, 'webhookDeliveries', {
-        subscriptionId: s.id, eventId: event.id, workOrderId: event.source.id, workOrderVersion: event.source.version,
+        subscriptionId: s.id, eventId: event.id, workOrderId: event.source.id,
         status: 'queued', dueAt: c.now, cycleAttempts: 0, attempts: [],
       })
     }

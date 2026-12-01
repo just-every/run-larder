@@ -16,9 +16,10 @@ export function WebhookDelivery({ larder, delivery, retry = false }: { larder: L
     </p>
     {delivery.attempts.length > 0 && <ol className="history" aria-label="Delivery attempts">{delivery.attempts.map((attempt: any) =>
       <li key={attempt.number}>{when(attempt.finishedAt ?? attempt.startedAt)} · {words(attempt.outcome)}{attempt.httpStatus !== undefined && <> (HTTP {attempt.httpStatus})</>}</li>)}</ol>}
+    {retry && active && <button type="button" className="button" disabled={larder.busy} onClick={() => larder.refresh().catch(error => larder.setNotice(error.message))}>Refresh delivery</button>}
     {retry && active && delivery.status === 'failed' && <button type="button" className="button" disabled={larder.busy} onClick={async () => {
       if (await larder.run('webhook.retry', { deliveryId: delivery.id, version: delivery.version }))
-        larder.setNotice('Retry queued. Refresh deliveries to check for acknowledgment.')
+        larder.setNotice('Retry queued. Refresh delivery to check for acknowledgment.')
     }}>Retry delivery</button>}
   </div>
 }

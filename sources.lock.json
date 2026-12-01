@@ -1809,7 +1809,7 @@
       "executable": false
     },
     "src/larder/attachments.ts": {
-      "sha256": "e3d0c387a18d0fae8548e97daca40a5c992286a35427e9122d04f89d175ceb2f",
+      "sha256": "69c1939c8c4e136470887b4088d1af3ee003445dabbdf74fe7f0a33cb81477fb",
       "executable": false
     },
     "src/larder/audit-erasure.ts": {
@@ -2197,7 +2197,7 @@
       "executable": false
     },
     "src/larder/production-webhooks.ts": {
-      "sha256": "9f93a91dc0ae922bc727e5dd32b5e53f4467aba7712fff5bb2a6ad3868d8289b",
+      "sha256": "3d482430b0f8de1df9f4a3ae460d8c49268bab83378dfc7f026a92813ae941e5",
       "executable": false
     },
     "src/larder/production.ts": {
@@ -2417,7 +2417,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "a409047980d795763a75854abccc197f5a3ab99267b54824bf456f085c043a33",
+      "sha256": "a64b62993b62c94fe4c4ef517941cc3080ba5f37b7a8f4199e23e892303bb1bb",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -5185,7 +5185,7 @@
       "executable": false
     },
     "src/ui/webhooks.tsx": {
-      "sha256": "b856118033b2214acfb7b0f1cd26ad44f3335475ffb2287cebfb9976e2911e2a",
+      "sha256": "ad71b7433e0dcac49e1c960052f2260662439dee0b5f4680a4420c2f667d7bec",
       "executable": false
     },
     "src/ui/work-batch-history.tsx": {
@@ -5277,7 +5277,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "1ca04ab1209d77ac2fd3e0019ad3bd82cfca22d5f4999f4715f7da2c6c91cceb",
+      "sha256": "eb258138946084283ea51e003c557faf6ae899ad01595781090a4935dadc9149",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5365,7 +5365,7 @@
       "executable": false
     },
     "tests/api/webhooks.test.mjs": {
-      "sha256": "e124c5e91475d4b211d3725d9345b1e1a2794437a824fb2b180ba8cce6e6fdf9",
+      "sha256": "50d3724cefe42098500620147106f3018e588aed4aecd392a8882df2658a36d6",
       "executable": false
     },
     "tests/api/wip.test.mjs": {
@@ -5505,7 +5505,7 @@
       "executable": false
     },
     "tests/browser/webhooks.spec.ts": {
-      "sha256": "376c9288ee2b645930dbf7fedbdcf9c3292ccaef5e9a36ff3cbda2f8df7d3ffe",
+      "sha256": "d4a38dc8efec2446f36e6feae3a47fc43c26abd051e2d629ad222ae068845ad2",
       "executable": false
     },
     "tests/browser/wip.spec.ts": {

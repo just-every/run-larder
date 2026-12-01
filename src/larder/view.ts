@@ -18,7 +18,7 @@ import { availability } from './availability'
 import { kitAvailability } from './kits'
 import { format } from './decimal'
 import { exceptionRows } from './exceptions'
-import { webhookCaseKind } from './production-webhooks'
+import { isWebhookOwner, webhookCaseKind } from './production-webhooks'
 import { followUpView } from './follow-up-state'
 import { commandTime } from './clock'
 import { shortages } from './planning'
@@ -57,7 +57,7 @@ export function stateView(s: State, actor: Actor, extra: Record<string, unknown>
 function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const blind = blindView(s, actor, extra)
   if (blind) return blind
-  const today = commandTime().slice(0, 10), owner = actor.role === 'owner' && !actor.agentDoor
+  const today = commandTime().slice(0, 10), owner = isWebhookOwner(actor)
   const followUpCases = followUpView(s, today).filter(f => owner || f.kind !== webhookCaseKind)
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
   if (!owner) {

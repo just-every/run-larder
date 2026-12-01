@@ -1,4 +1,5 @@
 import { sha256 } from '../modules/import-kit/src/d1/index'
+import { isWebhookOwner, webhookCaseKind } from './production-webhooks'
 import { fail } from './problem'
 import { newId, text, type Actor, type Context, type State } from './model'
 import { isScoped, names, scopeOf } from './scope'
@@ -24,6 +25,7 @@ export function attach(c: Context, input: any): { id: string; name: string; sha2
 // authority. Financial evidence keeps its existing role and cost restrictions.
 export function attachmentAllowed(s: State, actor: Actor, id: string): boolean {
   const scope = scopeOf(actor), ids = new Set([id])
+  if (!isWebhookOwner(actor) && names(s.followUps.filter(f => f.source.kind === webhookCaseKind), ids)) return false
   const financial = names([...s.marginCharges, ...s.jobCharges, ...s.costValuations, ...s.purchaseOrders.flatMap(o => [o.bills, o.landedCharges, ...(o.supplierClaims ?? []).map((r: any) => r.credits)])], ids)
   if (financial && (!['owner', 'manager', 'accounts'].includes(actor.role) || scope.costs)) return false
   if (scope.costs && names(s.subcontractOrders.map(o => [o.bill, o.bills]), ids)) return false

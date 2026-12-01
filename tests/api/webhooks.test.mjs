@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import test from 'node:test'
-import { installation, workshop } from './harness.mjs'
+import { evidence, installation, workshop } from './harness.mjs'
 
 test('CONN-014 signs production output, retries across restart and closes only on receiver acknowledgment', async t => {
   let signingSecret, responseStatus = 503, releaseAcknowledgment, pauseAcknowledgment
@@ -85,8 +85,13 @@ test('CONN-014 signs production output, retries across restart and closes only o
   assert.ok(!managerView.followUpCases.some(f => f.key === followUp.key))
   await manager.run('webhook.retry', retry(), { error: 'FORBIDDEN' })
   await h.command('exception.resolve', { key: followUp.key, note: 'Checked the receiver' }, { error: 'NOT_RESOLVABLE' })
-  await h.command('exception.escalate', { key: followUp.key, version: followUp.version, note: 'Owner checking the receiver' })
-  assert.ok((await caseFor()).history.some(e => e.type === 'escalated'))
+  await h.command('exception.escalate', { key: followUp.key, version: followUp.version, note: 'Owner checking the receiver', evidence: [evidence('Receiver maintenance notice')] })
+  const escalation = (await caseFor()).history.find(e => e.type === 'escalated')
+  const evidencePath = `/api/larder/attachments/${escalation.evidence[0].id}`
+  assert.equal(await (await h.request(evidencePath)).text(), 'Receiver maintenance notice')
+  assert.equal((await h.request(evidencePath, { as: manager.cookie })).status, 403)
+  const auditText = await (await h.request('/api/larder/audit.json')).text()
+  assert.ok(!auditText.includes(signingSecret) && !auditText.includes(endpoint), 'Audit omits receiver secrets and endpoint configuration')
 
   await h.restart()
   await h.command('wo.output', output, { commandId: outputId })

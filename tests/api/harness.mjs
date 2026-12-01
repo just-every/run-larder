@@ -35,7 +35,7 @@ async function script(now, beforeCommit = false) {
         // Test-only barrier: interleave a second real HTTP command before the
         // first command's atomic batch. Production has no barrier or override.
         if (beforeCommit) builder.onLoad({ filter: /[/\\]larder[/\\]storage\.ts$/ }, async ({ path }) => {
-          const source = await readFile(path, 'utf8'), needle = '  await db.batch(['
+          const source = await readFile(path, 'utf8'), needle = '  await db.batch([\n    db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (${a.sql})'
           assert.equal(source.split(needle).length, 2, 'Instrument the one command batch')
           const barrier = `  if (['member.scope', 'po.approve', 'so.changeApprove', 'receipt.create'].includes(type)) await fetch('https://scope-commit.synthetic.invalid/', { method: 'POST', body: JSON.stringify({ type, commandId: c.commandId, stateVersion: before.version }) })\n`
           return { contents: source.replace(needle, barrier + needle), loader: 'ts' }
@@ -63,6 +63,10 @@ async function commandInstallation(root) {
   await symlink(resolve('node_modules'), join(checkout, 'node_modules'), 'dir')
   await mkdir(home)
   const env = { ...process.env, HOME: home, WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: 'false', CLOUDFLARE_INCLUDE_PROCESS_ENV: 'false' }
+  // The disposable checkout must acquire its own operation when rer verify
+  // invokes this suite while holding the source checkout's operation.
+  delete env.RER_LOCAL_OPERATION
+  delete env.RER_ONBOARDING_PROCESS_OWNER
   for (const key of Object.keys(env)) if (/^(?:GH_TOKEN|GITHUB_TOKEN|RER_CLOUD_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|SESSION_SECRET|INSTALLATION_KEY|SETUP_TOKEN|OWNER_EMAIL|AUTH_|MAIL_)/.test(key)) delete env[key]
   const run = async (program, args) => {
     try { return { code: 0, ...await promisify(execFile)(program, args, { cwd: checkout, env, timeout: 120000, maxBuffer: 2 * 1024 * 1024 }) } }
