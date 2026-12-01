@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1481,15 +1481,15 @@ Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 
 #### MOVE-002 — MRPeasy move-in
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-1
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-1
 
 **Requirement.** Import MRPeasy CSV exports of articles, BOMs, routings, stock lots, customers/vendors and orders, supplemented by authorized REST JSON captures for detailed open work, operation state/time and reservations. Preserve IDs/relations and source history; clear active export filters and capture API v1/v2 coverage explicitly. The required API plan/access and unavailable fields are named before cutover.
 
 **Acceptance.**
 1. Load a verified source-format fixture of the MRPeasy CSV/JSON package with a partly finished MO, reconcile material, operation/time, cost and sales/PO commitments, then complete and ship without reissuing already consumed material.
 
-**Evidence.** None.
-**Gap.** MRPeasy move-in workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/mrpeasy-move-in.test.mjs` — “MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and skips repeat imports per installation”
+**Gap.** Stock → Items CSV brings in the catalogue. Remaining CSV tables, REST captures, source history, the partly finished manufacturing-order journey and live-source evidence remain open.
 
 #### MOVE-003 — Fishbowl Manufacturing move-in
 

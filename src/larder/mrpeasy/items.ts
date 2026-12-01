@@ -6,7 +6,7 @@ import type { Rejection } from '../odoo/map'
 
 export const MRPEASY_ITEMS_MAPPING = 'mrpeasy-stock-items-1'
 type File = { name: string; content: string }
-type Item = { sourceId: string; sku: string; name: string; baseUnit: string; kind: 'buy' | 'make'; category: string }
+export type MrpeasyItem = { sourceId: string; sku: string; name: string; baseUnit: string; kind: 'buy' | 'make'; category: string }
 
 // The Items grid exports the selected columns. These labels cover the English
 // grid's core headers and the documented labels for optional item fields.
@@ -35,10 +35,24 @@ function flag(value: string, name: string) {
   }
 }
 
+// MRPeasy's regional setting can export comma or semicolon separated files.
+// Match both required headings so punctuation in a custom label cannot pick the dialect.
+function itemsSeparator(file: File): ',' | ';' {
+  const heading = file.content.match(/[^\r\n]+/)?.[0] ?? ''
+  if (!heading.includes(';')) return ','
+  try {
+    const keys = (parseCsv(heading, file.name, { separator: ';' })[0] ?? []).map(h => h.trim().toLowerCase())
+    if (columns.sku.some(h => keys.includes(h)) && columns.name.some(h => keys.includes(h))) return ';'
+  } catch (error) {
+    if (!(error instanceof Problem)) throw error
+  }
+  return ','
+}
+
 export function mapMrpeasyItems(s: State, file: File, defaults: ReturnType<typeof mrpeasyDefaults>) {
   if (file.content.includes('\0')) fail('CSV', `${file.name}: save the MRPeasy CSV as UTF-8.`)
   const lines: number[] = []
-  const rows = parseCsv(file.content, file.name, line => lines.push(line))
+  const rows = parseCsv(file.content, file.name, { separator: itemsSeparator(file), onRow: line => lines.push(line) })
   const header = (rows.shift() ?? []).map(h => h.trim())
   const keys = header.map(h => h.toLowerCase())
   if (new Set(keys).size !== keys.length) fail('KIT_SHAPE', `${file.name} repeats a column.`)
@@ -58,7 +72,7 @@ export function mapMrpeasyItems(s: State, file: File, defaults: ReturnType<typeo
   }
   const existingSkus = new Set(s.items.map(item => item.sku.toLowerCase()))
   const existingSources = new Set(s.items.flatMap(item => typeof item.sourceId === 'string' ? [item.sourceId.toLowerCase()] : []))
-  const items: Item[] = [], rejected: Rejection[] = [], skipped: Rejection[] = []
+  const items: MrpeasyItem[] = [], rejected: Rejection[] = [], skipped: Rejection[] = []
   rows.forEach((cells, index) => {
     const part = read(cells, 'sku')
     const location = { file: file.name, line: lines[index + 1], sourceId: part }
@@ -70,7 +84,7 @@ export function mapMrpeasyItems(s: State, file: File, defaults: ReturnType<typeo
         skipped.push({ ...location, reason: 'This part number already exists in Larder.' })
         return
       }
-      if (occurrences.get(sku.toLowerCase())! > 1) fail('ROW', 'This part number appears more than once in the CSV.')
+      if ((occurrences.get(sku.toLowerCase()) ?? 0) > 1) fail('ROW', 'This part number appears more than once in the CSV.')
       if (flag(read(cells, 'inventory'), 'Inventory item') === false) {
         skipped.push({ ...location, reason: 'This is a non-inventory item.' })
         return
