@@ -1971,8 +1971,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2087,7 +2087,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `AUTO-001` | Owned exception follow-up | target | done | `tests/api/follow-up.test.mjs` — “AUTO-001 and LARDER-013 owned cases survive restart and close only after accepted material, completed work, shipment and exact ledger reconciliation”; `tests/api/flows.test.mjs` — “LARDER-013 LARDER-020 and AUTO-001 notes retain ongoing exceptions and the complete archive restores into an empty installation”; `tests/browser/follow-up.spec.ts` — “AUTO-001 LARDER-013 assign, evidence, in-app escalation and source-cleared history at 1440/390” |  |
 | `AUTO-002` | Scheduled alerts and action policies | target | missing |  | Scheduled alerts and action policies workflow and its acceptance journey are not implemented. |
 | `AUTO-003` | Integration repair queue | target | missing |  | Integration repair queue workflow and its acceptance journey are not implemented. |
-| `MOVE-001` | Katana move-in | target | missing |  | Katana move-in workflow and its acceptance journey are not implemented. |
+| `MOVE-001` | Katana move-in | target | partial | `src/larder/katana.ts`; `MOVE-IN.md` | The Inventory list CSV maps catalogue items. Full Katana migration and acceptance against a live customer export remain open. |
 | `MOVE-002` | MRPeasy move-in | target | missing |  | MRPeasy move-in workflow and its acceptance journey are not implemented. |
 | `MOVE-003` | Fishbowl Manufacturing move-in | target | missing |  | Fishbowl Manufacturing move-in workflow and its acceptance journey are not implemented. |
 | `MOVE-004` | Complete Odoo Manufacturing move-in | target | partial | `src/larder/odoo/map.ts`; `src/larder/odoo/imports.ts`; `MOVE-IN.md`; `tests/api/move-in.test.mjs` | Basic Odoo CSV kit is tested; manufacturing state, work centers, QC, expiry, actual time and full WIP migration are absent. |

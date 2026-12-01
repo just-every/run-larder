@@ -11,7 +11,7 @@ import { RetentionSettings } from './retention-settings'
 
 const sections = [
   { id: 'retention', title: 'Retention and erasure', blurb: 'Review preservation periods, legal holds and exact erasure decisions.' },
-  { id: 'move-in', title: 'Move in from Odoo', blurb: 'Preview, commit and undo a staged Odoo export.' },
+  { id: 'move-in', title: 'Move in', blurb: 'Preview, commit and undo an Odoo or Katana export.' },
   { id: 'cutover', title: 'Cutover', blurb: 'Rehearse, compare a day, approve one cutover time and route each channel.' },
   { id: 'setup', title: 'Items, contacts and locations', blurb: 'Units, variants, customer and supplier codes.' },
   { id: 'people', title: 'People and roles', blurb: 'Invite your team and set what each person can do.' },

@@ -1,4 +1,14 @@
-# Moving in from Odoo
+# Moving into Larder
+
+## Katana Inventory list
+
+In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **More → Move in**, choose **Preview a Katana export**, and upload the CSV. Choose the item kind for this file (Buy for purchased goods and materials, Make for manufactured items). Filter the list in Katana and import separate files when the kinds differ. Use a default unit only when the rows without a unit all use that unit. If you selected a historical date in Katana, enter it as the inventory date.
+
+Larder maps variant code, name, unit and category to catalogue items. The preview lists rejected rows, skipped duplicates and columns left in the retained source file, including inventory quantities and values. Opening stock, lots, recipes and orders are outside this import. An owner or manager can commit the preview and undo the batch before other work uses it. Re-uploading an imported SKU leaves the existing item unchanged.
+
+[Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
+
+## Odoo import-compatible CSV
 
 Larder's first move-in kit reads Odoo 17/18 CSV exports made with **“I want to update data (import-compatible export)”** ticked: technical field names, the External ID in the `id` column, relations as `field/id`, and one2many lines (order lines, BOM lines, operations) on continuation rows whose parent cells are blank. Name each file after its model. Columns other than those below are listed as “not read”.
 
@@ -37,7 +47,7 @@ A source that is not in USD names its currency code and the rate to USD with the
 
 ## Source history (MOVE-008)
 
-In More → Move in from Odoo, **Import source history** accepts a source-history
+In More → Move in, **Import source history** accepts a source-history
 JSON file and up to five original evidence files (each at most 1 MiB). A manager
 or agent previews it; the owner or manager commits the exact preview version.
 Preview retains the original files and proposed records; only commit publishes

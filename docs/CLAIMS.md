@@ -13,7 +13,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 5 | "traces every lot" | `TRACE-001` done; `LARDER-008` done | done |
 | 6 | "costs every job" | `COST-001` done; `LARDER-009` done | done |
 | 7 | "keeps QuickBooks in sync" | `CONN-001` missing; `LARDER-012` done | partial |
-| 8 | "100% free, open source alternative to Katana, MRPeasy and Fishbowl" | `OPEN-001` partial; `MOVE-001` missing; `MOVE-002` missing; `MOVE-003` missing; `MRP-001` done; `MRP-006` done; `CAP-004` done; `LARDER-008` done; `LARDER-009` done; `CONN-001` missing | partial |
+| 8 | "100% free, open source alternative to Katana, MRPeasy and Fishbowl" | `OPEN-001` partial; `MOVE-001` partial; `MOVE-002` missing; `MOVE-003` missing; `MRP-001` done; `MRP-006` done; `CAP-004` done; `LARDER-008` done; `LARDER-009` done; `CONN-001` missing | partial |
 | 9 | "Walnut 8/4 · 1,240 bd ft · reserved" | `LARDER-001` done; `LARDER-005` done | done |
 | 10 | "Router 2 down 2 hrs → 3 jobs moved to Router 1 · Nov 6 still on" | `AGENT-001` partial; `CAP-007` done; `CAP-009` done | partial |
 | 11 | "QC · fill weight 4.0 oz · passed" | `TRACE-004` done | done |
@@ -65,11 +65,11 @@ A product claim is done when every clause behind it is done, missing when every 
 | 57 | "Order margin 41.6%" | `COST-004` done | done |
 | 58 | "Quoted 42.0% → actual 41.6%", "Variance +$103.20" | `COST-003` done; `COST-004` done | done |
 | 59 | "Explained by the planning agent · 2 sources" | `AGENT-003` partial | partial |
-| 60 | "Bring your shop from Katana." (Katana import preview) | `MOVE-001` missing | missing |
+| 60 | "Bring your shop from Katana." (Katana import preview) | `MOVE-001` partial | partial |
 | 61 | "Items, BOMs, lots, open orders and stock values come across" | `LARDER-016` done; `MOVE-004` partial; `MOVE-007` partial | partial |
 | 62 | "MRPeasy, Fishbowl, Odoo, Fulcrum and DOSS too" | `MOVE-002` missing; `MOVE-003` missing; `MOVE-004` partial; `MOVE-005` missing; `MOVE-006` missing | partial |
 | 63 | "Stock value $86,412.50 · matched to the cent", "2 rows to review" | `LARDER-016` done; `MOVE-007` partial | partial |
 | 64 | `npx -y @runeditrun/rer dev just-every/run-larder` starts Larder on your computer | `OPEN-001` partial | partial |
 | 65 | "100% free and open source. MIT licensed." | `OPEN-001` partial | partial |
 
-Claims: 65; 34 done, 23 partial, 8 missing.
+Claims: 65; 34 done, 24 partial, 7 missing.
