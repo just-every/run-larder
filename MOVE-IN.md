@@ -2,7 +2,7 @@
 
 ## Katana
 
-In **More → Move in**, choose **Katana** as the source. Upload local CSVs using the filenames and columns in the [move-in guide](docs/move-in.md#katana-csv-files). The files in `fixtures/katana/` are synthetic examples of the supported schema.
+In **Settings → Move in**, choose **Katana** as the source. Upload local CSVs using the filenames and columns in the [move-in guide](docs/move-in.md#katana-csv-files). The files in `fixtures/katana/` are synthetic examples of the supported schema.
 
 Katana recipes use the ingredient unit from its item card. Batches retain their lot code, location, optional expiry and supplied USD value or original currency. Open sales orders group their lines by order number and arrive confirmed and unreserved, with only their undelivered quantities. Missing dependencies and unread columns appear in the review. The stock report compares the source's supplied value with the opening ledger value before approval, including the value of rejected stock when readable. The import kit retains the original local files and their digests.
 
@@ -47,7 +47,7 @@ A source that is not in USD names its currency code and the rate to USD with the
 
 ## Source history (MOVE-008)
 
-In More → Move in, **Import source history** accepts a source-history
+In Settings → Move in, **Import source history** accepts a source-history
 JSON file and up to five original evidence files (each at most 1 MiB). A manager
 or agent previews it; the owner or manager commits the exact preview version.
 Preview retains the original files and proposed records; only commit publishes

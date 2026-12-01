@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "a1430f6f372879e245f7ab52526dbada65a15c31e53fc57edf931e1f44b3b4cf",
+      "sha256": "ae8d47ec59f491c48a9f5c495f082de45e4be6a4f5edd87866e057e4344f343c",
       "executable": false
     },
     "agent-surface.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "85e2f94f44b013e995aaeb599c985361fa28a766fb430549292e0faec5f19562",
+      "sha256": "6827e209996db7ebf27a583006ff3c6333f54716c32e8215b84172b7bada6d36",
       "executable": false
     },
     "DEMO.md": {
@@ -273,7 +273,7 @@
       "executable": false
     },
     "docs/move-in.md": {
-      "sha256": "f05b974f45eacce432f8740ed84c5b4a8b34a1d01119567d52e26f64622d6e6a",
+      "sha256": "8fd97a7833c175b097c73bc67118538a6f0f0343f0933168bfb34eeec7633e50",
       "executable": false
     },
     "docs/orders.md": {
@@ -497,7 +497,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "eb03a2c24a637a52195380a3db3ec937d6f98d53ad6809acf84cb1b488411429",
+      "sha256": "ea05612bb2b7e3ae1f767befa983e79de6786bc140fbfdf0e9c1cb1a29863b43",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2077,7 +2077,7 @@
       "executable": false
     },
     "src/larder/katana/map.ts": {
-      "sha256": "87d8ec4e36ed6914e2a07a4711628ca882a2d5e8610213d066dc3ef92ca25963",
+      "sha256": "84d9f3e815bd2192517daa47733b3aedb8f0d7c5ce39fe3d7db107cb386c1860",
       "executable": false
     },
     "src/larder/katana/shape.ts": {
@@ -2145,7 +2145,7 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "238a3727b8013b8416737e8c2f17d3281f6f161beeb7497e40d14edd4b980ca2",
+      "sha256": "d73c1a5500ffaa0631477d930694898214bf600cb4aedfc5c0fb02552c5b441f",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -4997,7 +4997,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "fcb1a41e29971323bcc20710f5f40ebd8c29fd4d44ad2d4b615b6775529f19a2",
+      "sha256": "3167ad0bdd8b369b8ca2ec1290e8968581227c4a0754c3d403eeea9793c414bf",
       "executable": false
     },
     "src/ui/mps-policy-review.tsx": {
@@ -5301,7 +5301,7 @@
       "executable": false
     },
     "tests/api/katana-move-in.test.mjs": {
-      "sha256": "4c987bd8e8e2dfca61a7c18f84b475e13c64235349bb99b6335efc8ead6d6a3e",
+      "sha256": "4cfd9532733dc86b432a150216d2400695cb82bd10dee2711e9c8ceaa827210e",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {

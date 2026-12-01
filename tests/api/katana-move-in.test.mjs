@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { installation } from './harness.mjs'
 
@@ -10,7 +11,8 @@ test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lo
   const h = await installation({ now: '2026-10-02T15:00:00.000Z' }); t.after(() => h.close())
   const files = await Promise.all(names.map(async name => ({ name, content: await readFile(`fixtures/katana/${name}`, 'utf8') })))
   const input = { kit: 'katana', label: 'Katana October move-in', files, opening }
-  const preview = await h.command('import.preview', input)
+  const agent = await h.person('katana-agent@example.test', 'agent')
+  const preview = await agent.run('import.preview', input)
   assert.equal(preview.kit, 'katana')
   assert.deepEqual(preview.counts, { contacts: 1, products: 3, locations: 2, boms: 1, openingLines: 4, salesOrders: 1, purchaseOrders: 0 })
   assert.deepEqual(preview.rejected.map(r => [r.file, r.line, r.sourceId]), [['sales-orders.csv', 4, 'KSO-109']])
@@ -18,7 +20,8 @@ test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lo
   const report = await (await h.request(`/api/larder/imports/${preview.id}.json`)).json()
   assert.equal(report.mappingVersion, 'katana-csv-1')
   assert.equal(report.files.length, files.length)
-  assert.ok(report.files.every(f => f.sha256.length === 64 && !('content' in f)))
+  assert.deepEqual(Object.fromEntries(report.files.map(f => [f.name, f.sha256])), Object.fromEntries(files.map(f => [f.name, createHash('sha256').update(f.content).digest('hex')])))
+  assert.ok(report.files.every(f => !('content' in f)))
   assert.deepEqual([report.valuation.source.totalUsd, report.valuation.larder.totalUsd, report.valuation.differenceUsd, report.valuation.matched], ['74.08', '74.08', '0.00', true])
   assert.equal(report.valuation.lots.length, 4)
   const untouched = await h.state()
@@ -49,7 +52,10 @@ test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lo
   await viewer.run('import.commit', { ...commit, acceptRejected: 1 }, { error: 'FORBIDDEN' })
   assert.equal((await h.request(`/api/larder/imports/${preview.id}.json`, { as: viewer.cookie })).status, 403)
   assert.deepEqual((await h.state(viewer.cookie)).imports, [])
-  const batch = await h.command('import.commit', { ...commit, acceptRejected: 1 })
+  await agent.run('import.commit', { ...commit, acceptRejected: 1 }, { error: 'FORBIDDEN' })
+  const commandId = randomUUID()
+  const batch = await h.command('import.commit', { ...commit, acceptRejected: 1 }, { commandId })
+  assert.deepEqual(await h.command('import.commit', { ...commit, acceptRejected: 1 }, { commandId }), batch)
   await h.command('import.commit', { importId: discrepancy.id, version: discrepancy.version, acceptRejected: 1 }, { error: 'STALE' })
   const compared = await h.command('cutover.compare', { cutoverId: second.id, version: second.version, day: '2026-10-02', source: { stockValueUsd: '74.075' } })
   assert.equal(compared.comparisons.at(-1).matched, true)
@@ -89,4 +95,24 @@ test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lo
   await h.command('import.commit', { importId: repeat.id, version: repeat.version, acceptRejected: repeat.rejected.length })
   const reimported = await h.invariant()
   for (const collection of ['items', 'parties', 'locations', 'boms', 'lots', 'movements', 'salesOrders']) assert.deepEqual(reimported[collection], shipped[collection], collection)
+})
+
+test('MOVE-001 Katana recipe quantities bind the reviewed item-card units', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const products = { name: 'products.csv', content: 'Variant code / SKU,Name,Unit of measure,Type\nK-A,First item,pc,Make\nK-B,Second item,m,Buy\n' }
+  const recipes = { name: 'recipes.csv', content: 'Product variant code / SKU,Ingredient variant code / SKU,Quantity\nK-A,K-B,1\n' }
+  const preview = (files) => h.command('import.preview', { kit: 'katana', label: 'Katana recipes', files })
+  const commit = (b, opts) => h.command('import.commit', { importId: b.id, version: b.version, acceptRejected: b.rejected.length }, opts)
+
+  await commit(await preview([products]))
+  const reviewed = await preview([recipes])
+  assert.equal(reviewed.counts.boms, 1)
+  const ingredient = (await h.state()).items.find(i => i.sku === 'K-B')
+  await h.command('item.save', { ...ingredient, baseUnit: 'cm' })
+  await commit(reviewed, { error: 'STALE' })
+  const refreshed = await preview([products, recipes])
+  assert.equal(refreshed.counts.boms, 0)
+  assert.deepEqual(refreshed.rejected.map(r => [r.file, r.line]), [['products.csv', 3], ['recipes.csv', 2]])
+  assert.match(refreshed.rejected[0].reason, /base unit in Larder/)
+  assert.equal((await h.state()).boms.length, 0)
 })

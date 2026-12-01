@@ -1478,7 +1478,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 2. Through the move-in page and authenticated command route, preview a synthetic Katana CSV bundle with items, recipes, lot stock and open sales orders. See row errors and the source-to-opening valuation difference before approval. Preview leaves live records unchanged, committed opening value matches to the cent, a migrated sales order ships, and reimporting leaves records and movements unchanged.
 
 **Evidence.** `tests/api/katana-move-in.test.mjs` — “MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport”; `tests/browser/katana-move-in.spec.ts` — “MOVE-001 Katana file upload shows rejected lines and the valuation before approval”
-**Gap.** Local CSV items, recipes, dated lot stock and open sales orders are verified with synthetic data. Real XLSX/API captures, purchase and manufacturing orders, committed stock allocations, archived records and complete source provenance remain open.
+**Gap.** Local CSV items, recipes, dated lot stock and open sales orders are verified with synthetic data. The preview binds recipe quantities to the reviewed item-card units. Real XLSX/API captures, purchase and manufacturing orders, committed stock allocations, archived records and complete source provenance remain open.
 
 #### MOVE-002 — MRPeasy move-in
 

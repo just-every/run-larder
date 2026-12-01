@@ -4,7 +4,7 @@ Preview your local exports, review rejected rows and stock values, and commit th
 
 ## Katana CSV files
 
-In **More → Move in**, select **Katana** under **Source system**. Export products and materials with their item-card units, recipes from Items, batches from Stock, and open sales orders from Sell. Save any Excel exports as UTF-8 CSV. Use the filenames and column headings below, renaming or adding columns where necessary. One upload can include any subset of these files. Include item cards for SKUs that have yet to move in.
+In **Settings → Move in**, select **Katana** under **Source system**. Export products and materials with their item-card units, recipes from Items, batches from Stock, and open sales orders from Sell. Save any Excel exports as UTF-8 CSV. Use the filenames and column headings below, renaming or adding columns where necessary. One upload can include any subset of these files. Include item cards for SKUs that have yet to move in.
 
 | File | Required columns | Optional columns |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ In **More → Move in**, select **Katana** under **Source system**. Export produ
 
 In the batch file, include one row per SKU, location and batch number. Supply the unit cost and extended stock value from the same dated source valuation. Enter dates as YYYY-MM-DD and supply a recorded USD exchange rate for another currency. For open orders, include one row per order line and use Open, Not delivered, Not shipped, Partially delivered or Partially shipped. Use a consistent customer name, delivery date and status across the order's lines.
 
-Fill in the count date, counted by and valuation basis when uploading batches. **Preview move-in** shows the source total, proposed opening total and difference, along with rejected rows and unread columns. Each rejected line in a recipe or order excludes that entire recipe or order. An owner or manager can commit the reviewed batch. Reserve the remaining quantities before picking, packing and shipping a migrated order. Repeat imports skip records already brought in. Use the stock count workflow if you need to change a previously imported balance.
+Fill in the count date, counted by and valuation basis when uploading batches. **Preview move-in** shows the source total, proposed opening total and difference, along with rejected rows and unread columns. Each rejected line in a recipe or order excludes that entire recipe or order. An owner or manager can commit the reviewed batch. Reserve the remaining quantities before picking, packing and shipping a migrated order. Repeat imports skip records already brought in. If an item card disagrees with its SKU or unit in Larder, review and correct it before moving in dependent rows. Use the stock count workflow if you need to change a previously imported balance.
 
 This workflow covers the CSV tables above. XLSX and API captures, open purchase and manufacturing orders, source reservations, archived items and historical attachments need separate handling.
 
@@ -39,7 +39,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-In **More → Move in**, choose **Odoo**, give the move-in a label, and select the files. When `stock.quant.csv` is included, enter the count date, who counted and the valuation basis. **Preview move-in** shows the counts and rejected rows, with their file, line, External ID and reason. Live records stay untouched.
+In **Settings → Move in**, choose **Odoo**, give the move-in a label, and select the files. When `stock.quant.csv` is included, enter the count date, who counted and the valuation basis. **Preview move-in** shows the counts and rejected rows, with their file, line, External ID and reason. Live records stay untouched.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 

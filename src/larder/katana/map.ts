@@ -1,9 +1,12 @@
 // Map local Katana CSVs to the same reviewed plan Larder uses for Odoo.
 import { validateBomGraph } from '../bom-explosion'
 import { unitName } from '../catalogue'
+import { hasCertificateRequirements } from '../certificate-policy'
 import { cents, decimal, format, times } from '../decimal'
 import { date, optionalText, text, type Row, type State } from '../model'
 import { fail, Problem } from '../problem'
+import { lotRecalls } from '../recall-policy'
+import { isSerial } from '../serials'
 import { parseCsv } from '../odoo/csv'
 import type { Currency, ImportPlan, MoveInFile, Rejection } from '../odoo/map'
 import type { Valuation } from '../odoo/valuation'
@@ -106,33 +109,42 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
   const recipes = groupBy(tables.get('recipes') ?? [], r => r.cells[productColumn])
   const itemGroups = groupBy([...(tables.get('products') ?? []), ...(tables.get('materials') ?? [])], r => r.cells[skuColumn].toLowerCase())
   const materialRows = new Set(tables.get('materials'))
+  const blockedItems = new Set<string>()
   const repeats = (r: CsvRow, id: string) => skipped.push(diagnostic(r, id, 'Already moved in by an earlier Katana batch'))
   const existingItem = (sku: string) => s.items.find(i => katana(i) && i.sourceId === sku)
   for (const group of itemGroups.values()) for (const r of group) {
     const sku = r.cells[skuColumn]
-    check(r, sku, rejected, () => {
+    const usable = check(r, sku, rejected, () => {
       text(sku, 'SKU', 64)
       if (group.length > 1) fail('ROW', 'This SKU appears more than once in the item files.')
-      if (existingItem(sku)) { repeats(r, sku); return }
-      const existing = s.items.find(i => sameName(i.sku, sku))
-      if (existing) fail('ROW', `SKU ${sku} already belongs to ${existing.name} in Larder.`)
       const archive = r.cells.Archived?.toLowerCase() ?? ''
       if (!['', 'yes', 'no', 'true', 'false'].includes(archive)) fail('ROW', 'Archived must be Yes or No.')
       if (archive === 'yes' || archive === 'true') { skipped.push(diagnostic(r, sku, 'Archived item')); return }
+      const baseUnit = unitName(r.cells['Unit of measure'])
+      const earlier = existingItem(sku)
+      if (earlier) {
+        if (earlier.sku !== sku || earlier.baseUnit !== baseUnit) fail('ROW', `The item card for ${sku} does not match the SKU or base unit in Larder.`)
+        repeats(r, sku)
+        return true
+      }
+      const existing = s.items.find(i => sameName(i.sku, sku))
+      if (existing) fail('ROW', `SKU ${sku} already belongs to ${existing.name} in Larder.`)
       const type = r.cells.Type?.toLowerCase() ?? ''
       if (!['', 'make', 'buy'].includes(type)) fail('ROW', 'Type must be Make or Buy.')
       const kind = type || (!materialRows.has(r) && recipes.has(sku) ? 'make' : 'buy')
       const standardCost = decimal(r.cells['Standard cost'] || '0', 'standard cost')
       const salePrice = decimal(r.cells['Sales price'] || '0', 'sales price')
-      plan.items.push({ sourceId: sku, sku, name: text(r.cells.Name, 'name', 200), kind, baseUnit: unitName(r.cells['Unit of measure']),
+      plan.items.push({ sourceId: sku, sku, name: text(r.cells.Name, 'name', 200), kind, baseUnit,
         unitSource: '', template: '', attributes: {}, conversions: [], templateSource: '',
         standardCost: usdField(standardCost, 'USD standard cost'), salePrice: usdField(salePrice, 'USD sales price'),
         source: { currency: currency.code, standardCost: format(standardCost), salePrice: format(salePrice) } })
+      return true
     })
+    if (!usable) blockedItems.add(sku)
   }
   const item = (sku: string) => {
     const found = plan.items.find(i => i.sourceId === sku) ?? existingItem(sku)
-    if (!found || ('archived' in found && found.archived)) return fail('ROW', `SKU ${sku || '(blank)'} is missing or archived. Include its Katana item card.`)
+    if (!found || blockedItems.has(sku) || ('archived' in found && found.archived)) return fail('ROW', `SKU ${sku || '(blank)'} is missing, archived or rejected. Review its Katana item card.`)
     return found
   }
 
@@ -199,10 +211,12 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
         }
         fail('ROW', 'This SKU already has stock history at this location. Use a stock count to change its balance.')
       }
+      if (priorItem && (isSerial(priorItem) || hasCertificateRequirements(s, priorItem.id))) fail('ROW', 'This item needs a serial or certificate-controlled receipt.')
       const lotKey = JSON.stringify([sku, lot])
       const existingExpiry = priorLot ? priorLot.dates?.expiresOn ?? '' : lotExpiries.get(lotKey)
       if (existingExpiry !== undefined && existingExpiry !== expiry) fail('ROW', 'The same batch has conflicting expiration dates.')
       if (priorLot && !katana(priorLot)) fail('ROW', 'A lot with this code already exists for the item in Larder.')
+      if (priorLot && (priorLot.status !== 'released' || priorLot.ownerId || lotRecalls(s, priorLot.id).length)) fail('ROW', 'The existing lot is held or outside company-owned available stock.')
       lotExpiries.set(lotKey, expiry)
       if (!location && !plan.locations.some(l => l.sourceId === locId)) plan.locations.push({ sourceId: locId, name })
       let group = plan.openings.find(o => o.locationSource === locId)
@@ -289,5 +303,11 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
       stockValues: plan.openings.flatMap(o => o.lines.map(l => ({ sku: l.itemSource, lot: l.lot, location: plan.locations.find(p => p.sourceId === o.locationSource)?.name ?? s.locations.find(p => katana(p) && p.sourceId === o.locationSource)!.name, quantity: l.quantity, unitCostUsd: l.unitCost, valueUsd: cents(times(decimal(l.quantity), decimal(l.unitCost))), asOf }))),
     }
   }
-  return { plan, valuation }
+  const usedItems = new Set([
+    ...plan.boms.flatMap(b => [b.itemSource, ...b.components.map(c => c.itemSource)]),
+    ...plan.openings.flatMap(o => o.lines.map(l => l.itemSource)),
+    ...plan.salesOrders.flatMap(o => o.lines.map(l => l.itemSource)),
+  ])
+  const itemVersions = s.items.filter(i => katana(i) && usedItems.has(i.sourceId)).map((i): [string, number] => [i.id, i.version]).sort()
+  return { plan, valuation, itemVersions }
 }

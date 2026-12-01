@@ -26,7 +26,8 @@ export function MoveIn({ larder }: { larder: Larder }) {
         </details>
       </> : <p className="muted">Export each model from Odoo with “I want to update data (import-compatible export)” ticked, as CSV, and name each file after its model (res.partner.csv, uom.uom.csv, product.product.csv, stock.location.csv, mrp.bom.csv, stock.quant.csv, sale.order.csv, purchase.order.csv). The preview changes nothing.</p>}
       <Form key={kit} submit="Preview move-in" busy={larder.busy} onSubmit={async d => {
-        const files = await Promise.all((d.getAll('files') as File[]).filter(f => f.size).map(async f => ({ name: f.name, content: await f.text() })))
+        const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
+        const files = await Promise.all((d.getAll('files') as File[]).filter(f => f.size).map(async f => ({ name: f.name, content: decoder.decode(await f.arrayBuffer()) })))
         const r = await larder.run('import.preview', { kit, label: text(d, 'label'), files, opening: text(d, 'countedOn') ? { countedOn: text(d, 'countedOn'), valuationBasis: text(d, 'valuationBasis'), countedBy: text(d, 'countedBy') } : undefined, currency: text(d, 'currency') && text(d, 'currency').toUpperCase() !== 'USD' ? { code: text(d, 'currency').toUpperCase(), rateToUsd: text(d, 'rate'), recordedOn: text(d, 'rateDate'), source: text(d, 'rateSource') } : undefined })
         if (r) setSelected(r.id)
         return r

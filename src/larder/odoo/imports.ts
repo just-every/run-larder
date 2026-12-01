@@ -15,7 +15,7 @@ import { valuationBases } from '../warehouse'
 import { collections, bump, date, fresh, get, list, oneOf, row, text, type Context, type Row, type State } from '../model'
 import { applyPlan } from './apply'
 import { mapOdoo, usdCurrency, type Currency, type ImportPlan, type MoveInFile } from './map'
-import { valuate } from './valuation'
+import { valuate, type Valuation } from './valuation'
 
 export const MAPPING = 'odoo-import-compatible-1'
 const mappings = { odoo: MAPPING, katana: 'katana-csv-1' }
@@ -38,7 +38,11 @@ function odooState(s: State): State {
 function mapSource(s: State, kit: Kit, files: MoveInFile[], currency: Currency, on: string) {
   if (kit === 'katana') return mapKatana(s, files, currency, on)
   const state = odooState(s), plan = mapOdoo(state, files, unitsBefore(s), currency)
-  return { plan, valuation: (asOf: string) => valuate(state, files, plan, currency, asOf) }
+  return { plan, valuation: (asOf: string) => valuate(state, files, plan, currency, asOf), itemVersions: [] }
+}
+
+function previewFingerprint(plan: ImportPlan, valuation: Valuation | null, itemVersions: [string, number][]) {
+  return sha256(canonicalJson({ plan, valuation, ...(itemVersions.length ? { itemVersions } : {}) }))
 }
 
 // A non-USD source records its currency and the rate to USD it was converted at, with when and from where.
@@ -56,20 +60,20 @@ function preview(c: Context, p: any) {
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
   const currency = sourceCurrency(p.currency)
-  const { plan, valuation: valueStock } = mapSource(c.s, kit, files, currency, c.now.slice(0, 10))
+  const { plan, valuation: valueStock, itemVersions } = mapSource(c.s, kit, files, currency, c.now.slice(0, 10))
   const hasStock = kit === 'katana' && plan.files.some(f => f.model === 'batches')
   const opening = plan.openings.length || hasStock ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
   const described = files.map(f => { const bytes = new TextEncoder().encode(f.content); const meta = plan.files.find(x => x.name === f.name)!; return { name: f.name, model: meta.model, rows: meta.rows, sha256: sha256(bytes), size: bytes.length, content: f.content } })
   const valuation = opening ? valueStock(opening.countedOn) : null
-  return row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: sha256(canonicalJson({ plan, valuation })), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
+  return row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: previewFingerprint(plan, valuation, itemVersions), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
 export function stagePlan(s: State, batch: Row, on: string) {
   const currency: Currency = batch.currency ?? usdCurrency
-  const { plan, valuation: valueStock } = mapSource(s, batch.kit === 'katana' ? 'katana' : 'odoo', batch.files, currency, on)
+  const { plan, valuation: valueStock, itemVersions } = mapSource(s, batch.kit === 'katana' ? 'katana' : 'odoo', batch.files, currency, on)
   const valuation = batch.opening ? valueStock(batch.opening.countedOn) : null
-  return { plan, valuation, fingerprint: sha256(canonicalJson({ plan, valuation })) }
+  return { plan, valuation, fingerprint: previewFingerprint(plan, valuation, itemVersions) }
 }
 
 function snapshot(before: State, after: State, importId: string) {
