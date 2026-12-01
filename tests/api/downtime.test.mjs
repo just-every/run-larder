@@ -1,8 +1,8 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { installation } from './harness.mjs'
 
-test('FLOOR-007 broken-tool pause, supervisor notice/ack, real intervals, progress history and unchanged physical completion', async t => {
+const checkBrokenToolPauseSupervisorNoticeAckReal = ['FLOOR-007 broken-tool pause, supervisor notice/ack, real intervals, progress history and unchanged physical completion', async t => {
   const h = await installation(); t.after(() => h.close())
   const operator = await h.person('operator@example.test', 'production'), other = await h.person('other@example.test', 'production'), manager = await h.person('supervisor@example.test', 'manager'), secondManager = await h.person('second-supervisor@example.test', 'manager'), agent = await h.person('agent@example.test', 'agent')
   const raw = await h.command('item.save', { sku: 'BLANK', name: 'Steel blank', kind: 'buy', baseUnit: 'each' })
@@ -80,10 +80,10 @@ test('FLOOR-007 broken-tool pause, supervisor notice/ack, real intervals, progre
   assert.equal(work.operationStates[0].status, 'done'); assert.equal(work.output, '0')
   const archive = await (await h.request('/api/larder/archive')).json()
   assert.deepEqual(archive.records.workOrders.find(w => w.id === work.id).operationStates, work.operationStates)
-})
+}]
 
 // FLOOR-002 actual labor and operation time.
-test('FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop with a supervisor, and neither a duplicate tap nor an overlapping shift double labor or cost', async t => {
+const checkClockSetupRunPauseBreakdownCorrectMissed = ['FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop with a supervisor, and neither a duplicate tap nor an overlapping shift double labor or cost', async t => {
   const h = await installation(); t.after(() => h.close())
   const operator = await h.person('clock-operator@example.test', 'operator'), crew = await h.person('clock-crew@example.test', 'production'), manager = await h.person('clock-manager@example.test', 'manager'), accounts = await h.person('clock-accounts@example.test', 'accounts'), restricted = await h.person('clock-restricted@example.test', 'manager')
   const raw = await h.command('item.save', { sku: 'BLANK', name: 'Steel blank', kind: 'buy', baseUnit: 'each' })
@@ -158,4 +158,9 @@ test('FLOOR-002 clock setup and run, pause for breakdown, correct a missed stop 
   assert.ok(audit.entries.some(e => e.commandType === 'time.decide' && e.actorId === manager.id && e.reason === 'Checked against the shift sheet'))
   assert.ok(['time.start', 'time.pause', 'time.resume', 'time.stop', 'time.correct'].every(type => audit.entries.some(e => e.commandType === type)))
   await h.invariant()
-})
+}]
+
+journey("FLOOR-002 FLOOR-007 shop-floor downtime, corrections and history", [
+  checkBrokenToolPauseSupervisorNoticeAckReal,
+  checkClockSetupRunPauseBreakdownCorrectMissed,
+])

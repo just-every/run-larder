@@ -4,6 +4,7 @@ import { journal } from './change-event-proof.mjs'
 // after `rer reset --yes`, with import applying the committed migrations
 // through the seed adapter and preserving every Larder record.
 import test from 'node:test'
+import { journey } from './journey.mjs'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -419,7 +420,7 @@ test('MOVE-008 source history searches original IDs and files, exports every rec
 })
 
 
-test('MOVE-008 restore refuses an unsupported archive collection before writing', async t => {
+const checkRestoreRefusesAnUnsupportedArchiveCollectionBefore = ['MOVE-008 restore refuses an unsupported archive collection before writing', async t => {
   const h = await installation(); t.after(() => h.close())
   const content = await businessArchive(h)
   delete content.checksum
@@ -430,9 +431,9 @@ test('MOVE-008 restore refuses an unsupported archive collection before writing'
   assert.equal(error.code, 'ARCHIVE')
   assert.deepEqual(error.details.unsupported, ['futureAlertHistory'])
   assert.equal((await h.state()).version, 0)
-})
+}]
 
-test('US-001 restore refuses undeclared or non-USD functional money without relabelling amounts or writing records', async t => {
+const checkUSRestoreRefusesUndeclaredNonUSDFunctional = ['US-001 restore refuses undeclared or non-USD functional money without relabelling amounts or writing records', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-11-01', lines: [{ itemId: w.board.id, quantity: '2', unitPrice: '89.25' }] })
@@ -470,9 +471,14 @@ test('US-001 restore refuses undeclared or non-USD functional money without rela
   assert.equal(exported.currency, 'USD')
   assert.deepEqual(exported.records.salesOrders, archive.records.salesOrders)
   assert.deepEqual(exported.movements, archive.movements)
-})
+}]
 
-test('US business settings retain Ohio identity, local dates and per-record currencies through restart and restore', async t => {
+journey("MOVE-008 US-001 archive compatibility refusals", [
+  checkRestoreRefusesAnUnsupportedArchiveCollectionBefore,
+  checkUSRestoreRefusesUndeclaredNonUSDFunctional,
+])
+
+const checkUSBusinessSettingsRetainOhioIdentityLocal = ['US business settings retain Ohio identity, local dates and per-record currencies through restart and restore', async t => {
   const h = await installation({ now: '2026-10-27T02:30:00.000Z' }); t.after(() => h.close())
   const address = { street: '12 Workshop Way', city: 'Columbus', state: 'OH', postalCode: '43215', country: 'US' }
   const payload = { version: 0, legalName: 'Synthetic Ohio Workshop', billingAddress: address, shippingAddress: { ...address, street: '14 Workshop Way' }, documentColor: '#245c51', einReference: 'synthetic-larder-931', timeZone: 'America/New_York', workingWeek: [1, 2, 3, 4, 5], fiscalYearStart: '07-01' }
@@ -542,12 +548,12 @@ test('US business settings retain Ohio identity, local dates and per-record curr
   assert.deepEqual(again.movements, archive.movements)
   assert.deepEqual(again.records.businessProfiles[0].billingAddress, address)
   assert.equal(again.records.businessProfiles[0].einReference, 'synthetic-larder-931')
-})
+}]
 
 // Migration is exercised through the owner HTTP door, never by editing a live
 // ledger. The legacy fixture is derived from a real workshop archive; only its
 // functional declaration changes to describe the old AUD installation.
-test('AUD archive migration records exact rates, original money and stock reconciliation through restart and restore', async t => {
+const checkAUDArchiveMigrationRecordsExactRatesOriginal = ['AUD archive migration records exact rates, original money and stock reconciliation through restart and restore', async t => {
   const h = await installation({ now: '2026-10-28T02:30:00.000Z' }); t.after(() => h.close())
   const w = await workshop(h)
   const quotePayload = { customerId: w.customer.id, promiseDate: '2026-11-01', lines: [{ itemId: w.board.id, quantity: '2', unitPrice: '89.25' }] }
@@ -655,9 +661,9 @@ test('AUD archive migration records exact rates, original money and stock reconc
   assert.equal(target.outboundCount(), targetOutbound)
   const duplicate = await (await target.request('/api/larder/archive/restore', { method: 'POST', body: migrated })).json()
   assert.equal(duplicate.error.code, 'NOT_EMPTY')
-})
+}]
 
-test('AUD migration refuses missing consent, guessed rates, incompatible records and non-owner or revoked authority', async t => {
+const checkAUDMigrationRefusesMissingConsentGuessedRates = ['AUD migration refuses missing consent, guessed rates, incompatible records and non-owner or revoked authority', async t => {
   const h = await installation(); t.after(() => h.close())
   await workshop(h)
   const usd = await (await h.request('/api/larder/archive')).json()
@@ -685,4 +691,10 @@ test('AUD migration refuses missing consent, guessed rates, incompatible records
   const owner = h.owner()
   assert.equal((await h.request('/auth/signout', { method: 'POST', body: {} })).status, 204)
   assert.equal((await prepare(source, input, owner)).status, 401)
-})
+}]
+
+journey("US-001 currency declarations, AUD conversion and migration authority", [
+  checkUSBusinessSettingsRetainOhioIdentityLocal,
+  checkAUDArchiveMigrationRecordsExactRatesOriginal,
+  checkAUDMigrationRefusesMissingConsentGuessedRates,
+])

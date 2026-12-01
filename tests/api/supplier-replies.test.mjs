@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { installation, workshop } from './harness.mjs'
@@ -6,7 +6,7 @@ import { installation, workshop } from './harness.mjs'
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
 const file = (name, content) => ({ name, contentType: 'text/plain', base64: Buffer.from(content).toString('base64') })
 
-test('AGENT-002 reviews a late supplier reply against current customer promises and applies the PO date once', async t => {
+const checkReviewsLateSupplierReplyAgainstCurrentCustomer = ['AGENT-002 reviews a late supplier reply against current customer promises and applies the PO date once', async t => {
   const h = await installation(); t.after(() => h.close())
   const buyer = await h.person('reply-buyer@example.test', 'buyer')
   const agent = await h.person('reply-agent@example.test', 'agent')
@@ -114,9 +114,9 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   await h.command('member.scope', { operatorId: buyer.id, costsRestricted: true, reason: 'Supplier correspondence no longer in scope' })
   await buyer.run('po.reply.approve', current, { commandId, error: 'FORBIDDEN' })
   assert.equal((await h.request(href, { as: buyer.cookie })).status, 403)
-})
+}]
 
-test('AGENT-002 retains a first supplier confirmation of an existing estimate', async t => {
+const checkRetainsFirstSupplierConfirmationAnExistingEstimate = ['AGENT-002 retains a first supplier confirmation of an existing estimate', async t => {
   const h = await installation(); t.after(() => h.close())
   const item = await h.command('item.save', { sku: 'reply-confirm-estimate', name: 'Gasket', kind: 'buy', baseUnit: 'each' })
   const supplier = await h.command('party.save', { name: 'Gasket supplier', kind: 'supplier' })
@@ -132,9 +132,9 @@ test('AGENT-002 retains a first supplier confirmation of an existing estimate', 
   const { events } = await (await h.request(`/api/larder/audit/events?commandId=${commandId}`)).json()
   assert.equal(events.length, 1)
   assert.deepEqual(events[0].details.lines.map(l => [l.before, l.after, l.confirmedDate]), [[expectedDate, expectedDate, expectedDate]])
-})
+}]
 
-test('AGENT-002 shows later on-time component coverage for a real customer promise and excludes forecast demand', async t => {
+const checkShowsLaterTimeComponentCoverageRealCustomer = ['AGENT-002 shows later on-time component coverage for a real customer promise and excludes forecast demand', async t => {
   const h = await installation({ now: '2026-10-01T12:00:00.000Z' }); t.after(() => h.close())
   const w = await workshop(h)
   const order = async (item, quantity, promiseDate) => {
@@ -165,4 +165,10 @@ test('AGENT-002 shows later on-time component coverage for a real customer promi
   const after = await materials()
   assert.equal(timberSource(after, boards.id).documentId, alternate.id)
   assert.equal(timberSource(after, forecast.id).date, '2026-10-20')
-})
+}]
+
+journey("AGENT-002 supplier reply review and promise coverage", [
+  checkReviewsLateSupplierReplyAgainstCurrentCustomer,
+  checkRetainsFirstSupplierConfirmationAnExistingEstimate,
+  checkShowsLaterTimeComponentCoverageRealCustomer,
+])

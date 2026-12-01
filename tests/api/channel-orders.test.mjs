@@ -1,8 +1,8 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { evidence, installation } from './harness.mjs'
 
-test('DEMAND-008 channel imports are authorized, atomic and idempotent by channel and source order ID', async t => {
+const checkChannelImportsAreAuthorizedAtomicIdempotentChannel = ['DEMAND-008 channel imports are authorized, atomic and idempotent by channel and source order ID', async t => {
   const h = await installation()
   t.after(() => h.close())
   const customer = await h.command('party.save', { name: 'Channel buyer', kind: 'customer' })
@@ -77,9 +77,9 @@ test('DEMAND-008 channel imports are authorized, atomic and idempotent by channe
   assert.deepEqual((await destination.command('so.importChannel', shopify)).orders, [
     { id: shopifyId, reference: restoredOrder.reference, outcome: 'replayed' },
   ])
-})
+}]
 
-test('DEMAND-008 channel orders requiring margin approval remain unreserved quotes', async t => {
+const checkChannelOrdersRequiringMarginApprovalRemainUnreserved = ['DEMAND-008 channel orders requiring margin approval remain unreserved quotes', async t => {
   const h = await installation()
   t.after(() => h.close())
   const customer = await h.command('party.save', { name: 'Commercial buyer', kind: 'customer' })
@@ -102,4 +102,9 @@ test('DEMAND-008 channel orders requiring margin approval remain unreserved quot
   const confirmed = await manager.run('so.confirm', { orderId: order.id, version: order.version })
   assert.equal(confirmed.status, 'confirmed')
   assert.equal((await h.invariant()).reservations[0].quantity, '3')
-})
+}]
+
+journey("DEMAND-008 channel import, reservation and margin approval", [
+  checkChannelImportsAreAuthorizedAtomicIdempotentChannel,
+  checkChannelOrdersRequiringMarginApprovalRemainUnreserved,
+])

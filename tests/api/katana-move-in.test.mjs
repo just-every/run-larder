@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -8,7 +8,7 @@ const name = 'Inventory list 2026-11-30.csv'
 const content = await readFile(new URL(`../../fixtures/katana/${name}`, import.meta.url), 'utf8')
 const upload = { kit: 'katana', label: 'Katana catalogue', files: [{ name, content }], katana: { asOf: '2026-11-30' } }
 
-test('MOVE-001 Katana Inventory list previews, commits and undoes catalogue items with original file custody', async t => {
+const checkKatanaInventoryListPreviewsCommitsUndoesCatalogue = ['MOVE-001 Katana Inventory list previews, commits and undoes catalogue items with original file custody', async t => {
   const h = await installation()
   t.after(() => h.close())
   const native = await h.command('item.save', { sku: 'bolt-m6', name: 'Existing bolt', baseUnit: 'each' })
@@ -58,9 +58,9 @@ test('MOVE-001 Katana Inventory list previews, commits and undoes catalogue item
 
   await h.command('import.undo', { importId: committed.id, version: committed.version, reason: 'Rehearsal finished' })
   assert.deepEqual((await h.state()).items.map(i => i.id), [native.id])
-})
+}]
 
-test('MOVE-001 Katana imports are isolated by company installation and refuse stale previews', async t => {
+const checkKatanaImportsAreIsolatedCompanyInstallationRefuse = ['MOVE-001 Katana imports are isolated by company installation and refuse stale previews', async t => {
   const first = await installation()
   t.after(() => first.close())
   const second = await installation()
@@ -85,9 +85,9 @@ test('MOVE-001 Katana imports are isolated by company installation and refuse st
   await first.command('import.preview', { ...single, files: [{ name, content: 'id,name\nx,y' }] }, { error: 'KIT_SHAPE' })
   await first.command('import.preview', { ...single, files: [{ name, content: 'Variant code,Name,In stock\nTOTE,"Unclosed' }] }, { error: 'CSV' })
   await first.command('import.preview', { ...single, katana: { asOf: '2026-02-30' } }, { error: 'INPUT' })
-})
+}]
 
-test('MOVE-001 Katana documented headers map units and keep the original CSV within move-in authority', async t => {
+const checkKatanaDocumentedHeadersMapUnitsKeepOriginal = ['MOVE-001 Katana documented headers map units and keep the original CSV within move-in authority', async t => {
   const h = await installation()
   t.after(() => h.close())
   const agent = await h.person('katana-export-agent@example.test', 'agent')
@@ -139,12 +139,18 @@ test('MOVE-001 Katana documented headers map units and keep the original CSV wit
   assert.deepEqual(restoredReview.items, preview.items)
   assert.deepEqual(Buffer.from(await (await restored.request(download)).arrayBuffer()), Buffer.from(csv))
   await restored.command('import.undo', { importId: committed.id, version: committed.version, reason: 'Restored history' }, { error: 'STATE' })
-})
+}]
+
+journey("MOVE-001 Katana Inventory list mapping and custody", [
+  checkKatanaInventoryListPreviewsCommitsUndoesCatalogue,
+  checkKatanaImportsAreIsolatedCompanyInstallationRefuse,
+  checkKatanaDocumentedHeadersMapUnitsKeepOriginal,
+])
 
 const names = ['products.csv', 'materials.csv', 'recipes.csv', 'batches.csv', 'sales-orders.csv']
 const opening = { countedOn: '2026-10-01', valuationBasis: 'owner-estimate', countedBy: 'Olive' }
 
-test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport', async t => {
+const checkKatanaCSVPreviewPreservesInventoryPublishesCent = ['MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport', async t => {
   const h = await installation({ now: '2026-10-02T15:00:00.000Z' }); t.after(() => h.close())
   const files = await Promise.all(names.map(async name => ({ name, content: await readFile(`fixtures/katana/${name}`, 'utf8') })))
   const input = { kit: 'katana', label: 'Katana October move-in', files, opening }
@@ -244,9 +250,9 @@ test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lo
   await h.command('import.commit', { importId: repeat.id, version: repeat.version, acceptRejected: repeat.rejected.length })
   const reimported = await h.invariant()
   for (const collection of ['items', 'parties', 'locations', 'boms', 'lots', 'movements', 'salesOrders']) assert.deepEqual(reimported[collection], shipped[collection], collection)
-})
+}]
 
-test('MOVE-001 Katana recipe quantities bind the reviewed item-card units', async t => {
+const checkKatanaRecipeQuantitiesBindReviewedItemCard = ['MOVE-001 Katana recipe quantities bind the reviewed item-card units', async t => {
   const h = await installation(); t.after(() => h.close())
   const products = { name: 'products.csv', content: 'Variant code / SKU,Name,Unit of measure,Type\nK-A,First item,pc,Make\nK-B,Second item,m,Buy\n' }
   const recipes = { name: 'recipes.csv', content: 'Product variant code / SKU,Ingredient variant code / SKU,Quantity,Ingredient variant name,Recipe version\nK-A,K-B,1,Second item,R2\n' }
@@ -268,9 +274,9 @@ test('MOVE-001 Katana recipe quantities bind the reviewed item-card units', asyn
   assert.deepEqual(refreshed.rejected.map(r => [r.file, r.line]), [['products.csv', 3], ['recipes.csv', 2]])
   assert.match(refreshed.rejected[0].reason, /base unit in Larder/)
   assert.equal((await h.state()).boms.length, 0)
-})
+}]
 
-test('MOVE-001 staged Katana files and their originals belong to the source installation', async t => {
+const checkStagedKatanaFilesTheirOriginalsBelongSource = ['MOVE-001 staged Katana files and their originals belong to the source installation', async t => {
   const first = await installation(); t.after(() => first.close())
   const second = await installation(); t.after(() => second.close())
   const products = { name: 'products.csv', content: '\uFEFFVariant code / SKU,Name,Unit of measure\r\nK-A,Café blend,kg\r\nK-B,Tea blend,kg\r\n' }
@@ -303,4 +309,10 @@ test('MOVE-001 staged Katana files and their originals belong to the source inst
   assert.deepEqual(followOn.rejected.map(r => r.line), [3])
   assert.match(followOn.rejected[0].reason, /capacity/)
   await first.command('import.commit', { importId: followOn.id, version: followOn.version, acceptRejected: 1 })
-})
+}]
+
+journey("MOVE-001 Katana production data, valuation and installation isolation", [
+  checkKatanaCSVPreviewPreservesInventoryPublishesCent,
+  checkKatanaRecipeQuantitiesBindReviewedItemCard,
+  checkStagedKatanaFilesTheirOriginalsBelongSource,
+])

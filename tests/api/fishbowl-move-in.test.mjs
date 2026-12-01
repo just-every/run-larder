@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import { installation } from './harness.mjs'
 
 const readParts = async () => {
@@ -12,7 +12,7 @@ const readParts = async () => {
 const previewParts = (h, file, more = {}, opts) => h.command('import.preview', { kit: 'fishbowl', label: 'Fishbowl parts', files: [file], ...more }, opts)
 const review = (batch, acceptRejected = batch.rejected.length) => ({ importId: batch.id, version: batch.version, acceptRejected })
 
-test('MOVE-003 Fishbowl Part CSV previews and commits catalogue items in the signed-in installation', async t => {
+const checkFishbowlPartCSVPreviewsCommitsCatalogueItems = ['MOVE-003 Fishbowl Part CSV previews and commits catalogue items in the signed-in installation', async t => {
   const a = await installation()
   t.after(() => a.close())
   const b = await installation()
@@ -95,9 +95,9 @@ test('MOVE-003 Fishbowl Part CSV previews and commits catalogue items in the sig
   const restoredImport = restoredArchive.records.imports.find(i => i.id === retained.id)
   assert.deepEqual(restoredImport, { ...retained, status: 'restored' })
   assert.deepEqual((await previewParts(restored, file)).counts, { parts: 0 })
-})
+}]
 
-test('MOVE-003 Fishbowl Part CSV refuses invalid files and stale reviews and supports undo', async t => {
+const checkFishbowlPartCSVRefusesInvalidFilesStale = ['MOVE-003 Fishbowl Part CSV refuses invalid files and stale reviews and supports undo', async t => {
   const h = await installation()
   t.after(() => h.close())
   const file = await readParts()
@@ -116,9 +116,9 @@ test('MOVE-003 Fishbowl Part CSV refuses invalid files and stale reviews and sup
   const undone = await h.command('import.undo', { importId: committed.id, version: committed.version, reason: 'Re-export correct parts' })
   assert.equal(undone.status, 'undone')
   assert.deepEqual((await h.state()).items.map(i => i.id), [existing.id])
-})
+}]
 
-test('MOVE-003 preserves primary tracking and flags configurations Larder cannot represent', async t => {
+const checkPreservesPrimaryTrackingFlagsConfigurationsCannotRepresent = ['MOVE-003 preserves primary tracking and flags configurations Larder cannot represent', async t => {
   const h = await installation()
   t.after(() => h.close())
   const file = { name: 'Parts.csv', content: [
@@ -146,4 +146,10 @@ test('MOVE-003 preserves primary tracking and flags configurations Larder cannot
   assert.deepEqual((await h.state()).items, [])
   await h.command('import.commit', review(preview))
   assert.deepEqual((await h.state()).items.map(({ tracking }) => tracking).sort(), ['batch', 'serial'])
-})
+}]
+
+journey("MOVE-003 Fishbowl catalogue mapping, custody and undo", [
+  checkFishbowlPartCSVPreviewsCommitsCatalogueItems,
+  checkFishbowlPartCSVRefusesInvalidFilesStale,
+  checkPreservesPrimaryTrackingFlagsConfigurationsCannotRepresent,
+])

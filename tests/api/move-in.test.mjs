@@ -1,7 +1,7 @@
 // LARDER-016: the Odoo move-in kit through the public command door: dry-run preview
 // with rejected rows and source IDs, commit through Base's import kit, undo,
 // duplicates, and undo refused once later work depends on the batch.
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { installation } from './harness.mjs'
@@ -12,7 +12,7 @@ export async function odooFiles(names) {
 }
 const opening = { countedOn: '2026-10-01', valuationBasis: 'standard-cost', countedBy: 'Olive' }
 
-test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals originals, undo is dependency-safe', async t => {
+const checkOdooPreviewRejectsSourceIDsCommitJournals = ['LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals originals, undo is dependency-safe', async t => {
   const h = await installation(); t.after(() => h.close())
   const files = await odooFiles()
   const manager = await h.person('odooreview@example.test', 'manager')
@@ -95,10 +95,10 @@ test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals 
   await manager.run('import.preview', payload, { commandId, error: 'FORBIDDEN' })
   await manager.run('import.preview', payload, { error: 'FORBIDDEN' })
   assert.equal((await h.request(downloadPath, { as: manager.cookie })).status, 403)
-})
+}]
 
 // MOVE-007: rehearse twice, reconcile stock value to the cent, compare a day, approve one cutover time, route each channel to one system and keep undo refused after a shipment.
-test('MOVE-007 rehearsed Odoo move-in reconciles stock value to the cent, blocks cutover until a difference is accepted, then routes live orders to one system', async t => {
+const checkRehearsedOdooReconcilesStockValueCentBlocks = ['MOVE-007 rehearsed Odoo move-in reconciles stock value to the cent, blocks cutover until a difference is accepted, then routes live orders to one system', async t => {
   const h = await installation(); t.after(() => h.close())
   const files = await odooFiles(), manager = await h.person('cut-manager@example.test', 'manager'), agent = await h.person('cut-agent@example.test', 'agent'), accounts = await h.person('cut-accounts@example.test', 'accounts')
   const aud = { code: 'AUD', rateToUsd: '0.65', recordedOn: '2026-10-01', source: 'Bank rate, 1 Oct 2026' }
@@ -202,4 +202,9 @@ test('MOVE-007 rehearsed Odoo move-in reconciles stock value to the cent, blocks
   const refused = await h.command('import.undo', { importId: batch.id, version: batch.version, reason: 'After the first shipment' }, { error: 'DEPENDENCY' })
   assert.ok(refused.error.details.blocking.some(b => /shipment/.test(b)), JSON.stringify(refused.error.details))
   await h.invariant()
-})
+}]
+
+journey("LARDER-016 MOVE-007 Odoo migration, valuation and cutover", [
+  checkOdooPreviewRejectsSourceIDsCommitJournals,
+  checkRehearsedOdooReconcilesStockValueCentBlocks,
+])

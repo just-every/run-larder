@@ -2,8 +2,8 @@
   "cap": 200,
   "count": 200,
   "suites": {
-    "api": 138,
-    "browser": 61,
+    "api": 119,
+    "browser": 80,
     "runtime": 1
   }
 }

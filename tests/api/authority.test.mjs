@@ -2,12 +2,13 @@ import { resourceFixture, resourceRead, assertResourceJourney } from './resource
 import { journal } from './change-event-proof.mjs'
 // GOV-001 roles are enforced in every handler; LARDER-015 agents prepare and people approve; GOV-001 roles inherit their clauses' doors.
 import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { installation, workshop, evidence } from './harness.mjs'
 import { recoveryFixture, recoveryBusiness } from './recovery-fixture.mjs'
 
-test('GOV-001 roles and sessions are checked on every command and read', async t => {
+const checkRolesSessionsAreCheckedEveryCommandRead = ['GOV-001 roles and sessions are checked on every command and read', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const viewer = await h.person('vic@example.test')
@@ -32,7 +33,7 @@ test('GOV-001 roles and sessions are checked on every command and read', async t
   const after = await h.request('/api/larder/commands', { method: 'POST', as: warehouse.cookie, body: { commandId: 'after-signout-1', type: 'location.save', payload: { name: 'Shed' } } })
   assert.equal(after.status, 401)
   assert.equal((await h.state()).locations.some(l => l.name === 'Shed'), false)
-})
+}]
 
 test('LARDER-015 agents prepare intake, replenishment, merges, reschedules and reconciliations; people approve', async t => {
   const h = await installation({ now: '2026-10-29T12:00:00.000Z' }); t.after(() => h.close())
@@ -306,7 +307,7 @@ test('LARDER-015 agents prepare intake, replenishment, merges, reschedules and r
   assert.deepEqual(decision.after.decision.classification.facts.cashExposureUsd, '19')
 })
 
-test('GOV-001 TRACE-005 quality role inherits TRACE-003/004/006/007 authority with independence and live revocation, and nothing outside quality', async t => {
+const checkTRACEQualityRoleInheritsTRACEAuthorityIndependence = ['GOV-001 TRACE-005 quality role inherits TRACE-003/004/006/007 authority with independence and live revocation, and nothing outside quality', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h), ownerId = (await h.state()).actor.id
   const q1 = await h.person('quinn@example.test', 'quality'), q2 = await h.person('quade@example.test', 'quality')
@@ -356,7 +357,7 @@ test('GOV-001 TRACE-005 quality role inherits TRACE-003/004/006/007 authority wi
   const next = await document({ documentVersion: 'Rev B' })
   await h.command('role.set', { operatorId: q2.id, role: 'viewer' })
   await q2.run('certificate.approve', { certificateId: next.id, version: next.version, note: 'After revocation' }, { error: 'FORBIDDEN' })
-})
+}]
 
 const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 const monday = weeks => { const d = new Date(); return day(8 - (d.getUTCDay() || 7) + 7 * weeks) }
@@ -374,7 +375,7 @@ async function refusedOutside(h, w, person, commands, downloads) {
   for (const path of downloads) assert.equal((await h.request(path, { as: person.cookie })).status, 403, path)
 }
 
-test('GOV-001 planner role inherits DEMAND-003 forecast/MPS, DEMAND-004 policy and FLOOR-005 split/merge authority with independent approval, and nothing outside planning', async t => {
+const checkPlannerRoleInheritsForecastMPSPolicySplit = ['GOV-001 planner role inherits DEMAND-003 forecast/MPS, DEMAND-004 policy and FLOOR-005 split/merge authority with independent approval, and nothing outside planning', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const p1 = await h.person('pat@example.test', 'planner'), p2 = await h.person('pia@example.test', 'planner'), agent = await h.person('ada@example.test', 'agent')
@@ -438,9 +439,9 @@ test('GOV-001 planner role inherits DEMAND-003 forecast/MPS, DEMAND-004 policy a
   await deactivate(h, p2)
   await p2.run('inventory.approve', { planId: pending.id, version: pending.version }, { error: 'AUTH' })
   assert.equal((await h.state()).inventoryPlans.find(x => x.id === pending.id).status, 'preview')
-})
+}]
 
-test('GOV-001 engineer role inherits ENG-007 catalog export, preparation and independent approval and controls ENG-002/004/005 revisions, never change approval or anything outside engineering', async t => {
+const checkEngineerRoleInheritsENGCatalogExportPreparation = ['GOV-001 engineer role inherits ENG-007 catalog export, preparation and independent approval and controls ENG-002/004/005 revisions, never change approval or anything outside engineering', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const e1 = await h.person('eli@example.test', 'engineer'), e2 = await h.person('eve@example.test', 'engineer'), manager = await h.person('max@example.test', 'manager')
@@ -513,9 +514,9 @@ test('GOV-001 engineer role inherits ENG-007 catalog export, preparation and ind
   await deactivate(h, e2)
   await e2.run('catalog.bulkApprove', { previewId: pending.id, version: pending.version }, { error: 'AUTH' })
   assert.equal((await h.state()).items.find(i => i.id === w.board.id).salePrice, '95')
-})
+}]
 
-test('GOV-001 operator role executes only their own assigned FLOOR-001/FLOOR-007 operations, posts no stock and loses access when revoked', async t => {
+const checkOperatorRoleExecutesOnlyTheirOwnAssigned = ['GOV-001 operator role executes only their own assigned FLOOR-001/FLOOR-007 operations, posts no stock and loses access when revoked', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const op = await h.person('ora@example.test', 'operator'), other = await h.person('otto@example.test', 'operator'), manager = await h.person('mia@example.test', 'manager')
@@ -555,7 +556,15 @@ test('GOV-001 operator role executes only their own assigned FLOOR-001/FLOOR-007
   await deactivate(h, other)
   await other.run('wo.operation.start', at(2, { workCentre: 'Finishing', station: 'Tablet 2', reason: 'Oil the boards' }), { error: 'AUTH' })
   assert.equal((await h.state()).workOrders.find(x => x.id === work.id).operationStates.find(t => t.sequence === 2).status, 'pending')
-})
+}]
+
+journey("GOV-001 session and specialized role authority", [
+  checkRolesSessionsAreCheckedEveryCommandRead,
+  checkTRACEQualityRoleInheritsTRACEAuthorityIndependence,
+  checkPlannerRoleInheritsForecastMPSPolicySplit,
+  checkEngineerRoleInheritsENGCatalogExportPreparation,
+  checkOperatorRoleExecutesOnlyTheirOwnAssigned,
+])
 
 // GOV-004: one thread through revision, scheduling, operator correction, quality release and a stock adjustment, then query, export, refused deletion and planted secrets.
 test('GOV-004 a changed BOM is followed through scheduling, operator correction, quality release and stock adjustment in a queryable, exportable, append-only audit without planted secrets', async t => {
@@ -729,7 +738,7 @@ test('GOV-004 a changed BOM is followed through scheduling, operator correction,
 })
 
 // GOV-002: thresholds, dual signatures with a deputy, input-change invalidation and a named owner override.
-test('GOV-002 high-value PO and stock write-off need two signatures, a deputy signs a principal\'s seat, changed inputs invalidate, agents are denied and an owner override names its accountable human', async t => {
+const checkHighValuePOStockWriteOffNeed = ['GOV-002 high-value PO and stock write-off need two signatures, a deputy signs a principal\'s seat, changed inputs invalidate, agents are denied and an owner override names its accountable human', async t => {
   let interleave = async () => {}
   const h = await installation({ beforeCommit: facts => interleave(facts) }); t.after(() => h.close())
   const w = await workshop(h)
@@ -941,10 +950,10 @@ test('GOV-002 high-value PO and stock write-off need two signatures, a deputy si
   assert.deepEqual([adjusted.status, adjusted.valueVariance, adjusted.adjustmentMovementIds.length], ['adjusted', '-19', 1])
   assert.equal((await h.state()).approvals.find(a => a.id === adjusted.approvalId).signatureIds.length, 2)
   await h.invariant()
-})
+}]
 
 // GOV-002: a margin floor on sales orders and a quality threshold on releases use the same signatures, exact inputs and override.
-test('GOV-002 orders below the margin floor and high-value quarantine releases need the policy signatures on exact terms; a sub-floor amendment needs the owner override', async t => {
+const checkOrdersBelowMarginHighValueQuarantineReleases = ['GOV-002 orders below the margin floor and high-value quarantine releases need the policy signatures on exact terms; a sub-floor amendment needs the owner override', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const mgrA = await h.person('gov2m-a@example.test', 'manager'), mgrB = await h.person('gov2m-b@example.test', 'manager'), sales = await h.person('gov2m-sales@example.test', 'sales')
@@ -998,10 +1007,10 @@ test('GOV-002 orders below the margin floor and high-value quarantine releases n
   // Policies without a door are refused rather than stored and ignored.
   await h.command('approval.policy', { category: 'ledger', thresholdUsd: '100', signatures: 2, reason: 'x' }, { error: 'INPUT' })
   await h.invariant()
-})
+}]
 
 // GOV-014 location scope (ct scope-review-50 a): a scoped member reads, acts and downloads only inside their locations.
-test('GOV-014 location scope: a scoped member sees, changes and downloads nothing outside their locations, and narrowing, approvals and revocation take effect live', async t => {
+const checkLocationScopeScopedMemberSeesChangesDownloads = ['GOV-014 location scope: a scoped member sees, changes and downloads nothing outside their locations, and narrowing, approvals and revocation take effect live', async t => {
   let interleave = async () => {}
   const h = await installation({ beforeCommit: facts => interleave(facts) }); t.after(() => h.close())
   const w = await workshop(h)
@@ -1246,10 +1255,10 @@ test('GOV-014 location scope: a scoped member sees, changes and downloads nothin
   assert.deepEqual(auditExport.entries.find(e => e.commandId === swapId).after.scopeClassification, swapped.scopeClassification)
   const csvAudit = await (await h.request('/api/larder/audit.csv')).text()
   assert.ok(csvAudit.includes(JSON.stringify(swapped.scopeClassification).replaceAll('"', '""')))
-})
+}]
 
 // GOV-015 GOV-016 costs-and-wages scope and custom roles (ct scope-review-50 b, c).
-test('GOV-015 GOV-016 costs-and-wages scope and custom roles: a restricted member never recovers a cost or wage, a custom role only narrows its base, and changes bind live', async t => {
+const checkCostsWagesScopeCustomRolesRestrictedMember = ['GOV-015 GOV-016 costs-and-wages scope and custom roles: a restricted member never recovers a cost or wage, a custom role only narrows its base, and changes bind live', async t => {
   const now = '2026-10-25T12:00:00.000Z'
   const h = await installation({ now }); t.after(() => h.close())
   const day = n => new Date(Date.parse(now) + n * 86400000).toISOString().slice(0, 10)
@@ -1371,7 +1380,7 @@ test('GOV-015 GOV-016 costs-and-wages scope and custom roles: a restricted membe
   assert.equal((await h.request('/api/larder/commands', { method: 'POST', as: boss.cookie, body: { commandId, type: 'schedule.adopt', payload } })).status, 401)
   assert.deepEqual(await recoveryBusiness(h), revokedBaseline)
   assert.equal(h.outboundCount(), outbound)
-})
+}]
 
 // A one-line purchase, and a service order dispatched from its lot, received and ready to bill, each at a distinctive price.
 async function billedServiceOrder(h, w) {
@@ -1387,7 +1396,7 @@ async function billedServiceOrder(h, w) {
   return { po, order, receive }
 }
 
-test('a cost-restricted member cannot recover prices from purchases, service orders, cutover totals, import files or supplier bills', async t => {
+const checkRestrictedMemberCannotRecoverPricesPurchasesService = ['a cost-restricted member cannot recover prices from purchases, service orders, cutover totals, import files or supplier bills', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const clerk = await h.person('synthetic-larder-604@example.test', 'warehouse')
@@ -1438,9 +1447,9 @@ test('a cost-restricted member cannot recover prices from purchases, service ord
   await h.command('member.scope', { operatorId: clerk.id, locations: [w.loc.id], costsRestricted: false })
   assert.deepEqual((await h.state(clerk.cookie)).imports, [])
   assert.equal((await h.request(importDownload, { as: clerk.cookie })).status, 403)
-})
+}]
 
-test('a deputy holds a delegated approval only while the principal\'s custom role still includes it', async t => {
+const checkDeputyHoldsDelegatedApprovalOnlyWhilePrincipal = ['a deputy holds a delegated approval only while the principal\'s custom role still includes it', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const custom = { name: 'Floor buyer', base: 'buyer', removedDoors: [], locations: null, costsRestricted: false }
@@ -1466,9 +1475,15 @@ test('a deputy holds a delegated approval only while the principal\'s custom rol
   await narrow({})
   assert.equal((await approve(engineer, small)).approvedBy, engineer.id)
   assert.deepEqual((await h.state()).purchaseOrders.find(p => p.id === large.id).status, 'draft')
-})
+}]
 
-test('Versioned pages retain native authentication, current cost restrictions and stable bounded traversal, refusing stale or malformed cursors', async t => {
+journey("GOV-002 signature and delegation authority", [
+  checkHighValuePOStockWriteOffNeed,
+  checkOrdersBelowMarginHighValueQuarantineReleases,
+  checkDeputyHoldsDelegatedApprovalOnlyWhilePrincipal,
+])
+
+const checkVersionedPagesRetainNativeAuthenticationCurrentRestrictions = ['Versioned pages retain native authentication, current cost restrictions and stable bounded traversal, refusing stale or malformed cursors', async t => {
   const h = await installation({ now: '2026-11-09T12:00:00.000Z' }); t.after(() => h.close())
   const w = await workshop(h), warehouse = await h.person('synthetic-larder-818@example.test', 'warehouse')
   const page = async (query = '', as = h.owner(), resource = 'catalog') => {
@@ -1595,9 +1610,9 @@ test('Versioned pages retain native authentication, current cost restrictions an
   assert.equal((await h.request(endpoint, { as: warehouse.cookie })).status, 401)
   assert.equal((await h.request(endpoint, { as: accounts.cookie })).status, 200)
 
-})
+}]
 
-test('Owner-consented integration read credentials are resource-scoped, cost-redacted, one-time, revocable and bounded by the native session through restart and restore', async t => {
+const checkOwnerConsentedIntegrationReadCredentialsAreResource = ['Owner-consented integration read credentials are resource-scoped, cost-redacted, one-time, revocable and bounded by the native session through restart and restore', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h), manager = await h.person('synthetic-larder-819@example.test', 'manager')
   const payload = { name: 'Stock reader', resources: ['catalog'], minutes: 60, consent: true }
@@ -1665,4 +1680,12 @@ test('Owner-consented integration read credentials are resource-scoped, cost-red
       assert.equal((await use(key.serviceCredential, undefined, undefined, other.origin)).status, 401, termination + ' after restart')
     } finally { await other.close() }
   }
-})
+}]
+
+journey("GOV-014 GOV-015 GOV-016 location, costs and integration read authority", [
+  checkLocationScopeScopedMemberSeesChangesDownloads,
+  checkCostsWagesScopeCustomRolesRestrictedMember,
+  checkRestrictedMemberCannotRecoverPricesPurchasesService,
+  checkVersionedPagesRetainNativeAuthenticationCurrentRestrictions,
+  checkOwnerConsentedIntegrationReadCredentialsAreResource,
+])

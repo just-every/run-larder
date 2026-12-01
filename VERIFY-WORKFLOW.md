@@ -42,7 +42,9 @@ names for identical coverage.
 Verify checks `test-budget.json` against the Node TAP total and the full
 Playwright discovery total. The count includes skipped cases and one
 emitted-Worker runtime journey. The fleet ceiling is 200. Update the recorded
-suite counts when cases change.
+suite counts when cases change. Cohesive API journeys may verify multiple
+scenarios. Each scenario owns its fixture and cleanup, and the TAP diagnostics
+name every scenario, including failures.
 
 Only GitHub CI may select `LARDER_VERIFY_PART=foundation`. Unknown partitions
 or local use are refused by the adapter. Ordinary local `rer verify` retains

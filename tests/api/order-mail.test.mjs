@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { setTimeout } from 'node:timers/promises'
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import { installation } from './harness.mjs'
 
 const commandType = 'orderMail.send'
@@ -28,7 +28,7 @@ async function outbox(h) {
   return result.results.map(r => JSON.parse(r.message))
 }
 
-test('BUY-007 reviewed quote and approved PO each reach the local outbox once across concurrent sends, replay and restart', async t => {
+const checkReviewedQuoteApprovedPOEachReachLocal = ['BUY-007 reviewed quote and approved PO each reach the local outbox once across concurrent sends, replay and restart', async t => {
   const h = await installation({ mailLocal: true })
   t.after(() => h.close())
   const { item, order } = await quote(h)
@@ -99,9 +99,9 @@ test('BUY-007 reviewed quote and approved PO each reach the local outbox once ac
   assert.equal((await target.request(filePath)).status, 200)
   assert.equal((await review(target, 'quote', order.id)).alreadySubmitted, true)
   assert.deepEqual(await outbox(target), [])
-})
+}]
 
-test('BUY-007 checks role, document and recipient again before any outbound call', async t => {
+const checkChecksRoleDocumentRecipientAgainBeforeAny = ['BUY-007 checks role, document and recipient again before any outbound call', async t => {
   let changeContact
   const h = await installation({ beforeCommit: ({ type }) => type === commandType ? changeContact?.() : undefined })
   t.after(() => h.close())
@@ -150,9 +150,9 @@ test('BUY-007 checks role, document and recipient again before any outbound call
   assert.deepEqual((await h.state(scoped.cookie)).orderMail, [])
   assert.equal((await h.request(`/api/larder/attachments/${purchaseSent.document.id}`, { as: sales.cookie })).status, 403)
   assert.equal((await h.state()).purchaseOrders.find(o => o.id === po.id).status, 'approved')
-})
+}]
 
-test('BUY-007 the reviewed documents retain pinned quote choices and supplier terms, and receiving does not enable a duplicate send', async t => {
+const checkReviewedDocumentsRetainPinnedQuoteChoicesSupplier = ['BUY-007 the reviewed documents retain pinned quote choices and supplier terms, and receiving does not enable a duplicate send', async t => {
   const h = await installation({ mailLocal: true, now: '2026-12-01T12:00:00.000Z' })
   t.after(() => h.close())
   const { item, party } = await quote(h)
@@ -190,9 +190,9 @@ test('BUY-007 the reviewed documents retain pinned quote choices and supplier te
   assert.equal(latest.alreadySubmitted, true)
   await h.command(commandType, { ...payload, digest: latest.digest }, { error: 'ALREADY_SUBMITTED' })
   assert.equal((await outbox(h)).length, 1)
-})
+}]
 
-test('BUY-007 a provider timeout stays unconfirmed and replay never submits again', async t => {
+const checkProviderTimeoutStaysUnconfirmedReplayNeverSubmits = ['BUY-007 a provider timeout stays unconfirmed and replay never submits again', async t => {
   let attempts = 0
   const submitted = Promise.withResolvers()
   const lateReply = Promise.withResolvers()
@@ -232,4 +232,11 @@ test('BUY-007 a provider timeout stays unconfirmed and replay never submits agai
   await h.restart()
   assert.deepEqual((await h.state()).orderMail, [sent])
   assert.deepEqual(await outbox(h), [], 'Provider timeout never falls back to local capture')
-})
+}]
+
+journey("BUY-007 reviewed order mail evidence, authorization and retry", [
+  checkReviewedQuoteApprovedPOEachReachLocal,
+  checkChecksRoleDocumentRecipientAgainBeforeAny,
+  checkReviewedDocumentsRetainPinnedQuoteChoicesSupplier,
+  checkProviderTimeoutStaysUnconfirmedReplayNeverSubmits,
+])

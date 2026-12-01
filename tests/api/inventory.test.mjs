@@ -1,10 +1,10 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { installation, evidence } from './harness.mjs'
 const today = () => new Date().toISOString().slice(0, 10)
 const days = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
 
-test('AGENT-007 backtest two purchased batches on fixed demand and lead times, approve a future revision and preserve past forecasts', async t => {
+const checkBacktestTwoPurchasedBatchesFixedLeadTimes = ['AGENT-007 backtest two purchased batches on fixed demand and lead times, approve a future revision and preserve past forecasts', async t => {
   const on = day => `2026-06-${String(day).padStart(2, '0')}`
   const h = await installation({ now: on(1) + 'T12:00:00.000Z' }); t.after(() => h.close())
   const planner = await h.person('batch-planner@example.test', 'planner')
@@ -126,9 +126,9 @@ test('AGENT-007 backtest two purchased batches on fixed demand and lead times, a
   assert.deepEqual(restoredState.forecasts, before.forecasts)
   const restoredArchive = await (await restored.request('/api/larder/archive')).json()
   assert.deepEqual(restoredArchive.commands.filter(c => c.type.startsWith('inventory.backtest.')), archive.commands.filter(c => c.type.startsWith('inventory.backtest.')))
-})
+}]
 
-test('DEMAND-004 stock/order/assembly policies, catalog location settings, reviewed common stock and exact customer-pegged batches', async t => {
+const checkStockOrderAssemblyPoliciesCatalogLocationSettings = ['DEMAND-004 stock/order/assembly policies, catalog location settings, reviewed common stock and exact customer-pegged batches', async t => {
   const h = await installation(); t.after(() => h.close())
   const planner = await h.person('planner@example.test', 'production'), manager = await h.person('manager@example.test', 'manager'), agent = await h.person('agent@example.test', 'agent'), sales = await h.person('sales@example.test', 'sales')
   const settings = await h.command('location.save', { name: 'Ohio workshop settings' }), bin = await h.command('location.save', { name: 'Assembly bin' }), other = await h.command('location.save', { name: 'Other site' })
@@ -204,9 +204,9 @@ test('DEMAND-004 stock/order/assembly policies, catalog location settings, revie
   const restored = await installation(); t.after(() => restored.close())
   const reply = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive }); assert.equal(reply.status, 200, await reply.text())
   const back = await restored.state(); assert.deepEqual(back.inventoryPlans, s.inventoryPlans); assert.deepEqual(back.inventoryPolicies, s.inventoryPolicies)
-})
+}]
 
-test('DEMAND-004 approve stock batches, retain unused common inventory and locate late/open supply without duplicating it', async t => {
+const checkApproveStockBatchesRetainUnusedCommonInventory = ['DEMAND-004 approve stock batches, retain unused common inventory and locate late/open supply without duplicating it', async t => {
   const h = await installation(); t.after(() => h.close())
   const location = await h.command('location.save', { name: 'Ohio stockroom' })
   const item = await h.command('item.save', { sku: 'SCREW', name: 'Mounting screw', kind: 'buy', baseUnit: 'each', catalogLocations: [{ locationId: location.id, safetyStock: '2', minStock: '3', maxStock: '10', reorderPoint: '5', leadDays: 3 }] })
@@ -239,4 +239,10 @@ test('DEMAND-004 approve stock batches, retain unused common inventory and locat
   assert.ok(late.preview.demand.some(d => d.allocations.some(a => a.documentId === manual.id && a.late)))
   assert.equal(late.preview.existingSupply.find(d => d.documentId === manual.id).locationId, location.id)
   s = await h.invariant(); assert.deepEqual(s.movements, baseline.movements)
-})
+}]
+
+journey("AGENT-007 DEMAND-004 reviewed inventory policies and demand coverage", [
+  checkBacktestTwoPurchasedBatchesFixedLeadTimes,
+  checkStockOrderAssemblyPoliciesCatalogLocationSettings,
+  checkApproveStockBatchesRetainUnusedCommonInventory,
+])

@@ -1,8 +1,8 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { evidence, installation } from './harness.mjs'
 
-test('AUTO-002 in-app alerts honor working hours and recipients, survive restart, and stop after resolution', async t => {
+const checkAUTOAppAlertsHonorWorkingHoursRecipients = ['AUTO-002 in-app alerts honor working hours and recipients, survive restart, and stop after resolution', async t => {
   const h = await installation({ now: '2026-07-10T23:30:00.000Z' }) // Friday, 16:30 Pacific
   t.after(() => h.close())
   const manager = await h.person('alerts-manager@example.test', 'manager')
@@ -135,9 +135,9 @@ test('AUTO-002 in-app alerts honor working hours and recipients, survive restart
     const { closure, ...history } = entry
     return { ...history, closedAt: null }
   }), archive.records.alertOccurrences)
-})
+}]
 
-test('AUTO-002 separates staggered overdue PO occurrences and checks recipients at commit', async t => {
+const checkAUTOSeparatesStaggeredOverduePOOccurrencesChecks = ['AUTO-002 separates staggered overdue PO occurrences and checks recipients at commit', async t => {
   let interleave = async () => {}
   const h = await installation({ now: '2026-07-13T16:00:00.000Z', beforeCommit: event => interleave(event) })
   t.after(() => h.close())
@@ -197,4 +197,9 @@ test('AUTO-002 separates staggered overdue PO occurrences and checks recipients 
   assert.equal(second.source.poId, po.id)
   assert.deepEqual(second.overdueLineIds, [po.lines[1].id])
   assert.equal(second.closedAt, null)
-})
+}]
+
+journey("AUTO-002 scheduled alert lifecycle and authority", [
+  checkAUTOAppAlertsHonorWorkingHoursRecipients,
+  checkAUTOSeparatesStaggeredOverduePOOccurrencesChecks,
+])

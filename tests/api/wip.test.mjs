@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { installation, evidence, parse } from './harness.mjs'
 import { february, februaryCosts, january, monthEndWork, wipCsvSection, wipStart } from './wip-fixture.mjs'
@@ -123,7 +124,7 @@ test('FLOOR-003 six of ten complete at operation one, four handed on, two held, 
 })
 
 // Dates belong to this journey, never to the machine's current month.
-test('WIP material roll-forward carries January issues through February partial output and repair into March, with source drilldown and unchanged history', async t => {
+const checkWIPMaterialRollForwardCarriesJanuaryIssues = ['WIP material roll-forward carries January issues through February partial output and repair into March, with source drilldown and unchanged history', async t => {
   const h = await installation({ now: '2026-01-31T12:00:00.000Z' }); t.after(() => h.close())
   const loc = await h.command('location.save', { name: 'synthetic-larder-819 rack' })
   const raw = await h.command('item.save', { sku: 'synthetic-larder-819-raw', name: 'Blank', kind: 'buy', baseUnit: 'each' })
@@ -166,9 +167,9 @@ test('WIP material roll-forward carries January issues through February partial 
   assert.equal((await target.request('/api/larder/archive/restore', { method: 'POST', body: archive })).status, 200)
   assert.deepEqual(await (await target.request('/api/larder/costing/wip?from=2026-02-01&to=2026-02-28')).json(), feb)
   await h.invariant()
-})
+}]
 
-test('WIP report and CSV enforce live cost and location scopes and deny invalid periods and unauthenticated reads', async t => {
+const checkWIPReportCSVEnforceLiveLocationScopes = ['WIP report and CSV enforce live cost and location scopes and deny invalid periods and unauthenticated reads', async t => {
   const h = await installation({ now: '2026-01-31T12:00:00.000Z' }); t.after(() => h.close())
   const manager = await h.person('synthetic-larder-819-manager@example.test', 'manager'), viewer = await h.person('synthetic-larder-819-viewer@example.test', 'viewer')
   const loc = await h.command('location.save', { name: 'synthetic-larder-819-hidden' }), visible = await h.command('location.save', { name: 'synthetic-larder-819-visible' })
@@ -191,10 +192,10 @@ test('WIP report and CSV enforce live cost and location scopes and deny invalid 
   assert.ok(!scoped.includes(issueId(await h.state(), w.id))); assert.ok(!scoped.includes('123.456789'))
   await h.command('role.set', { operatorId: manager.id, role: 'viewer' })
   assert.equal((await h.request(path, { as: manager.cookie })).status, 403)
-})
+}]
 function issueId(s, id) { return s.movements.find(m => m.kind === 'issue' && m.documentId === id).id }
 
-test('WIP partial batches conserve the source movement micro-dollar rounding residue', async t => {
+const checkWIPPartialBatchesConserveSourceMovementMicro = ['WIP partial batches conserve the source movement micro-dollar rounding residue', async t => {
   const h = await installation({ now: '2026-02-01T12:00:00.000Z' }); t.after(() => h.close())
   const loc = await h.command('location.save', { name: 'synthetic-larder-819 precision rack' }), raw = await h.command('item.save', { sku: 'synthetic-larder-819-micro', name: 'Fine material', kind: 'buy', baseUnit: 'kg' }), part = await h.command('item.save', { sku: 'synthetic-larder-819-precision', name: 'Precision part', kind: 'make', baseUnit: 'each' })
   await h.command('bom.revise', { itemId: part.id, components: [{ itemId: raw.id, quantity: '0.000001' }] })
@@ -205,9 +206,9 @@ test('WIP partial batches conserve the source movement micro-dollar rounding res
   for (let i = 0; i < 3; i++) w = await h.command('wo.output', { workOrderId: w.id, version: w.version, quantity: '1', locationId: loc.id, lot: `synthetic-larder-819-precision-${i}`, allocations: [{ movementId: issue.id, quantity: '0.000001' }] })
   const r = await h.request('/api/larder/costing/wip?from=2026-02-01&to=2026-02-28'), report = await r.json()
   assert.equal(r.status, 200); assert.equal(report.totals.additionsCost, '0.000002'); assert.equal(report.totals.transfersCost, '0.000002'); assert.equal(report.totals.closingCost, '0')
-})
+}]
 
-test('WIP hides mixed-location job sources even when a hidden opening issue has zero cost', async t => {
+const checkWIPHidesMixedLocationJobSourcesEven = ['WIP hides mixed-location job sources even when a hidden opening issue has zero cost', async t => {
   const h = await installation({ now: wipStart }); t.after(() => h.close())
   const accounts = await h.person('mixed-wip@example.test', 'accounts')
   const bench = await h.command('location.save', { name: 'WIP bench' })
@@ -233,9 +234,14 @@ test('WIP hides mixed-location job sources even when a hidden opening issue has 
   const csv = await (await h.request(reportPath.replace('/wip?', '/wip.csv?'), { as: accounts.cookie })).text()
   assert.deepEqual(wipCsvSection(csv, 'totals'), [scoped.totals])
   assert.deepEqual(wipCsvSection(csv, 'openingTransactions'), [])
-})
+}]
 
-test('COST-002 accounts reconciles a partial job across month-end with approved retained-rate labor and matching CSV', async t => {
+journey("COST-002 WIP read authorization and location scope", [
+  checkWIPReportCSVEnforceLiveLocationScopes,
+  checkWIPHidesMixedLocationJobSourcesEven,
+])
+
+const checkAccountsReconcilesPartialJobAcrossMonthEnd = ['COST-002 accounts reconciles a partial job across month-end with approved retained-rate labor and matching CSV', async t => {
   const h = await installation({ now: wipStart }); t.after(() => h.close())
   const { accounts, work, issue, rate, januaryApproval, februaryApproval, approve, pendingReport, scopedReport, scopedCsv } = await monthEndWork(h)
   const report = async query => {
@@ -303,4 +309,10 @@ test('COST-002 accounts reconciles a partial job across month-end with approved 
     assert.deepEqual(restricted[section], [])
     assert.deepEqual(wipCsvSection(restrictedCsv, section), [])
   }
-})
+}]
+
+journey("COST-002 WIP roll-forward, exact valuation and reconciliation", [
+  checkWIPMaterialRollForwardCarriesJanuaryIssues,
+  checkWIPPartialBatchesConserveSourceMovementMicro,
+  checkAccountsReconcilesPartialJobAcrossMonthEnd,
+])

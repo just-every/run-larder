@@ -5,6 +5,7 @@ import { varianceFixture } from './variance-fixture.mjs'
 // One test per first-release clause (ACCEPTANCE.md LARDER-001 to LARDER-013), through the public
 // HTTP door of a real Worker with D1.
 import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { installation, workshop, evidence, parse } from './harness.mjs'
@@ -12,7 +13,7 @@ import { installation, workshop, evidence, parse } from './harness.mjs'
 const line = (order, itemId) => order.lines.find(l => l.itemId === itemId)
 const avail = (s, itemId) => s.availability.find(a => a.itemId === itemId)
 
-test('LARDER-001 items, variants, units and parties; ambiguous conversions are refused', async t => {
+const checkItemsVariantsUnitsPartiesAmbiguousConversionsAre = ['LARDER-001 items, variants, units and parties; ambiguous conversions are refused', async t => {
   const h = await installation(); t.after(() => h.close())
   const timber = await h.command('item.save', { sku: 'WAL-BLANK', name: 'Walnut blank', kind: 'buy', baseUnit: 'each', conversions: [{ unit: 'Bundle', factor: '10' }] })
   assert.deepEqual(timber.conversions, [{ unit: 'bundle', factor: '10' }])
@@ -38,9 +39,9 @@ test('LARDER-001 items, variants, units and parties; ambiguous conversions are r
   assert.equal(s.salesOrders[0].lines[0].quantity, '20')
   const current = s.items.find(i => i.id === timber.id)
   await h.command('item.save', { id: timber.id, version: current.version, sku: 'WAL-BLANK', name: 'Walnut blank', baseUnit: 'piece' }, { error: 'UNIT_FIXED' })
-})
+}]
 
-test('LARDER-002 opening stock by location with date, valuation basis and evidence', async t => {
+const checkOpeningStockLocationDateValuationBasisEvidence = ['LARDER-002 opening stock by location with date, valuation basis and evidence', async t => {
   const h = await installation(); t.after(() => h.close())
   const loc = await h.command('location.save', { name: 'Workshop' })
   const item = await h.command('item.save', { sku: 'OAK', name: 'Oak blank', baseUnit: 'each' })
@@ -53,7 +54,12 @@ test('LARDER-002 opening stock by location with date, valuation basis and eviden
   assert.deepEqual(s.positions.map(p => [p.quantity, p.status]), [['5', 'available']])
   assert.equal(s.movements[0].unitCost, '7.25'); assert.equal(s.lots[0].code, 'OAK-0926')
   await h.command('opening.record', { locationId: loc.id, countedOn: '2026-10-02', valuationBasis: 'standard-cost', countedBy: 'Olive', evidence: evidence(), lines: [{ itemId: item.id, quantity: '1', unitCost: '7' }] }, { error: 'OPENING_EXISTS' })
-})
+}]
+
+journey("LARDER-001 LARDER-002 catalogue master data and opening inventory", [
+  checkItemsVariantsUnitsPartiesAmbiguousConversionsAre,
+  checkOpeningStockLocationDateValuationBasisEvidence,
+])
 
 test('LARDER-003 versioned BOM and routing; released work keeps its revision', async t => {
   const h = await installation(); t.after(() => h.close())
@@ -74,7 +80,7 @@ test('LARDER-003 versioned BOM and routing; released work keeps its revision', a
   assert.equal(r2.bomRevision, 2); assert.equal(r2.components.find(c => c.itemId === w.oil.id).required, '0.08')
 })
 
-test('LARDER-004 quote and confirm an order; physical, reserved and expected stock stay separate', async t => {
+const checkQuoteConfirmAnOrderPhysicalReservedExpected = ['LARDER-004 quote and confirm an order; physical, reserved and expected stock stay separate', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const quote = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-10-28', customerReference: 'HK-221', lines: [{ itemId: w.board.id, quantity: '10', unitPrice: '89' }] })
@@ -88,9 +94,9 @@ test('LARDER-004 quote and confirm an order; physical, reserved and expected sto
   assert.deepEqual(confirmed.reservation.map(r => [r.reserved, r.short]), [['4', '6']])
   a = avail(await h.state(), w.board.id)
   assert.deepEqual([a.onHand, a.reserved, a.available, a.expectedProduction, a.unreservedDemand, a.availableToPromise], ['4', '4', '0', '3', '6', '-3'])
-})
+}]
 
-test('LARDER-005 reservations are atomic: competing orders never consume the same stock', async t => {
+const checkReservationsAreAtomicCompetingOrdersNeverConsume = ['LARDER-005 reservations are atomic: competing orders never consume the same stock', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const orders = []
@@ -107,9 +113,14 @@ test('LARDER-005 reservations are atomic: competing orders never consume the sam
   const again = await h.send('so.reserve', { orderId: orders[0].id }, { commandId: results[0].commandId })
   assert.deepEqual(again.body, results[0].body)
   await h.command('so.reserve', { orderId: orders[1].id, extra: true }, { commandId: results[0].commandId, error: 'IDEMPOTENCY' })
-})
+}]
 
-test('LARDER-006 shortages are reviewed and drafted into purchase and work orders with dates and reasons', async t => {
+journey("LARDER-004 LARDER-005 sales order and reservation atomicity", [
+  checkQuoteConfirmAnOrderPhysicalReservedExpected,
+  checkReservationsAreAtomicCompetingOrdersNeverConsume,
+])
+
+const checkShortagesAreReviewedDraftedIntoPurchaseWork = ['LARDER-006 shortages are reviewed and drafted into purchase and work orders with dates and reasons', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const q = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-10-28', lines: [{ itemId: w.board.id, quantity: '14', unitPrice: '89' }] })
@@ -144,9 +155,9 @@ test('LARDER-006 shortages are reviewed and drafted into purchase and work order
   const covered = await h.state()
   assert.deepEqual(covered.purchaseOrders, s.purchaseOrders)
   assert.deepEqual(covered.movements, s.movements)
-})
+}]
 
-test('LARDER-007 purchase approval, supplier confirmation and revised delivery are recorded', async t => {
+const checkPurchaseApprovalSupplierConfirmationRevisedDeliveryAre = ['LARDER-007 purchase approval, supplier confirmation and revised delivery are recorded', async t => {
   const h = await installation({ now: '2026-10-20T12:00:00.000Z' }); t.after(() => h.close())
   const w = await workshop(h)
   const warehouse = await h.person(['synthetic-larder-event-buyer', 'example.test'].join('@'), 'warehouse')
@@ -233,9 +244,9 @@ test('LARDER-007 purchase approval, supplier confirmation and revised delivery a
   const remainderEvent = (await journal(h, '?commandId=synthetic-larder-date-remainder')).events[0]
   assert.deepEqual(remainderEvent.details.lines, [{ lineId: po.lines[0].id, itemId: w.timber.id, quantity: '15', unit: 'each', before: '2026-10-29', after: '2026-10-30', confirmedDate: '2026-10-22' }])
   await followEvent(h, remainderEvent)
-})
+}]
 
-test('LARDER-008 partial receipts record supplier lots and quarantine decisions', async t => {
+const checkPartialReceiptsRecordSupplierLotsQuarantineDecisions = ['LARDER-008 partial receipts record supplier lots and quarantine decisions', async t => {
   const h = await installation({ now: '2026-10-20T12:00:00.000Z' }); t.after(() => h.close())
   const w = await workshop(h)
   const warehouse = await h.person(['synthetic-larder-808', 'example.test'].join('@'), 'warehouse')
@@ -388,7 +399,13 @@ test('LARDER-008 partial receipts record supplier lots and quarantine decisions'
   await h.command('certificate.revoke', { certificateId: certificate.id, version: certificate.version, note: 'Supplier withdrew this evidence' })
   await warehouse.run('quarantine.decide', controlledRelease, { error: 'CERTIFICATE_REQUIRED' })
   assert.deepEqual(await journal(h), beforeRevocation, 'Revocation never rewrites the earlier usability fact or establishes another one')
-})
+}]
+
+journey("LARDER-006 LARDER-007 LARDER-008 shortages, purchasing and receipt", [
+  checkShortagesAreReviewedDraftedIntoPurchaseWork,
+  checkPurchaseApprovalSupplierConfirmationRevisedDeliveryAre,
+  checkPartialReceiptsRecordSupplierLotsQuarantineDecisions,
+])
 
 test('LARDER-009 released work issues materials and records output and scrap', async t => {
   const h = await installation({ now: '2026-11-01T12:00:00.000Z' }); t.after(() => h.close())
@@ -428,7 +445,7 @@ test('LARDER-009 released work issues materials and records output and scrap', a
   await assertResourceJourney(h, resources)
 })
 
-test('LARDER-010 pick, pack and partially ship against reservations; the rest stays committed', async t => {
+const checkPickPackPartiallyShipAgainstReservationsRest = ['LARDER-010 pick, pack and partially ship against reservations; the rest stays committed', async t => {
   const h = await installation({ now: '2026-10-28T10:00:00.000Z' }); t.after(() => h.close())
   const w = await workshop(h)
   const q = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-10-28', lines: [{ itemId: w.board.id, quantity: '6', unitPrice: '89' }] })
@@ -475,9 +492,9 @@ test('LARDER-010 pick, pack and partially ship against reservations; the rest st
   assert.equal(so.status, 'part shipped'); assert.equal(line(so, w.board.id).shipped, '3')
   assert.equal(s.reservations.reduce((n, r) => n + parse(r.quantity), 0n), parse('1'))
   assert.equal(s.shortages.find(x => x.itemId === w.board.id).shortage, '2')
-})
+}]
 
-test('LARDER-011 LARDER-017 LARDER-018 LARDER-019 returns, transfers and approved counts; corrections reverse, never edit', async t => {
+const checkReturnsTransfersApprovedCountsCorrectionsReverseNever = ['LARDER-011 LARDER-017 LARDER-018 LARDER-019 returns, transfers and approved counts; corrections reverse, never edit', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h)
   const worker = await h.person('sam@example.test', 'warehouse')
@@ -526,7 +543,12 @@ test('LARDER-011 LARDER-017 LARDER-018 LARDER-019 returns, transfers and approve
   assert.equal(s.salesOrders[0].lines[0].shipped, '0')
   assert.equal(s.reservations.reduce((n, r) => n + parse(r.quantity), 0n), parse('2'))
   assert.equal(s.shipments[0].status, 'reversed')
-})
+}]
+
+journey("LARDER-010 LARDER-011 LARDER-017 LARDER-018 LARDER-019 dispatch and inventory corrections", [
+  checkPickPackPartiallyShipAgainstReservationsRest,
+  checkReturnsTransfersApprovedCountsCorrectionsReverseNever,
+])
 
 test('LARDER-012 handoff exports costs and invoice preparation; acknowledgements and corrections reconcile', async t => {
   const h = await installation(); t.after(() => h.close())
@@ -637,7 +659,7 @@ test('LARDER-013 LARDER-020 and AUTO-001 notes retain ongoing exceptions and the
   assert.equal(more.reference, 'SO-0002')
 })
 
-test('BUY-001 supplier constraints, feasible quote and scheduled approval survive supplier revisions and restore', async t => {
+const checkSupplierConstraintsFeasibleQuoteScheduledApprovalSurvive = ['BUY-001 supplier constraints, feasible quote and scheduled approval survive supplier revisions and restore', async t => {
   const h = await installation(); t.after(() => h.close())
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
   const item = await h.command('item.save', { sku: 'synthetic-larder-301', name: 'Supplier-term alloy', kind: 'buy', baseUnit: 'each' })
@@ -732,7 +754,7 @@ test('BUY-001 supplier constraints, feasible quote and scheduled approval surviv
   const after = await target.state()
   for (const key of ['partyItems','purchaseOrders','approvals','receipts']) assert.deepEqual(after[key], (await h.state())[key], key)
   assert.deepEqual(after.supplierPerformance, (await h.state()).supplierPerformance)
-})
+}]
 
 const capacityCalendar = (name, changes = {}) => ({ name, timeZone: 'America/New_York', effectiveFrom: '2026-01-01', effectiveTo: '2027-12-31', shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 0, end: 1440, breaks: [] }], closedDates: [], usHolidays: false, exceptions: [], capacity: 1, efficiency: 100, reason: 'synthetic-larder-1 calendar approval', ...changes })
 // Commands must stay before these scenarios' fixed November planning windows.
@@ -749,7 +771,7 @@ const minuteOccupancy = operations => {
   return occupied
 }
 
-test('CAP-001 persisted overnight holiday calendars, breaks, outages, efficiency and parallel named machine intervals survive archive restore', async t => {
+const checkPersistedOvernightHolidayCalendarsBreaksOutagesEfficiency = ['CAP-001 persisted overnight holiday calendars, breaks, outages, efficiency and parallel named machine intervals survive archive restore', async t => {
   const h = await installation({ now: scheduleNow }); t.after(() => h.close())
   const w = await workshop(h), owner = (await h.state()).actor, other = await h.person('capacity-one@example.test', 'operator')
   const planner = await h.person('capacity-planner@example.test', 'planner')
@@ -801,9 +823,9 @@ test('CAP-001 persisted overnight holiday calendars, breaks, outages, efficiency
   for (const name of ['machineCalendars', 'laborCalendars', 'laborRates']) assert.deepEqual(again.records[name], archive.records[name])
   const inert = await finite(target, '2026-11-26T00:00:00Z'); assert.equal(inert.counts.unscheduled, 3, 'restored unknown people are inert until explicitly mapped')
   assert.equal((await h.request('/api/larder/scheduling/finite', { as: '' })).status, 401)
-})
+}]
 
-test('CAP-002 one qualified person constrains two machines independently, vacation and task limits hold, rates are restricted and revocation blocks replay', async t => {
+const checkOneQualifiedPersonConstrainsTwoMachinesIndependently = ['CAP-002 one qualified person constrains two machines independently, vacation and task limits hold, rates are restricted and revocation blocks replay', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h), owner = (await h.state()).actor, operator = await h.person('labor-operator@example.test', 'operator'), manager = await h.person('labor-manager@example.test', 'manager')
   const labor = await h.command('capacity.labor', capacityCalendar('Qualified operator', { operatorIds: [owner.id], skills: ['cutting'], shifts: [{ weekdays: [1, 2, 3, 4, 5], start: 420, end: 900, breaks: [{ start: 720, end: 750 }] }], exceptions: [{ startsAt: '2026-11-25T00:00:00Z', endsAt: '2026-11-26T00:00:00Z', reason: 'synthetic-larder-5 vacation' }] }))
@@ -862,9 +884,15 @@ test('CAP-002 one qualified person constrains two machines independently, vacati
   await h.command('wo.release', { workOrderId: more.id, version: more.version })
   const concurrent = await finite(h); assert.ok([...minuteOccupancy(concurrent.operations).values()].some(n => n === 2)); assert.ok([...minuteOccupancy(concurrent.operations).values()].every(n => n <= 2))
   await h.command('capacity.labor', { ...labor, id: undefined, name: 'Duplicate person' }, { error: 'DUPLICATE' })
-})
+}]
 
-test('CAP-004 finite multistep plan exposes critical path, load and truthful late/unscheduled drilldowns without overbooking or changing promises', async t => {
+journey("BUY-001 CAP-001 CAP-002 feasible supply, machines and labor", [
+  checkSupplierConstraintsFeasibleQuoteScheduledApprovalSurvive,
+  checkPersistedOvernightHolidayCalendarsBreaksOutagesEfficiency,
+  checkOneQualifiedPersonConstrainsTwoMachinesIndependently,
+])
+
+const checkFiniteMultistepPlanExposesCriticalPathLoad = ['CAP-004 finite multistep plan exposes critical path, load and truthful late/unscheduled drilldowns without overbooking or changing promises', async t => {
   const h = await installation(); t.after(() => h.close())
   const w = await workshop(h), owner = (await h.state()).actor
   await h.command('capacity.labor', capacityCalendar('Shared cutter', { operatorIds: [owner.id], skills: ['cutting'] }))
@@ -920,9 +948,9 @@ test('CAP-004 finite multistep plan exposes critical path, load and truthful lat
   assert.deepEqual(actual.counts, { late: 1, unscheduled: 0 }); assert.deepEqual(actual.lateJobs, [completed.id])
   assert.ok(!actual.operations.some(o => o.workOrderId === completed.id), 'completed work occupies no invented future interval')
   assert.equal((await h.request('/api/larder/scheduling/finite?days=61')).status, 409)
-})
+}]
 
-test('CAP-005 finite reschedule previews displacement and unchanged promises, requires independent approval and rejects shop-floor stale inputs or capacity conflicts', async t => {
+const checkFiniteReschedulePreviewsDisplacementUnchangedPromisesRequires = ['CAP-005 finite reschedule previews displacement and unchanged promises, requires independent approval and rejects shop-floor stale inputs or capacity conflicts', async t => {
   const h = await installation({ now: scheduleNow }); t.after(() => h.close())
   const w = await workshop(h), owner = (await h.state()).actor, planner = await h.person('synthetic-larder-35@example.test', 'planner'), other = await h.person('synthetic-larder-36@example.test', 'planner'), agent = await h.person('synthetic-larder-37@example.test', 'agent')
   const scheduledPerson = await h.person('synthetic-larder-54@example.test', 'operator')
@@ -983,9 +1011,9 @@ test('CAP-005 finite reschedule previews displacement and unchanged promises, re
   assert.equal((await target.request('/api/larder/archive/restore', { method: 'POST', body: archive })).status, 200)
   const saved = (await (await target.request('/api/larder/archive')).json()).records.proposals.find(p => p.id === fresh.id)
   assert.deepEqual(saved.context.capacity, fresh.context.capacity); assert.equal(saved.status, 'approved')
-})
+}]
 
-test('Qualified alternate comparison keeps pinned instructions, setup transitions, tools, labor, delivery and USD estimates through approval and restore', async t => {
+const checkQualifiedAlternateComparisonKeepsPinnedInstructionsSetup = ['Qualified alternate comparison keeps pinned instructions, setup transitions, tools, labor, delivery and USD estimates through approval and restore', async t => {
   const h = await installation({ now: scheduleNow }); t.after(() => h.close()); const w = await workshop(h), owner = (await h.state()).actor
   const planner = await h.person('synthetic-larder-601@example.test', 'planner'), agent = await h.person('synthetic-larder-602@example.test', 'agent')
   await h.command('capacity.labor', capacityCalendar('Alternate operator', { operatorIds: [owner.id], skills: ['cutting'] }))
@@ -1044,9 +1072,15 @@ test('Qualified alternate comparison keeps pinned instructions, setup transition
   assert.deepEqual(saved.records.proposals.find(x=>x.id===b.id).context.capacity,b.context.capacity)
   assert.deepEqual(saved.records.machineCalendars,archive.records.machineCalendars)
   assert.match(await(await h.request('/api/larder/archive.csv')).text(),/sequenceHistory/)
-})
+}]
 
-test('Event recovery persists once after restart, preserves frozen and manual work, exposes displacement and refuses automatic or external authority', async t=>{
+journey("CAP-004 CAP-005 finite scheduling and qualified alternatives", [
+  checkFiniteMultistepPlanExposesCriticalPathLoad,
+  checkFiniteReschedulePreviewsDisplacementUnchangedPromisesRequires,
+  checkQualifiedAlternateComparisonKeepsPinnedInstructionsSetup,
+])
+
+const checkEventRecoveryPersistsOnceAfterRestartPreserves = ['Event recovery persists once after restart, preserves frozen and manual work, exposes displacement and refuses automatic or external authority', async t=>{
   const h=await installation({now:scheduleNow});t.after(()=>h.close());const w=await workshop(h), owner=(await h.state()).actor
   const future='2026-11-25T00:00:00Z'
   await h.command('capacity.machine',capacityCalendar('Bench'))
@@ -1105,9 +1139,9 @@ test('Event recovery persists once after restart, preserves frozen and manual wo
   const archive=await(await h.request('/api/larder/archive')).json(),target=await installation();t.after(()=>target.close())
   assert.equal((await target.request('/api/larder/archive/restore',{method:'POST',body:archive})).status,200)
   const saved=await(await target.request('/api/larder/archive')).json();assert.deepEqual(saved.records.schedulePlans,archive.records.schedulePlans);assert.deepEqual(saved.records.schedulePolicies,archive.records.schedulePolicies)
-})
+}]
 
-test('Isolated outage scenarios protect this week and manual locks, atomically book next week and reject an ETA-stale adoption without a partial schedule', async t=>{
+const checkIsolatedOutageScenariosProtectThisWeekManual = ['Isolated outage scenarios protect this week and manual locks, atomically book next week and reject an ETA-stale adoption without a partial schedule', async t=>{
   const uncoveredCase=await installation({now:'2026-10-25T12:00:00.000Z'});t.after(()=>uncoveredCase.close())
   const uncoveredShop=await workshop(uncoveredCase),uncoveredOwner=(await uncoveredCase.state()).actor
   const missingInput=await uncoveredCase.command('item.save',{sku:'synthetic-larder-814-missing',name:'Uncovered input',kind:'buy',baseUnit:'each'})
@@ -1191,7 +1225,7 @@ test('Isolated outage scenarios protect this week and manual locks, atomically b
   const archive=await(await h.request('/api/larder/archive')).json(),target=await installation();t.after(()=>target.close())
   assert.equal((await target.request('/api/larder/archive/restore',{method:'POST',body:archive})).status,200)
   const saved=await(await target.request('/api/larder/archive')).json();for(const k of ['schedulePlans','schedulePolicies','scheduleBookings'])assert.deepEqual(saved.records[k],archive.records[k]);assert.match(await(await h.request('/api/larder/archive.csv')).text(),/scheduleBookings/)
-})
+}]
 
 test('Replenishment revises MOQ and uncertain lead bounds, explains dated coverage and USD cash, approves selected suggestions and retains rejected reasons',async t=>{
   const h=await installation();t.after(()=>h.close());const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10)
@@ -1235,7 +1269,7 @@ test('Replenishment revises MOQ and uncertain lead bounds, explains dated covera
   const a2=await(await target.request('/api/larder/archive')).json();assert.deepEqual(a2.records.replenishmentPlans,a1.records.replenishmentPlans);assert.deepEqual(a2.records.purchaseOrders,a1.records.purchaseOrders);assert.match(await(await h.request('/api/larder/archive.csv')).text(),/replenishmentPlans/)
 })
 
-test('Bounded grants independently authorize one internal reflow, stop at limits or lost authority, and restore inactive without replay',async t=>{
+const checkBoundedGrantsIndependentlyAuthorizeOneInternalReflow = ['Bounded grants independently authorize one internal reflow, stop at limits or lost authority, and restore inactive without replay',async t=>{
   const h=await installation({now:scheduleNow});t.after(()=>h.close());const w=await workshop(h),owner=(await h.state()).actor
   const planner=await h.person('synthetic-larder-951@example.test','planner'),reviewer=await h.person('synthetic-larder-952@example.test','manager'),agent=await h.person('synthetic-larder-953@example.test','agent')
   const start='2026-11-25T00:00:00Z'
@@ -1314,13 +1348,19 @@ test('Bounded grants independently authorize one internal reflow, stop at limits
   assert.equal(restored.status,'draft');assert.equal(restored.approvedBy,null);assert.ok(restored.history.some(g=>g.status==='active'))
   assert.deepEqual(saved.records.schedulePlans,archive.records.schedulePlans);assert.deepEqual(saved.records.scheduleBookings,archive.records.scheduleBookings)
   assert.match(await(await h.request('/api/larder/archive.csv')).text(),/scheduleGrants/)
-})
+}]
+
+journey("Capacity recovery, outage review and bounded delegation", [
+  checkEventRecoveryPersistsOnceAfterRestartPreserves,
+  checkIsolatedOutageScenariosProtectThisWeekManual,
+  checkBoundedGrantsIndependentlyAuthorizeOneInternalReflow,
+])
 
 const costReport = async (h, name, query='', as) => {
   const res=await h.request(`/api/larder/costing/${name}${query}`,{as});assert.equal(res.status,200,await res.clone().text());return res.json()
 }
 
-test('AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope', async t => {
+const checkOrderExplanationsCiteOverdueMaterialReconcileMargin = ['AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope', async t => {
   const now = '2026-11-12T15:30:00.000Z'
   const h = await installation({ now }); t.after(() => h.close())
   const item = await h.command('item.save', { sku: 'EXPLAIN-BLANK', name: 'Board blank', kind: 'buy', baseUnit: 'each', standardCost: '10' })
@@ -1402,9 +1442,9 @@ test('AGENT-006 order explanations cite overdue material and reconcile the margi
   assert.deepEqual((await read('delay', operator.cookie)).overdue, [{
     lineId, itemId: item.id, date: '2026-11-10', quantity: '3', restricted: true,
   }])
-})
+}]
 
-test('AGENT-006 a late customer delivery follows released work to its missing component or late completion', async t => {
+const checkLateCustomerDeliveryFollowsReleasedWorkIts = ['AGENT-006 a late customer delivery follows released work to its missing component or late completion', async t => {
   const h = await installation({ now: '2026-11-12T15:30:00.000Z' }); t.after(() => h.close())
   const part = await h.command('item.save', { sku: 'DELAY-PART', name: 'Component', kind: 'buy', baseUnit: 'each' })
   const product = await h.command('item.save', { sku: 'DELAY-MADE', name: 'Assembly', kind: 'make', baseUnit: 'each' })
@@ -1439,7 +1479,12 @@ test('AGENT-006 a late customer delivery follows released work to its missing co
   assert.deepEqual(nextDelay.overdue[0].work.find(job => job.id === nextWork.id), {
     id: nextWork.id, reference: nextWork.reference, completionOn: '2026-11-16', inputsCovered: true, shortages: [],
   })
-})
+}]
+
+journey("AGENT-006 order margin and delay explanations", [
+  checkOrderExplanationsCiteOverdueMaterialReconcileMargin,
+  checkLateCustomerDeliveryFollowsReleasedWorkIts,
+])
 
 async function zeroCostPolicy(h,overrides={}) {
   const p=await h.command('costing.policy.prepare',{standardLaborRate:'0',machineRate:'0',overheadRate:'0',overtimeAfterHours:'8',overtimeMultiplier:'1.5',reason:'synthetic-larder-401 explicit allocation rule',...overrides})
@@ -1493,7 +1538,7 @@ test('COST-004 shipment and return margins keep open commitments, channel/custom
   const later=(await costReport(h,'margins',`?orderId=${o.id}`)).rows[0];assert.equal(later.quotedMarginPercent,pinned);assert.equal(later.actualMargin,'51.00')
 })
 
-test('COST-003 component usage and price variances reconcile two jobs to one order and export their sources',async t=>{
+const checkComponentUsagePriceVariancesReconcileTwoJobs = ['COST-003 component usage and price variances reconcile two jobs to one order and export their sources',async t=>{
   const h=await installation();t.after(()=>h.close());await zeroCostPolicy(h,{standardLaborRate:'10',overheadRate:'2'})
   const me=(await h.state()).actor,calendar=await h.command('capacity.labor',{name:'synthetic-larder-500',timeZone:'UTC',effectiveFrom:'2026-01-01',effectiveTo:'2027-12-31',shifts:[{weekdays:[0,1,2,3,4,5,6],start:0,end:1440}],operatorIds:[me.id],skills:[],capacity:1,reason:'synthetic-larder-501 costed time'})
   await h.command('capacity.rate',{laborId:calendar.id,hourlyRate:'10',burdenRate:'0',reason:'synthetic-larder-502 actual retained rate'})
@@ -1517,9 +1562,9 @@ test('COST-003 component usage and price variances reconcile two jobs to one ord
   assert.match(await(await h.request(`/api/larder/costing/variances.csv?orderId=${o.id}`)).text(),/usageVariance/)
   const source=await(await h.request('/api/larder/archive')).json(),target=await installation();t.after(()=>target.close());assert.equal((await target.request('/api/larder/archive/restore',{method:'POST',body:source})).status,200)
   assert.equal((await costReport(target,'margins',`?orderId=${o.id}`)).rows[0].actualCost,'69.00');assert.match(await(await h.request('/api/larder/archive.csv')).text(),/costValuations/)
-})
+}]
 
-test('COST-001 approved time overtime and service costs roll through scrap and downstream work as correcting valuations',async t=>{
+const checkApprovedTimeOvertimeServiceCostsRollScrap = ['COST-001 approved time overtime and service costs roll through scrap and downstream work as correcting valuations',async t=>{
   const h=await installation();t.after(()=>h.close());const me=(await h.state()).actor
   const manager=await h.person('synthetic-larder-423@example.test','manager'),accounts=await h.person('synthetic-larder-424@example.test','accounts'),agent=await h.person('synthetic-larder-425@example.test','agent')
   const policy=await manager.run('costing.policy.prepare',{standardLaborRate:'25',machineRate:'2',overheadRate:'3',overtimeAfterHours:'8',overtimeMultiplier:'1.5',reason:'synthetic-larder-426 costing policy'})
@@ -1585,7 +1630,7 @@ test('COST-001 approved time overtime and service costs roll through scrap and d
   const restricted=await h.person('synthetic-larder-456@example.test','manager');await h.command('member.scope',{operatorId:restricted.id,locations:null,costsRestricted:true})
   for(const as of [restricted.cookie,agent.cookie])assert.equal((await h.request('/api/larder/attachments/'+charge.evidence.id,{as})).status,403)
   const hidden=(await costReport(h,'variances',`?workOrderId=${w.id}`,restricted.cookie)).jobs[0];assert.equal(hidden.actualCost,'restricted');assert.equal(hidden.laborSources[0].hourlyRate,'restricted')
-})
+}]
 
 test('COST-006 COST-008 filtered performance retains denominators and missing clocks, receipt rejects and in-app scheduled snapshots',async t=>{
   const h=await installation({now:'2026-10-27T10:00:00.000Z'});t.after(()=>h.close());const w=await workshop(h),today='2026-10-27',me=(await h.state()).actor
@@ -1746,7 +1791,7 @@ test('COST-006 COST-008 filtered performance retains denominators and missing cl
   }
 })
 
-test('COST-001 unvalued production lots keep weighted average until an actual valuation is approved',async t=>{
+const checkUnvaluedProductionLotsKeepWeightedAverageUntil = ['COST-001 unvalued production lots keep weighted average until an actual valuation is approved',async t=>{
   const h=await installation();t.after(()=>h.close());await zeroCostPolicy(h)
   const location=await h.command('location.save',{name:'synthetic-larder-540'}),raw=await h.command('item.save',{sku:'synthetic-larder-541',name:'Raw',kind:'buy',baseUnit:'each'}),product=await h.command('item.save',{sku:'synthetic-larder-542',name:'Product',kind:'make',baseUnit:'each',standardCost:'10'})
   await h.command('opening.record',{locationId:location.id,countedOn:'2026-10-01',countedBy:'synthetic-larder-543',valuationBasis:'supplier-invoice',evidence:evidence(),lines:[{itemId:raw.id,quantity:'4',unitCost:'10'},{itemId:product.id,quantity:'2',unitCost:'30'}]})
@@ -1764,7 +1809,13 @@ test('COST-001 unvalued production lots keep weighted average until an actual va
   assert.deepEqual((await h.state()).movements,before)
   const second=await ship();assert.equal((await h.state()).movements.find(m=>m.documentId===second.id&&m.kind==='shipment').unitCost,'10')
   const report=(await costReport(h,'margins',`?orderId=${order.id}`)).rows[0];assert.equal(report.actualCost,'20.00');assert.equal(report.sources.reduce((n,x)=>n+parse(x.cost),0n),parse('20'))
-})
+}]
+
+journey("COST-001 COST-003 manufacturing variances and valuation", [
+  checkComponentUsagePriceVariancesReconcileTwoJobs,
+  checkApprovedTimeOvertimeServiceCostsRollScrap,
+  checkUnvaluedProductionLotsKeepWeightedAverageUntil,
+])
 
 async function nestingWorkshop(h, dates = { manufacturedOn: '2026-10-01', expiresOn: '2027-10-01', retestOn: '2027-09-01', storage: 'Dry covered rack' }, received = false) {
   const loc = await h.command('location.save', { name: 'Sheet store' })
@@ -1793,7 +1844,7 @@ async function nestingWorkshop(h, dates = { manufacturedOn: '2026-10-01', expire
   return { loc, sheet, lot, jobs, prepare, report, file }
 }
 
-test('CAP-008 three original jobs retain demand and revisions in an inert nesting review with reconciled yield, offcuts and cost shares', async t => {
+const checkThreeOriginalJobsRetainRevisionsAnInert = ['CAP-008 three original jobs retain demand and revisions in an inert nesting review with reconciled yield, offcuts and cost shares', async t => {
   const h = await installation({ now: '2026-10-25T12:00:00.000Z' }); t.after(() => h.close())
   const f = await nestingWorkshop(h)
   const window = { asOf: '2026-11-01T00:00:00Z', days: 7 }
@@ -1845,9 +1896,9 @@ test('CAP-008 three original jobs retain demand and revisions in an inert nestin
   await h.command('nest.import', { groupId: protectedGroup.id, version: protectedGroup.version, file: f.file(f.report), capacity: window }, { error: 'PROTECTED' })
   const protectedAfter = await h.state()
   for (const key of ['workGroups', 'scheduleBookings', 'schedulePolicies', 'movements', 'version']) assert.deepEqual(protectedAfter[key], protectedBefore[key], key)
-})
+}]
 
-test('CAP-008 invalid or stale nesting leaves work, stock and attachments intact', async t => {
+const checkInvalidStaleNestingLeavesWorkStockAttachments = ['CAP-008 invalid or stale nesting leaves work, stock and attachments intact', async t => {
   const h = await installation(); t.after(() => h.close())
   const f = await nestingWorkshop(h)
   await h.command('nest.prepare', { ...f.prepare, members: [f.prepare.members[0], f.prepare.members[0]] }, { error: 'DUPLICATE_WORK' })
@@ -1895,9 +1946,9 @@ test('CAP-008 invalid or stale nesting leaves work, stock and attachments intact
   await h.command('nest.import', { groupId: pending.id, version: pending.version, file: f.file(f.report) }, { error: 'STALE' })
   const current = (await h.state()).workOrders.find(w => w.id === f.jobs[0].id)
   await h.command('nest.prepare', { ...f.prepare, members: f.prepare.members.map((m, i) => i ? m : { ...m, version: current.version }) }, { error: 'STATE' })
-})
+}]
 
-test('CAP-008 nesting preparation obeys live roles, location scope and cost restrictions including replay', async t => {
+const checkNestingPreparationObeysLiveRolesLocationScope = ['CAP-008 nesting preparation obeys live roles, location scope and cost restrictions including replay', async t => {
   const h = await installation(); t.after(() => h.close())
   const f = await nestingWorkshop(h), planner = await h.person('nest-planner@example.test', 'planner'), warehouse = await h.person('nest-warehouse@example.test', 'warehouse')
   await warehouse.run('nest.prepare', f.prepare, { error: 'FORBIDDEN' })
@@ -1920,9 +1971,9 @@ test('CAP-008 nesting preparation obeys live roles, location scope and cost rest
   await h.command('member.scope', { operatorId: planner.id, locations: null, costsRestricted: false })
   await h.command('role.set', { operatorId: planner.id, role: 'warehouse' })
   await planner.run('nest.prepare', f.prepare, { error: 'FORBIDDEN' })
-})
+}]
 
-test('CAP-008 owner-approved nesting consumes once, recovers a traced offcut and attributes each original output cost', async t => {
+const checkOwnerApprovedNestingConsumesOnceRecoversTraced = ['CAP-008 owner-approved nesting consumes once, recovers a traced offcut and attributes each original output cost', async t => {
   const h = await installation(); t.after(() => h.close())
   const f = await nestingWorkshop(h), agent = await h.person('nest-agent@example.test', 'agent'), manager = await h.person('nest-manager@example.test', 'manager')
   const group = await h.command('nest.prepare', f.prepare)
@@ -1962,10 +2013,10 @@ test('CAP-008 owner-approved nesting consumes once, recovers a traced offcut and
   assert.deepEqual((await target.state()).workGroups, (await h.state()).workGroups)
   assert.deepEqual((await target.state()).movements, (await h.state()).movements)
   assert.deepEqual((await target.state()).lots.find(l => l.id === recovered.id).dates, f.lot.dates)
-})
+}]
 
 
-test('CAP-008 controlled source recovery requires current evidence, quarantines independent offcuts and preserves exact genealogy through reuse, restart and inert restore', async t => {
+const checkControlledSourceRecoveryRequiresCurrentEvidenceQuarantines = ['CAP-008 controlled source recovery requires current evidence, quarantines independent offcuts and preserves exact genealogy through reuse, restart and inert restore', async t => {
   const makePlan = async (h, itemId) => {
     const plan = await h.command('quality.plan.save', { itemId, stage: 'receipt', name: 'Sheet inspection', required: true, sampleSize: 1, measurements: [{ name: 'Surface', unit: 'score', target: '1', lower: '1', upper: '1' }], attachments: [evidence('Incoming sheet surface check')] })
     return h.command('quality.plan.approve', { planId: plan.id, version: plan.version })
@@ -2117,7 +2168,15 @@ test('CAP-008 controlled source recovery requires current evidence, quarantines 
   assert.ok(trace.rows.some(r => r.basis === 'approved nesting offcut recovery' && r.quantity === '2' && r.value === '20'))
   assert.ok(trace.nodes.some(n => n.lotId === f.lot.id))
   await h.invariant()
-})
+}]
+
+journey("CAP-008 nesting, clearance and traced offcut recovery", [
+  checkThreeOriginalJobsRetainRevisionsAnInert,
+  checkInvalidStaleNestingLeavesWorkStockAttachments,
+  checkNestingPreparationObeysLiveRolesLocationScope,
+  checkOwnerApprovedNestingConsumesOnceRecoversTraced,
+  checkControlledSourceRecoveryRequiresCurrentEvidenceQuarantines,
+])
 
 async function allocationWorkshop(h, received = '10') {
   const loc = await h.command('location.save', { name: 'synthetic-larder-1400 receipt rack' })

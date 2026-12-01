@@ -1,4 +1,4 @@
-import test from 'node:test'
+import { journey } from './journey.mjs'
 import assert from 'node:assert/strict'
 import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
@@ -9,7 +9,7 @@ const files = [{ name: 'Items.csv', content }]
 const input = { kit: 'mrpeasy', label: 'Workshop items', files, defaults: { baseUnit: 'piece', kind: 'make' } }
 const commit = p => ({ importId: p.id, version: p.version, acceptRejected: p.rejected.length })
 
-test('MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and skips repeat imports per installation', async t => {
+const checkMRPeasyStockItemsCSVMapsCatalogueRows = ['MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and skips repeat imports per installation', async t => {
   const workshop = await installation(); t.after(() => workshop.close())
   const other = await installation(); t.after(() => other.close())
   const manager = await workshop.person('catalog-manager@example.test', 'manager')
@@ -84,9 +84,9 @@ test('MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and
   assert.equal(undone.files[0].content, undefined)
   assert.equal((await workshop.state()).items.length, 0)
   assert.equal((await other.state()).items.filter(item => item.importId === otherBatch.id).length, 9)
-})
+}]
 
-test('MRPeasy stock grid accepts only the expected CSV shape and a commit must match its preview', async t => {
+const checkMRPeasyStockGridAcceptsOnlyExpectedCSV = ['MRPeasy stock grid accepts only the expected CSV shape and a commit must match its preview', async t => {
   const h = await installation(); t.after(() => h.close())
   const preview = content => h.command('import.preview', { kit: 'mrpeasy', label: 'MRPeasy default grid', files: [{ name: 'export.csv', content }] })
   await h.command('import.preview', { ...input, files: [{ name: 'orders.csv', content: 'Order,Delivery date\n1,11/30/26' }] }, { error: 'KIT_SHAPE' })
@@ -110,9 +110,9 @@ test('MRPeasy stock grid accepts only the expected CSV shape and a commit must m
   const refreshed = await preview(source)
   assert.equal(refreshed.counts.products, 0)
   assert.deepEqual((await h.state()).items.map(i => [i.id, i.name, i.baseUnit]), [[native.id, 'Existing seal', 'box']])
-})
+}]
 
-test('MRPeasy refuses an oversized staged batch before recording a preview or publishing items', async t => {
+const checkMRPeasyRefusesAnOversizedStagedBatchBefore = ['MRPeasy refuses an oversized staged batch before recording a preview or publishing items', async t => {
   const h = await installation(); t.after(() => h.close())
   const rows = Array.from({ length: 10_000 }, (_, i) => `BULK-${i},${'A'.repeat(110)},pcs`)
   const header = 'Part No.,Part description,Unit of measurement'
@@ -126,4 +126,10 @@ test('MRPeasy refuses an oversized staged batch before recording a preview or pu
   const smaller = await h.command('import.preview', { ...input, files: [{ name: 'Items.csv', content: [header, ...rows.slice(0, 1000)].join('\n') }] })
   await h.command('import.commit', commit(smaller))
   assert.equal((await h.state()).items.length, 1000)
-})
+}]
+
+journey("MOVE-002 MRPeasy catalogue mapping, size limits and custody", [
+  checkMRPeasyStockItemsCSVMapsCatalogueRows,
+  checkMRPeasyStockGridAcceptsOnlyExpectedCSV,
+  checkMRPeasyRefusesAnOversizedStagedBatchBefore,
+])
