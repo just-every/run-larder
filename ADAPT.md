@@ -29,3 +29,8 @@ Read [AGENTS.md](AGENTS.md) before changing product behaviour.
 
 [Kettle & Crumb](examples/kettle-and-crumb/README.md) is a worked example
 that uses both configuration files.
+
+Run `node tests/browser/run.mjs customization.spec.ts` for a focused check of
+the current checkout's brand, contact category and receiving default. The runner
+builds a disposable installation. See [README.md](README.md#where-things-are)
+for the full suite.
