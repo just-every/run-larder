@@ -185,7 +185,7 @@
       "executable": false
     },
     "ADAPT.md": {
-      "sha256": "5b76310fd7eec16019c5f182748d151e58dda19baa553ad578b196685ee29dde",
+      "sha256": "0d95d6828e31d14bd1825d0fb127d3766a9d5ad27120b4bab335154fd7300ab6",
       "executable": false
     },
     "ADAPTING.md": {
@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/backup-and-restore.md": {
-      "sha256": "9e2298138f25687a8b360f56631352c6821268ae50016756d2333c877305f73f",
+      "sha256": "af2bfef97e61cc0e0f950fb661975335df5baa5ff0a882eadefec692eb1082fd",
       "executable": false
     },
     "docs/CLAIMS.md": {
@@ -362,6 +362,10 @@
     },
     "examples/saltmarsh-outdoor/odoo/uom.uom.csv": {
       "sha256": "1b7f8393ffd21db5e72f1537f3021024a33167196a7304473fdd963d42345b8a",
+      "executable": false
+    },
+    "examples/saltmarsh-outdoor/RUNBOOK.md": {
+      "sha256": "3ff2be8a0dc579449d20f6a4e126a640c9169bfb5c7e4e397ab0c193cd82e9be",
       "executable": false
     },
     "fixtures/fishbowl/Part.csv": {
@@ -577,7 +581,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "68f4e39c39732b105182549f3a092c9783b2c60ab89d022c6774b386bf507d76",
+      "sha256": "e0b41b33b4f733e9e6d21d2519cf1d2b59d9960eba5f244e5684da02ad53cac8",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -829,7 +833,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "a9f8b888df7b66f011533f4e82a3cd559af960d79a5cebbdb047211713c80ede",
+      "sha256": "d369db8ea6fb826ef0afc9665e86a3477e9f3d19ed0a7a6a3abf407319b5b932",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -865,7 +869,7 @@
       "executable": false
     },
     "RUN-LOCALLY.md": {
-      "sha256": "e15da7c2712642194fa3389681399dbe5fe43a72415afe804f2bc47b89149635",
+      "sha256": "a1a88850d85e381aa1997f9025f7f4c75b87e9edc30728a0f922dca1342af61b",
       "executable": false
     },
     "scripts/build-deployment-spec.mjs": {
@@ -5161,7 +5165,7 @@
       "executable": false
     },
     "src/ui/make.tsx": {
-      "sha256": "b4457ea5d551d10386fe8e649684225e05c1e79c26481c62b6bc536adf6540f7",
+      "sha256": "828dab015cac212a7b1fb9c29f749aa12feed42af718aefe0810a8b3bc9c4d2c",
       "executable": false
     },
     "src/ui/more.tsx": {
@@ -5677,7 +5681,7 @@
       "executable": false
     },
     "tests/browser/documents.spec.ts": {
-      "sha256": "276452767650665369eabfa75397f1d1dbe2269ffc17fc3c7499b583f3456eba",
+      "sha256": "476ff1b175b57beeb9bc870892c66260414f8b9c138c16b3b336340cd9ddf1dd",
       "executable": false
     },
     "tests/browser/downtime.spec.ts": {
@@ -5717,7 +5721,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "3893b40d249e1ec7a979b9b8f2f7a5c205bef8c91b8960d38eff6b0043d69575",
+      "sha256": "da6de4c84c6362c9c496d53efcdb1980ac2aff4496073552c8aa025e7e7bb6e9",
       "executable": false
     },
     "tests/browser/katana-move-in.spec.ts": {

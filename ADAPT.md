@@ -13,6 +13,20 @@ Use the source files below for the installed brand and workflow defaults.
 | Contact category | In `src/larder/customization.json`, replace `contactCategory: null` with a label and `options` containing unique, stable string `value` codes and display `label` strings. Use operational categories such as delivery runs. The existing contact form, list, top-bar search and business archive use this field. |
 | Purchase receiving default | Set `receiptInspectionDefault` in the same file to `quarantine`, `accept` or `""` (ask the receiver to choose). This sets the purchase order’s **Receive delivery** form. The person submits the choice, and the existing receipt, stock and quarantine rules still apply. API and scan inputs have their documented behaviour. |
 
+For a **customer quote**, save the legal name, billing and shipping addresses
+and document accent in **Settings → US business settings**. A saved document
+accent overrides the checkout accent. Set optional plain-text `quoteFooter`
+in `src/branding.json` for instructions printed after a quote's total. Open
+an unconfirmed quote in **Orders → Preview quote** to check the customer copy.
+
+For an **item category**, set `categoryLabel` in `src/branding.json`. On an
+Odoo move-in include **Product Category → Name** (`categ_id/name`) in
+`product.product.csv`. Blank or absent values leave the category empty.
+After commit check a source SKU, search its category and download the active
+catalog CSV. If you already committed an export without categories, update the
+existing IDs using the [catalog bulk edit](ADAPTING.md#categories-and-workflow-settings).
+For a complete local handoff, follow the [Saltmarsh runbook](examples/saltmarsh-outdoor/RUNBOOK.md).
+
 Category values belong to each contact and round-trip as part of the existing
 `parties` collection. Labels and choices belong to this checkout. Keep a code
 when renaming its label. If a code is retired or the configuration is absent

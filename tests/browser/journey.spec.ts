@@ -134,6 +134,10 @@ test('owner runs an order from Odoo move-in to accountant handoff at 1440px', as
   await act(page, () => page.getByRole('button', { name: /^Commit, leaving 10 rejected rows out$/ }).click())
   await expect(page.locator('.chip', { hasText: 'Committed' }).first()).toBeVisible()
   await shot(page, 'move-in')
+  const importedPo = (await state(page)).purchaseOrders.find((p: any) => p.sourceReference === 'P00018')
+  await page.goto(`${origin}/app#make/po/${importedPo.id}`)
+  await expect(page.getByText('Approved in Odoo (P00018); accepted with the move-in')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Receive delivery' })).toBeVisible()
   // The confirmed order: reserve, then draft and make the shortfall.
   await page.goto(`${origin}/app#orders`)
   await shot(page, 'orders')

@@ -269,8 +269,7 @@ rer dev
 Stop the running app so no operation can write during the backup. Export saves
 its domain data before reset removes the local installation. Reset makes the
 destination empty, as import requires. Import restores the saved domain data;
-setup then establishes the owner and private local configuration excluded from
-the archive. Start development to use the restored installation.
+setup reuses the restored owner and recreates private local configuration. Start development to use the restored installation.
 
 Other supported operations are `rer verify`, `rer deploy` and `rer describe`.
 
@@ -283,8 +282,9 @@ operations and ambiguous or linked state.
 
 Local export creates a private archive with an integrity receipt and explicit
 exclusions. Import validates the archive and restores into an empty destination.
-After import, run setup to establish the owner and local configuration. Auth,
-private settings and transient runtime state are excluded. Remote
+After import, run setup with the restored owner mailbox. The installation
+backup includes native accounts and roles. Active sessions, private settings
+and transient runtime state are excluded. Remote
 transfer is unsupported by the maintained references and fails visibly.
 
 Real deployment uses the owner-account procedure and its private credentials.

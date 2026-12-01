@@ -21,9 +21,16 @@ Tests: `pnpm run test:larder` (API flows) and `node tests/browser/run.mjs` (brow
 
 ## Adapt it to your business
 
-Use the [adoption guide](ADAPT.md) to change the installed brand, add a contact
-category and set a receiving default. The [Kettle & Crumb example](examples/kettle-and-crumb/README.md)
-works through all three with an Auckland wholesale bakery.
+The [Saltmarsh Outdoor Co. runbook](examples/saltmarsh-outdoor/RUNBOOK.md)
+takes an online retailer from a blank local installation through an Odoo stock
+and order move-in, branded customer quote and first warehouse receipt. It
+includes the source CSVs, expected opening balances and a two-person role check.
+
+Start with [ADAPT.md](ADAPT.md) for the installed brand, customer quote wording,
+contact categories and receiving default. [ADAPTING.md](ADAPTING.md) covers
+item categories and bin replenishment. The [Kettle & Crumb](examples/kettle-and-crumb/README.md)
+and [Brightpath Physio](examples/brightpath-physio/README.md) examples exercise
+those settings in other businesses.
 
 ## Run it locally
 
@@ -128,13 +135,6 @@ checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
 pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
 remote-transfer support.
 
-## Adapt Larder for a business
-
-Start with the [adaptation guide](ADAPTING.md) to choose between checkout
-branding, catalog data and owner-controlled workflow settings. The
-[Brightpath Physio example](examples/brightpath-physio/README.md) applies all
-three to a four-clinic supplies operation in Leeds.
-
 ## Built on Base
 
 Larder was composed from Base's foundation at `79f61faef682f9d6cdb64e843cfbd3cf02887982` and runs Base's commands from the pinned `@runeditrun/rer` package. It includes Hono,
@@ -171,9 +171,10 @@ in the adapter. Setup must preserve existing local owner/data and exact private
 settings on reruns. Never create a second owner or rotate secrets implicitly.
 
 Local durable data lives in `.wrangler/state`; private settings default to
-`.dev.vars` with mode 0600. Local export/import covers declared supported
-resources and excludes owner/auth, private settings and transient
-runtime state. Every first-party seed verifies local export/import/export
+`.dev.vars` with mode 0600. The local installation backup includes native owner and teammate account
+records and their roles. Private settings and active sessions are excluded.
+The portable business archive retains original actor labels. Set up access for
+its destination in Settings → People and roles. Every first-party seed verifies local export/import/export
 equivalence across its supported resources. Preserve applied migration history
 and require forward migrations for schema changes. Remote transfer is supported
 only when the adapter covers all required resources.

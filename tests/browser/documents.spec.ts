@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import { readFileSync } from 'node:fs'
 
+const brand: { quoteFooter?: string } = JSON.parse(readFileSync(new URL('../../src/branding.json', import.meta.url), 'utf8'))
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 
 async function command(page: Page, type: string, payload: object) {
@@ -77,6 +79,9 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
       await expect(page.locator('main')).toHaveCSS('border-top-color', 'rgb(36, 92, 81)')
       await expect(page.getByText(preview.party, { exact: true })).toBeVisible()
       await expect(page.getByText(preview.ref, { exact: preview.label === 'quote' })).toBeVisible()
+      const footer = page.locator('main footer')
+      if (preview.label === 'quote' && brand.quoteFooter) await expect(footer).toHaveText(brand.quoteFooter)
+      else await expect(footer).toHaveCount(0)
       if (preview.label === 'quote') {
         await expect(page.getByText('5 Maple Court', { exact: false })).toBeVisible()
         await expect(page.getByText('9 Walnut Lane', { exact: false })).toBeVisible()
