@@ -5465,7 +5465,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "39ed7e6c6ef64c752f9447c3b007a9f5bd8f26c760741d6ecaa7f5a400789a99",
+      "sha256": "5caefbf1c53cf36a29c33a701cf9efd8b8dc1a550466cdd1009c1095f8ab4b22",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5597,7 +5597,7 @@
       "executable": false
     },
     "tests/api/worker.ts": {
-      "sha256": "acde1d67b3e6d37a5cc30d22cce854e278f62d2845113140dacf0ec2f67fed3c",
+      "sha256": "d10403aa914c5ae20df52d6404d1627df95176a4a748165589fa8acc25cff800",
       "executable": false
     },
     "tests/browser/approvals.spec.ts": {

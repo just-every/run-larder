@@ -53,10 +53,16 @@ async function script(now, beforeCommit, customizationPath) {
   return bundle
 }
 
-// Every committed migration, as `rer setup` and `rer reset` leave a database.
-export async function migrate(db) {
-  for (const file of (await readdir('migrations/core')).filter(n => n.endsWith('.sql')).sort())
-    await db.batch(unstable_splitSqlQuery(await readFile('migrations/core/' + file, 'utf8')).map(q => db.prepare(q)))
+async function migrate(origin, setup) {
+  const files = (await readdir('migrations/core')).filter(name => name.endsWith('.sql')).sort()
+  const migrations = await Promise.all(files.map(async file => unstable_splitSqlQuery(await readFile(join('migrations/core', file), 'utf8'))))
+  // Send the whole migration plan once. D1 preparation inside the Worker avoids
+  // a synchronous Miniflare proxy round trip for each SQL statement.
+  const response = await fetch(origin + '/__test/migrate', {
+    method: 'POST', headers: { authorization: `Bearer ${setup}`, 'content-type': 'application/json' },
+    body: JSON.stringify(migrations),
+  })
+  assert.equal(response.status, 204, await response.text())
 }
 
 // Public installation commands get an isolated checkout, home and canonical
@@ -133,9 +139,9 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     const address = await mf.ready
     origin = address.origin
     await mf.setOptions(options(Number(address.port)))
-    let db = await mf.getD1Database('DB')
-    if (!native) await migrate(db)
+    if (!native) await migrate(origin, setup)
     else await writeFile(join(native.checkout, '.dev.vars'), Object.entries({ ...bindings(), INSTALLATION_KEY: randomBytes(32).toString('hex') }).map(([key, value]) => `${key}=${JSON.stringify(value)}`).join('\n') + '\n', { mode: 0o600 })
+    let db = await mf.getD1Database('DB')
     let owner = ''
     const request = (path, { method = 'GET', body, as = owner, raw } = {}) => fetch(origin + path, {
       method, redirect: 'manual', headers: { origin, 'content-type': 'application/json', ...(as ? { cookie: as } : {}) },
