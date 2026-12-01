@@ -8,23 +8,26 @@ coverage has twelve minutes.
 
 | Entry | Coverage |
 | --- | --- |
-| Branch push or pull request | Four push partitions, qualified reuse, or reviewed light coverage |
+| Branch push | Four push partitions, qualified reuse, or reviewed light coverage |
 | Monday and Thursday at 03:35 UTC | Four nightly partitions, or qualified nightly reuse |
-| Any tag push | All eight push and nightly partitions, always |
 | Manual or reusable Verify | The selected `push`, `nightly`, or `all` tier |
+
+For release-tag coverage, dispatch Verify on the tag. A tag dispatch runs all
+distinct partitions without reuse.
 
 The schedule is Base's deterministic seed-name transformation for `larder`:
 one static Monday and Thursday minute between 02:00 and 07:59 UTC. Main's
 concurrency key contains its run ID, so main runs cannot replace one another.
-Other refs cancel superseded runs; event names separate PR planning from its
-branch push producer and from scheduled or manual runs.
+Other refs cancel superseded runs. Event names keep branch pushes independent
+from scheduled and manual runs.
 
 ## Retained product wall
 
 `verification.json` declares the four push partitions and four `nightly-`
 equivalents with globally unique names. The nightly names select the same real
 commands. Nothing from Larder's existing push wall moves out of push coverage.
-The `all` tier runs eight shard jobs.
+The `all` tier runs each distinct partition once, using the nightly shard
+names for identical coverage.
 
 - `foundation` checks generated contract documents, source-lock freshness and
   first-party composition, then runs `pnpm run verify` with
@@ -35,6 +38,11 @@ The `all` tier runs eight shard jobs.
 - `browser-1` and `browser-2` run `node tests/browser/run.mjs --shard=1/2` and
   `--shard=2/2`. Together they run every browser test, each with one worker and
   its own real installation, setup, data and `rer dev` process.
+
+Verify checks `test-budget.json` against the Node TAP total and the full
+Playwright discovery total. The count includes skipped cases and one
+emitted-Worker runtime journey. The fleet ceiling is 200. Update the recorded
+suite counts when cases change.
 
 Only GitHub CI may select `LARDER_VERIFY_PART=foundation`. Unknown partitions
 or local use are refused by the adapter. Ordinary local `rer verify` retains
@@ -61,16 +69,13 @@ those assertions and installation boundaries intact.
 
 Base's delivered `verify-ci.mjs`, `verify-app.mjs`, `verify-plan.mjs`,
 `verify-evidence.mjs` and `verify-light.mjs` implement planning. A full branch
-push emits `full-push-proof` only after all four push partitions pass. Light,
-reused, PR, manual, scheduled and tag runs do not produce branch push proof.
+push emits `full-push-proof` only after all four push partitions pass.
 The stable final `verify` aggregate requires successful planning and the
 selected coverage; failures and cancellations cannot pass it.
 
 Reuse requires the newest eligible same-workflow, same-repository producer's
 successful latest attempt, required shard jobs and aggregate. An identical SHA
-on another branch may reuse full push proof. A same-repository PR may reuse its
-head's full push proof only when the tested merge tree equals the head tree;
-its bounded wait otherwise selects full coverage. A single direct parent may
+on another branch may reuse full push proof. A single direct parent may
 supply proof for an identical Git tree. Missing, ambiguous, incomplete or
 inaccessible evidence runs full coverage.
 
@@ -89,7 +94,7 @@ Only successful complete nightly coverage on main, from a scheduled or manual
 run, saves `nightly-green-<full-sha>`. The immutable cache marker is a lookup
 hint: skipping also requires the newest trusted run's `nightly-proof`, every
 nightly partition and successful aggregate. A newer failed attempt defeats an
-old marker. Tags always run all coverage and bypass reuse.
+old marker.
 
 ## Runner setup and adoption
 

@@ -4,12 +4,12 @@ Larder's first move-in kit reads Odoo 17/18 CSV exports made with **“I want to
 
 | File | Required columns | Also read |
 | --- | --- | --- |
-| `res.partner.csv` | `id, name` | `customer_rank, supplier_rank, email, vat, is_company` |
+| `res.partner.csv` | `id, name` | `customer_rank, supplier_rank, email, vat` |
 | `uom.uom.csv` | `id, name, category_id/id, uom_type` | `factor` (smaller units), `factor_inv` (bigger units), `active` |
 | `product.product.csv` | `id, default_code, name, uom_id/id` | `type, product_tmpl_id/id, product_template_attribute_value_ids` (“Attribute: Value, …”), `route_ids/id` (manufacture route marks the item as made), `standard_price, list_price, active` |
-| `stock.location.csv` | `id, complete_name, usage` | `active` (only `internal` locations hold stock) |
-| `mrp.bom.csv` | `id, product_tmpl_id/id, product_qty, product_uom_id/id, bom_line_ids/product_id/id, bom_line_ids/product_qty, bom_line_ids/product_uom_id/id` | `product_id/id, code, type, operation_ids/name, operation_ids/workcenter_id/id, operation_ids/workcenter_id/name` (or `operation_ids/workcenter_id`), `operation_ids/time_cycle_manual` |
-| `stock.quant.csv` | `product_id/id, location_id/id, quantity` | `lot_id/name, product_uom_id/id, inventory_date` |
+| `stock.location.csv` | `id, complete_name, usage` | — |
+| `mrp.bom.csv` | `id, product_tmpl_id/id, product_qty, product_uom_id/id, bom_line_ids/product_id/id, bom_line_ids/product_qty, bom_line_ids/product_uom_id/id` | `product_id/id, type, operation_ids/name, operation_ids/workcenter_id/id, operation_ids/workcenter_id/name` (or `operation_ids/workcenter_id`), `operation_ids/time_cycle_manual` |
+| `stock.quant.csv` | `product_id/id, location_id/id, quantity` | `id` (for row messages), `lot_id/name, product_uom_id/id` |
 | `sale.order.csv` | `id, name, partner_id/id, state, order_line/product_id/id, order_line/product_uom_qty, order_line/price_unit` | `commitment_date, validity_date, client_order_ref, order_line/qty_delivered, order_line/product_uom/id` |
 | `purchase.order.csv` | `id, name, partner_id/id, state, order_line/product_id/id, order_line/product_qty, order_line/price_unit` | `date_planned, partner_ref, order_line/qty_received, order_line/product_uom/id` |
 

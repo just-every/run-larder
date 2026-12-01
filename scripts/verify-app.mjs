@@ -16,6 +16,18 @@ export async function verificationPlan() {
  return plan;
 }
 
+export function verificationShards(plan, tier) {
+ if (tier !== 'all') return plan[tier];
+ // Keep the nightly names for nightly-proof when both tiers run the same checks.
+ const seen = new Set();
+ return [...plan.nightly, ...plan.push].filter(shard => {
+  const checks = JSON.stringify([shard.hosted, shard.browser, shard.commands]);
+  if (seen.has(checks)) return false;
+  seen.add(checks);
+  return true;
+ });
+}
+
 export function run(command, env = process.env) {
  console.log(`> ${command}`);
  const result = spawnSync('/bin/bash', ['-euo', 'pipefail', '-c', command], { stdio: 'inherit', env });
@@ -27,7 +39,7 @@ if (process.argv[1] === import.meta.filename) {
  const plan = await verificationPlan();
  const all = [...plan.push, ...plan.nightly];
  const selected = process.env.SEED_VERIFY_SHARD;
- const shards = selected ? all.filter(shard => shard.name === selected) : all;
+ const shards = selected ? all.filter(shard => shard.name === selected) : verificationShards(plan, 'all');
  if (!shards.length) throw Error(`Unknown verification shard: ${selected}`);
  for (const shard of shards) for (const command of shard.commands) run(command);
 }

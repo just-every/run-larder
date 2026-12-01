@@ -15,10 +15,22 @@ const opening = { countedOn: '2026-10-01', valuationBasis: 'standard-cost', coun
 test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals originals, undo is dependency-safe', async t => {
   const h = await installation(); t.after(() => h.close())
   const files = await odooFiles()
+  const manager = await h.person('odooreview@example.test', 'manager')
   const before = (await h.state()).version
-  const preview = await h.command('import.preview', { label: 'Odoo October cutover', files, opening })
+  const payload = { label: 'Odoo October cutover', files, opening }, commandId = 'odoo-move-in-preview-1'
+  const preview = await manager.run('import.preview', payload, { commandId })
   assert.equal(preview.status, 'previewed')
   assert.deepEqual(preview.counts, { contacts: 4, products: 4, locations: 2, boms: 1, openingLines: 3, salesOrders: 2, purchaseOrders: 2 })
+  const unread = [
+    { file: 'mrp.bom.csv', columns: ['code'] },
+    { file: 'res.partner.csv', columns: ['is_company'] },
+    { file: 'stock.quant.csv', columns: ['inventory_date'] },
+  ]
+  assert.deepEqual(preview.unsupported.toSorted((a, b) => a.file.localeCompare(b.file)), unread)
+  const downloadPath = `/api/larder/imports/${preview.id}.json`
+  const downloaded = await h.request(downloadPath, { as: manager.cookie })
+  assert.equal(downloaded.status, 200)
+  assert.deepEqual((await downloaded.json()).unsupported, preview.unsupported)
   const reasons = preview.rejected.map(r => `${r.file}:${r.line}:${r.sourceId}`)
   for (const expected of ['uom.uom.csv:5:__export__.uom_uom_32_bb02', 'uom.uom.csv:6:__export__.uom_uom_33_cc03', 'product.product.csv:7:__export__.product_product_106_ebfc', 'product.product.csv:8:__export__.product_product_101_e1f2', 'product.product.csv:9:__export__.product_product_107_edfe', 'mrp.bom.csv:4:__export__.mrp_bom_12_b002', 'sale.order.csv:6:__export__.sale_order_304_c004'])
     assert.ok(reasons.includes(expected), `missing rejection ${expected} in ${reasons.join(' | ')}`)
@@ -79,6 +91,10 @@ test('LARDER-016 Odoo move-in: preview rejects with source IDs, commit journals 
   const latest = (await h.state()).imports.find(i => i.id === second.id)
   const refused = await h.command('import.undo', { importId: second.id, version: latest.version, reason: 'Too late' }, { error: 'DEPENDENCY' })
   assert.ok(refused.error.details.blocking.length > 0)
+  await h.command('member.scope', { operatorId: manager.id, locations: [s.locations[0].id], costsRestricted: false })
+  await manager.run('import.preview', payload, { commandId, error: 'FORBIDDEN' })
+  await manager.run('import.preview', payload, { error: 'FORBIDDEN' })
+  assert.equal((await h.request(downloadPath, { as: manager.cookie })).status, 403)
 })
 
 // MOVE-007: rehearse twice, reconcile stock value to the cent, compare a day, approve one cutover time, route each channel to one system and keep undo refused after a shipment.

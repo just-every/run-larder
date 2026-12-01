@@ -2,9 +2,8 @@ name: Verify
 
 on:
   push:
+    # Verify branch updates once, including the branch behind a pull request.
     branches: ['**']
-    tags: ['**']
-  pull_request:
   schedule:
     # Base's seed-name renderer: larder; Monday and Thursday at 03:35 UTC.
     - cron: '35 3 * * 1,4'
@@ -49,6 +48,8 @@ jobs:
           fetch-depth: 2
       - name: Check reusable workflow permissions
         run: node scripts/verify-ci.mjs --check-workflows
+      - name: Check the test budget record
+        run: node scripts/check-test-budget.mjs
       - name: Look up complete nightly marker
         id: nightly
         if: ${{ github.event_name == 'schedule' || inputs.tier == 'nightly' }}
@@ -149,6 +150,11 @@ jobs:
           # Old snapshots contain absolute HOME paths; do not restore them here.
           key: seed-ubuntu24-temp-store-${{ runner.arch }}-browser-${{ matrix.browser }}-${{ hashFiles('pnpm-lock.yaml', 'package.json') }}
       - run: pnpm install --frozen-lockfile
+      - name: Count the browser suite
+        if: steps.partition.outputs.part == 'browser-1'
+        run: |
+          set -euo pipefail
+          pnpm exec playwright test --config tests/browser/playwright.config.ts --list --reporter=json | node scripts/check-test-budget.mjs browser
       - run: pnpm run deps
       - name: Install and probe Chromium before system dependencies
         if: matrix.browser
@@ -191,7 +197,10 @@ jobs:
           LARDER_VERIFY_PART: foundation
       - name: Verify the authenticated HTTP API
         if: steps.partition.outputs.part == 'api'
-        run: pnpm run test:larder
+        run: |
+          set -euo pipefail
+          pnpm run test:larder | tee "$RUNNER_TEMP/larder-api.tap"
+          node scripts/check-test-budget.mjs api < "$RUNNER_TEMP/larder-api.tap"
       # The two real installations run the entire browser suite with one worker
       # each. Their setup/dev lifecycle cannot consume another job's build.
       - name: Verify browser partition one

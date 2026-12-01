@@ -225,11 +225,11 @@ if (invokedDirectly()) {
   if (errors.length) process.exit(1);
   console.log('Workflow permissions and shared artifact names are valid.');
  } else {
-  const { verificationPlan, run } = await import('./verify-app.mjs');
+  const { verificationPlan, verificationShards, run } = await import('./verify-app.mjs');
   const plan = await verificationPlan();
   if (mode === '--matrix') {
    if (!['push', 'nightly', 'all'].includes(tier)) throw Error('Usage: verify-ci.mjs --matrix push|nightly|all');
-   const shards = tier === 'all' ? [...plan.push, ...plan.nightly] : plan[tier];
+   const shards = verificationShards(plan, tier);
    console.log(JSON.stringify({ include: shards.map(({ name, browser }) => ({ name, browser })) }));
   } else {
    const shard = [...plan.push, ...plan.nightly].find(shard => shard.name === mode);
