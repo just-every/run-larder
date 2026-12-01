@@ -28,9 +28,6 @@ test('LARDER-001 LARDER-008 LARDER-013 installed brand, contact category and rec
   await page.goto(origin)
   await expect(page.getByRole('heading', { level: 1 })).toContainText(branding.name)
   await expect.poll(() => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim().toLowerCase())).toBe(branding.primaryColor.toLowerCase())
-  await page.goto(origin + '/signin')
-  await expect(page.getByRole('heading', { level: 1 })).toContainText(branding.name)
-  await expect.poll(() => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim().toLowerCase())).toBe(branding.primaryColor.toLowerCase())
 
   try {
     await page.goto(entry)
@@ -43,6 +40,10 @@ test('LARDER-001 LARDER-008 LARDER-013 installed brand, contact category and rec
     await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
     await page.waitForURL(url => url.pathname === '/app')
   }
+  await page.goto(origin + '/signin')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText(branding.name)
+  await expect.poll(() => page.locator('html').evaluate(el => getComputedStyle(el).getPropertyValue('--rer-accent').trim().toLowerCase())).toBe(branding.primaryColor.toLowerCase())
+
   await page.goto(origin + '/app#today')
   const today = branding.todayHeading ?? 'What needs attention'
   await expect(page.getByRole('heading', { name: today, exact: true })).toBeVisible()

@@ -4,6 +4,8 @@ Start with a clean checkout and [launch Larder locally](README.md#run-it-locally
 Review the empty app and its existing settings. Keep changes for your business
 in an example or your own branch. Apply source configuration before first setup
 or stop dev and restart it after editing an existing installation.
+The app's **US business settings** screen edits legal and accounting details.
+Use the source files below for the installed brand and workflow defaults.
 
 | Change | Where to make it |
 | --- | --- |

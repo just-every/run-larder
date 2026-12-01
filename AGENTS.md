@@ -157,3 +157,6 @@ After the final source, test or documentation edit, stage the intended files, ru
 `node scripts/edition-authoring/cli.mjs lock`, stage sources.lock.json and run
 `node scripts/edition-authoring/cli.mjs check`. Commit the resolved contract,
 generated acceptance and fresh source lock together. Keep the current Base pin.
+For an intentional local change to a file listed in `base-copies.json`, run
+`node scripts/edition-authoring/cli.mjs adapt-base PATH` and
+`node scripts/edition-authoring/cli.mjs verify-base --offline` before locking.
