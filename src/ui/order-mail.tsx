@@ -17,7 +17,7 @@ export function OrderMail({ larder, kind, order }: { larder: Larder; kind: Order
   const s = larder.state!, quote = kind === 'quote', name = quote ? 'quote' : 'purchase order'
   const [review, setReview] = useState<OrderMailReview | null>(null)
   const [reviewing, setReviewing] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState<{ message: string; code?: string } | null>(null)
   const history = rows(s, 'orderMail').filter(m => m.kind === kind && m.orderId === order.id).reverse()
   const scope = s.actor.scope
   const canSend = can(s, ['manager', quote ? 'sales' : 'buyer']) && !scope?.costs && scope?.locations == null &&
@@ -26,16 +26,16 @@ export function OrderMail({ larder, kind, order }: { larder: Larder; kind: Order
 
   async function openReview() {
     setReview(null)
-    setError('')
+    setError(null)
     setReviewing(true)
     try {
       const response = await fetch(`/api/larder/order-mail/${kind}/${encodeURIComponent(order.id)}`, { credentials: 'same-origin' })
-      const body = await response.json() as OrderMailReview | { error: { message: string } }
-      if ('error' in body) throw new Error(body.error.message)
+      const body = await response.json() as OrderMailReview | { error: { message: string; code: string } }
+      if ('error' in body) { setError(body.error); return }
       if (!response.ok) throw new Error('The document could not be loaded.')
       setReview(body)
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'The document could not be loaded.')
+      setError({ message: error instanceof Error ? error.message : 'The document could not be loaded.' })
     } finally { setReviewing(false) }
   }
 
@@ -52,13 +52,13 @@ export function OrderMail({ larder, kind, order }: { larder: Larder; kind: Order
       </li>
     })}</ul>}
     {canSend && <>
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{error.message}{error.code === 'RECIPIENT' && <> <a href="#settings/setup">Update contact email</a></>}</p>}
       {!review && <button type="button" className="button" disabled={larder.busy || reviewing} onClick={openReview}>{reviewing ? 'Loading review…' : `Review ${name} email`}</button>}
       {review && <div className="stack">
         <p><strong>To</strong> {review.email}</p>
         <p><strong>Subject</strong> {review.subject}</p>
         <pre>{review.text}</pre>
-        {review.alreadySubmitted && <p>Check the email history for this document version.</p>}
+        {review.alreadySubmitted && <p>Check the email history for this document and recipient.</p>}
         <div className="actions">
           {!review.alreadySubmitted && <button type="button" className="button primary" disabled={larder.busy} onClick={async () => {
             const result = await larder.run('orderMail.send', { kind, orderId: order.id, digest: review.digest })

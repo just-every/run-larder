@@ -1,6 +1,7 @@
 import { sha256 } from '../modules/import-kit/src/d1/index'
 import { fail } from './problem'
 import { newId, text, type Actor, type Context, type State } from './model'
+import { canAccessOrderMail } from './roles'
 import { isScoped, names, scopeOf } from './scope'
 import { visibleState } from './scope-view'
 
@@ -30,7 +31,8 @@ export function attachmentAllowed(s: State, actor: Actor, id: string): boolean {
   const scope = scopeOf(actor), ids = new Set([id])
   const financial = names([...s.marginCharges, ...s.jobCharges, ...s.costValuations, ...s.purchaseOrders.flatMap(o => [o.bills, o.landedCharges, ...(o.supplierClaims ?? []).map((r: any) => r.credits)])], ids)
   if (financial && (!['owner', 'manager', 'accounts'].includes(actor.role) || scope.costs)) return false
-  if (scope.costs && s.orderMail.some(mail => mail.document.id === id)) return false
+  const mail = s.orderMail.find(mail => mail.document.id === id)
+  if (mail) return canAccessOrderMail(actor, mail.kind)
   if (scope.costs && names(s.subcontractOrders.map(o => [o.bill, o.bills]), ids)) return false
   return !isScoped(actor) || names(visibleState(s, scope).state, ids)
 }

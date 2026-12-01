@@ -6,8 +6,8 @@ import { storeAttachment } from './attachments'
 import { cents, decimal, format, times } from './decimal'
 import { get, oneOf, row, type Actor, type Context, type State } from './model'
 import { fail, forbidden } from './problem'
+import { canAccessOrderMail } from './roles'
 import { saleExtension } from './sales-money'
-import { isScoped } from './scope'
 import { authority, recordOrderMailOutcome } from './storage'
 import { purchaseDate } from './supplier-terms'
 
@@ -17,7 +17,7 @@ export type OrderMailReview = { email: string; subject: string; text: string; di
 
 export function authorizeOrderMail(actor: Actor, kind: unknown): OrderMailKind {
   const selected = oneOf(kind, kinds, 'document kind')
-  if (actor.agentDoor || isScoped(actor) || !['owner', 'manager', selected === 'quote' ? 'sales' : 'buyer'].includes(actor.role))
+  if (!canAccessOrderMail(actor, selected))
     forbidden('Sending an order document requires the corresponding sales or purchasing role with unrestricted access.')
   return selected
 }
@@ -47,29 +47,38 @@ function currentOrderDocument(s: State, kind: OrderMailKind, id: unknown) {
     ...(quote && order.billingAddress ? [`Bill to: ${order.billingAddress}`] : []),
     ...(quote && order.shippingAddress ? [`Ship to: ${order.shippingAddress}`] : []),
     ...(!quote && order.supplierSnapshot?.terms ? [`Supplier terms: ${order.supplierSnapshot.terms}`] : []),
-    quote ? `Promised date: ${order.promiseDate}` : `Expected delivery: ${order.expectedDate}`,
+    ...(quote ? [`Promised date: ${order.promiseDate}`] : []),
   ]
-  const currency = order.currency ?? 'USD'
   const lines: string[][] = []
-  let total = 0n
+  const totals = new Map<string, bigint>()
+  const money = quote ? cents : format
   for (const line of order.lines) {
     const item = get(s, 'items', line.itemId, 'item')
     const quantity = decimal(line.quantity)
-    const extension = quote ? saleExtension(quantity, line.unitPrice) : times(quantity, decimal(line.unitPrice))
-    total += extension
-    const itemLabel = [item.sku, item.name, ...Object.values(item.attributes ?? {})].join(' · ')
-    const supplierCode = !quote && line.supplierQuote?.partyCode
+    const supplierQuote = quote ? undefined : line.supplierQuote
+    const currency = supplierQuote?.currency ?? order.currency ?? 'USD'
+    const unitPrice = supplierQuote?.price ?? line.unitPrice
+    const extension = quote ? saleExtension(quantity, unitPrice) : times(quantity, decimal(unitPrice))
+    totals.set(currency, (totals.get(currency) ?? 0n) + extension)
+    const itemLabel = [
+      item.sku, item.name,
+      ...Object.entries(item.attributes ?? {}).map(([name, value]) => `${name}: ${value}`),
+      line.configuration?.explanation,
+      supplierQuote?.partyCode && `Supplier code ${supplierQuote.partyCode}`,
+    ].filter(Boolean).join(' · ')
+    const delivery = purchaseDate(order, line)
+    const requested = line.requestedDate && line.requestedDate !== delivery ? `${delivery} (requested ${line.requestedDate})` : delivery
     lines.push([
-      supplierCode ? `${itemLabel} · Supplier code ${supplierCode}` : itemLabel,
+      itemLabel,
       `${line.quantity} ${item.baseUnit}`,
-      `${currency} ${line.unitPrice}`,
-      `${currency} ${quote ? cents(extension) : format(extension)}`,
-      ...(!quote ? [purchaseDate(order, line)] : []),
+      `${currency} ${unitPrice}`,
+      `${currency} ${money(extension)}`,
+      ...(!quote ? [requested, supplierQuote?.terms?.paymentTerms ?? '', supplierQuote?.terms?.freightTerms ?? ''] : []),
     ])
   }
-  const columns = ['Item', 'Quantity', 'Unit price', 'Line total', ...(!quote ? ['Expected delivery'] : [])]
-  const totalLine = `Total: ${currency} ${quote ? cents(total) : format(total)}`
-  const text = [...header, '', columns.join(' | '), ...lines.map(line => line.join(' | ')), '', totalLine].join('\n')
+  const columns = ['Item', 'Quantity', 'Unit price', 'Line total', ...(!quote ? ['Expected delivery', 'Payment terms', 'Freight terms'] : [])]
+  const totalLines = Array.from(totals, ([currency, total]) => `Total: ${currency} ${money(total)}`)
+  const text = [...header, '', columns.join(' | '), ...lines.map(line => line.join(' | ')), '', ...totalLines].join('\n')
   const heading = `<h1 style="color:${branding.primaryColor}">${escape(companyName)}</h1>`
   const details = header.slice(1).map(detail => `<p>${escape(detail)}</p>`).join('')
   const tableHead = columns.map(label => `<th scope="col">${label}</th>`).join('')
@@ -83,12 +92,16 @@ function currentOrderDocument(s: State, kind: OrderMailKind, id: unknown) {
 <body><main style="font-family:sans-serif">
 ${heading}${details}
 <table border="1" cellpadding="5"><thead><tr>${tableHead}</tr></thead><tbody>${tableRows}</tbody></table>
-<p><strong>${escape(totalLine)}</strong></p>
+${totalLines.map(total => `<p><strong>${escape(total)}</strong></p>`).join('')}
 </main></body>
 </html>`
   const digest = sha256(canonicalJson({ kind, orderId: order.id, version: order.version, partyId: party.id, email, subject, text, html }))
   const filename = `${order.reference.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 80)}-${kind}.html`
-  const alreadySubmitted = s.orderMail.some(m => m.orderId === order.id && m.reviewDigest === digest && noResubmission(m.status))
+  const contentDigest = sha256(new TextEncoder().encode(html))
+  // Internal changes such as receipt or billing activity may bump the order
+  // version without changing the document that the recipient would receive.
+  const alreadySubmitted = s.orderMail.some(m => m.kind === kind && m.orderId === order.id &&
+    m.email === email && m.document.sha256 === contentDigest && noResubmission(m.status))
   return { email, subject, text, html, digest, alreadySubmitted, order, party, filename }
 }
 
@@ -103,7 +116,7 @@ export function prepareOrderMail(c: Context, payload: { kind?: unknown; orderId?
     fail('INPUT', 'Send only the reviewed document identity and digest.')
   const document = currentOrderDocument(c.s, kind, payload.orderId)
   if (payload.digest !== document.digest) fail('STALE', 'The document or recipient changed. Review the current document before sending.')
-  if (document.alreadySubmitted) fail('ALREADY_SUBMITTED', 'This document version was already submitted or its delivery is unconfirmed. Check the order’s email history.')
+  if (document.alreadySubmitted) fail('ALREADY_SUBMITTED', 'This document was already submitted to this recipient or its delivery is unconfirmed. Check the order’s email history.')
   const content = new TextEncoder().encode(document.html)
   const attachment = storeAttachment(c, document.filename, 'text/html', content)
   const result = row(c, 'orderMail', {

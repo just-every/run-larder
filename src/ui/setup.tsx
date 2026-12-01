@@ -1,3 +1,4 @@
+import { useState, type ChangeEvent } from 'react'
 import { BinRules } from './warehouse-logistics'
 import { CatalogBulk } from './catalog-bulk'
 import { can, itemName, partyName, rows } from './api'
@@ -10,6 +11,10 @@ const attributes = (raw: string) => Object.fromEntries(raw.split(',').map(x => x
 
 export function Setup({ larder }: { larder: Larder }) {
   const s = larder.state!, run = larder.run, busy = larder.busy
+  const [emailContactId, setEmailContactId] = useState('')
+  const emailContacts = rows(s, 'parties').filter(p => !p.contactErasedAt &&
+    (can(s, ['manager']) || (s.actor.role === 'sales' && p.kind !== 'supplier') || (s.actor.role === 'buyer' && p.kind !== 'customer')))
+  const emailContact = emailContacts.find(p => p.id === emailContactId)
   return <>
     <BinRules larder={larder} />
     <CatalogBulk larder={larder} />
@@ -27,6 +32,12 @@ export function Setup({ larder }: { larder: Larder }) {
         <Table head={['Name', 'Kind', 'EIN', 'Legacy tax identity', 'Email', 'Min shelf life']}>{rows(s, 'parties').map(p => <tr key={p.id}><td>{p.name}</td><td>{words(p.kind)}</td><td>{p.ein || '—'}</td><td>{p.abn || '—'}</td><td>{p.email || '—'}</td><td>{p.minShelfLifeDays === undefined ? '—' : `${p.minShelfLifeDays} days`}</td></tr>)}</Table>}
         {can(s, ['manager', 'buyer', 'sales']) && <Form title="Add a contact" submit="Add contact" busy={busy} onSubmit={d => run('party.save', { name: text(d, 'name'), kind: text(d, 'kind'), email: text(d, 'email'), ein: text(d, 'ein'), minShelfLifeDays: text(d, 'minShelfLifeDays') ? Number(text(d, 'minShelfLifeDays')) : undefined })}>
           <Field label="Name" name="name" /><Choose label="Kind" name="kind" options={[{ value: 'customer', label: 'Customer' }, { value: 'supplier', label: 'Supplier' }, { value: 'both', label: 'Both' }]} /><Field label="Email" name="email" type="email" required={false} /><Field label="EIN" name="ein" required={false} /><Field label="Minimum shelf life on arrival (days)" name="minShelfLifeDays" type="number" min="0" required={false} /></Form>}
+        {emailContacts.length > 0 && <div className="stack">
+          <Choose label="Contact to update" name="emailContactId" value={emailContactId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setEmailContactId(e.target.value)} options={options(emailContacts, p => p.name)} />
+          {emailContact && <Form key={`${emailContact.id}:${emailContact.version}`} submit="Save contact email" busy={busy} onSubmit={d => run('party.email', { partyId: emailContact.id, version: emailContact.version, email: text(d, 'updatedEmail') })}>
+            <Field label="Contact email" name="updatedEmail" type="email" defaultValue={emailContact.email} required={false} />
+          </Form>}
+        </div>}
       </Card>
       <Card title="Their codes for your items">{rows(s, 'partyItems').length === 0 ? <Empty>No supplier or customer codes yet.</Empty> :
         <Table head={['Contact', 'Their code', 'Item', 'Price', 'Lead time']} numeric={[3]}>{rows(s, 'partyItems').map(r => <tr key={r.id}><td>{partyName(s, r.partyId)}{r.preferred && <small>preferred</small>}</td><td>{r.partyCode}</td><td>{itemName(s, r.itemId)}</td><td className="num">{money(r.price)} / {r.unit}</td><td>{r.leadDays} days</td></tr>)}</Table>}

@@ -20,7 +20,7 @@ export function retentionPreview(s: State, actor: { role: string }, partyId: unk
     legalHolds: holds.map(h => ({ id: h.id, kind: h.kind, recordId: h.recordId, reason: h.reason })),
     retained: [
       { category: 'production and financial trace', reason: 'Retained for the life of the installation; quantities, values and record links are unchanged.', linked },
-      { category: 'documents and model context', reason: 'Not erased by this contact-only door; original evidence and held certificates are retained.' },
+      { category: 'documents, order email and model context', reason: 'Not erased by this contact-only door; original evidence and held certificates are retained.' },
       { category: 'immutable movement text', reason: 'Movement history is append-only; free text is not replaced by this contact-only door.' },
       { category: 'previously downloaded archives', reason: 'Outside installation control; no deletion claimed.' },
     ],

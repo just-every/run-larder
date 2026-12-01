@@ -84,6 +84,21 @@ test('BUY-007 reviewed quote and approved PO each reach the local outbox once ac
   const archive = await (await h.request('/api/larder/archive')).json()
   assert.equal(archive.records.orderMail.length, 2)
   assert.ok(archive.records.orderMail.every(m => archive.attachments.some(a => a.id === m.document.id)))
+  const target = await installation({ mailLocal: true })
+  t.after(() => target.close())
+  const filePath = `/api/larder/attachments/${archive.records.orderMail[0].document.id}`
+  assert.equal((await target.request(filePath)).status, 404)
+  const missingOrder = await target.request(reviewPath('quote', order.id))
+  assert.equal((await missingOrder.json()).error.code, 'NOT_FOUND')
+  const restored = await target.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restored.status, 200, await restored.text())
+  const reexport = await (await target.request('/api/larder/archive')).json()
+  assert.deepEqual(reexport.records.orderMail, archive.records.orderMail)
+  assert.deepEqual(reexport.attachments, archive.attachments)
+  assert.deepEqual(reexport.commands, archive.commands)
+  assert.equal((await target.request(filePath)).status, 200)
+  assert.equal((await review(target, 'quote', order.id)).alreadySubmitted, true)
+  assert.deepEqual(await outbox(target), [])
 })
 
 test('BUY-007 checks role, document and recipient again before any outbound call', async t => {
@@ -108,7 +123,10 @@ test('BUY-007 checks role, document and recipient again before any outbound call
   assert.equal((await h.request(reviewPath('quote', order.id), { as: scoped.cookie })).status, 403)
   changeContact = async () => {
     changeContact = null
-    await h.command('party.save', { id: party.id, version: party.version, name: party.name, kind: party.kind, email: 'updated@example.test' })
+    await buyer.run('party.email', { partyId: party.id, version: party.version, email: 'updated@example.test' }, { error: 'FORBIDDEN' })
+    await sales.run('party.email', { partyId: party.id, version: party.version, email: 'bad-address' }, { error: 'RECIPIENT' })
+    const updated = await sales.run('party.email', { partyId: party.id, version: party.version, email: 'updated@example.test' })
+    assert.deepEqual(updated, { ...party, version: party.version + 1, email: 'updated@example.test' })
   }
   await sales.run(commandType, { kind: 'quote', orderId: order.id, digest: first.digest }, { error: 'STALE' })
   assert.equal(h.outboundCount(), baseline + 1, 'Only the new test invitation was mailed')
@@ -127,11 +145,56 @@ test('BUY-007 checks role, document and recipient again before any outbound call
   const purchaseSent = await buyer.run(commandType, { kind: 'purchase-order', orderId: po.id, digest: poReview.digest })
   assert.equal(purchaseSent.status, 'accepted')
   assert.equal(purchaseSent.email, 'supplier@example.test')
+  assert.deepEqual((await h.state(sales.cookie)).orderMail.map(m => m.id), [sent.id])
+  assert.deepEqual((await h.state(buyer.cookie)).orderMail.map(m => m.id), [purchaseSent.id])
+  assert.deepEqual((await h.state(scoped.cookie)).orderMail, [])
+  assert.equal((await h.request(`/api/larder/attachments/${purchaseSent.document.id}`, { as: sales.cookie })).status, 403)
   assert.equal((await h.state()).purchaseOrders.find(o => o.id === po.id).status, 'approved')
+})
+
+test('BUY-007 the reviewed documents retain pinned quote choices and supplier terms, and receiving does not enable a duplicate send', async t => {
+  const h = await installation({ mailLocal: true, now: '2026-12-01T12:00:00.000Z' })
+  t.after(() => h.close())
+  const { item, party } = await quote(h)
+  const product = await h.command('item.save', { sku: 'CONFIG-MAIL', name: 'Configured board', kind: 'make', baseUnit: 'each' })
+  const model = await h.command('config.save', { itemId: product.id, attributes: [{ name: 'Finish', values: ['Oil', 'Wax'] }], dimensions: [], options: [],
+    rules: [{ name: 'Internal machining rule', components: [{ itemId: item.id, quantity: '1' }] }] })
+  const configured = await h.command('so.quote', { customerId: party.id, promiseDate: '2027-01-18', lines: [
+    { itemId: product.id, quantity: '2', unitPrice: '19.25', configuration: { modelId: model.id, selection: { attributes: { Finish: 'Wax' } } } },
+  ] })
+  const configuredReview = await review(h, 'quote', configured.id)
+  assert.match(configuredReview.text, /Configured board · Finish: Wax/)
+  assert.doesNotMatch(configuredReview.text, /Internal machining rule/)
+
+  const supplier = await h.command('party.save', { name: 'Canadian Supply', kind: 'supplier', email: 'canada@example.test' })
+  const terms = await h.command('supplier.terms', { partyId: supplier.id, itemId: item.id, partyCode: 'WAL-CAD',
+    packQuantity: '1', moq: '1', leadDays: 0, weekdays: [1, 2, 3, 4, 5], currency: 'CAD',
+    usdRate: '0.75', rateOn: '2026-12-01', rateSource: 'Buyer record', price: '12',
+    paymentTerms: 'Net 30', freightTerms: 'FOB Toronto' })
+  const draft = await h.command('po.selectQuote', { partyItemId: terms.id, version: terms.version, quantity: '4',
+    requiredBy: '2027-01-15', reason: 'Restock', deliveries: [{ quantity: '2', expectedDate: '2026-12-03' }, { quantity: '2', expectedDate: '2026-12-04' }] })
+  const po = await h.command('po.approve', { poId: draft.id, version: draft.version })
+  const first = await review(h, 'purchase-order', po.id)
+  assert.match(first.text, /Supplier code WAL-CAD \| 2 each \| CAD 12 \| CAD 24 \| 2026-12-03 \| Net 30 \| FOB Toronto/)
+  assert.match(first.text, /Total: CAD 48/)
+  assert.doesNotMatch(first.text, /Total: USD|Buyer record/)
+  const payload = { kind: 'purchase-order', orderId: po.id, digest: first.digest }
+  await h.command(commandType, payload)
+  const location = await h.command('location.save', { name: 'Receiving' })
+  await h.command('receipt.create', { poId: po.id, supplierReference: 'First carton',
+    lines: [{ lineId: po.lines[0].id, locationId: location.id, quantity: '2' }] })
+  await h.command(commandType, payload, { error: 'STALE' })
+  const latest = await review(h, 'purchase-order', po.id)
+  assert.notEqual(latest.digest, first.digest)
+  assert.equal(latest.text, first.text)
+  assert.equal(latest.alreadySubmitted, true)
+  await h.command(commandType, { ...payload, digest: latest.digest }, { error: 'ALREADY_SUBMITTED' })
+  assert.equal((await outbox(h)).length, 1)
 })
 
 test('BUY-007 a provider timeout stays unconfirmed and replay never submits again', async t => {
   let attempts = 0
+  const submitted = Promise.withResolvers()
   const lateReply = Promise.withResolvers()
   const h = await installation({ mailEdge: async request => {
     const message = await request.json()
@@ -139,6 +202,7 @@ test('BUY-007 a provider timeout stays unconfirmed and replay never submits agai
     assert.match(message.html, /Walnut &lt;board&gt;/)
     assert.equal(message.attachments.length, 1)
     attempts++
+    submitted.resolve()
     await setTimeout(16_000)
     lateReply.resolve()
     return Response.json({ id: 'late-acceptance' })
@@ -148,7 +212,16 @@ test('BUY-007 a provider timeout stays unconfirmed and replay never submits agai
   const reviewed = await review(h, 'quote', order.id)
   const payload = { kind: 'quote', orderId: order.id, digest: reviewed.digest }
   const commandId = randomUUID()
-  const sent = await h.command(commandType, payload, { commandId })
+  const sending = h.command(commandType, payload, { commandId })
+  await submitted.promise
+  const snapshot = await (await h.request('/api/larder/archive')).json()
+  const [pending] = snapshot.records.orderMail
+  assert.equal(pending.status, 'uncertain')
+  assert.equal(pending.outcomeAt, null)
+  assert.deepEqual(JSON.parse(snapshot.commands.find(c => c.id === commandId).result).result, pending)
+  assert.ok(snapshot.attachments.some(a => a.id === pending.document.id))
+  await h.command(commandType, payload, { error: 'ALREADY_SUBMITTED' })
+  const sent = await sending
   assert.equal(sent.status, 'uncertain')
   assert.equal(sent.code, 'transport_error')
   assert.equal(sent.providerMessageId, null)

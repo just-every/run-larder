@@ -1,7 +1,8 @@
 // Items, variants, units, locations and parties.
 import { normalizeCatalogFields } from './catalog-fields'
 import { decimal, format, SCALE } from './decimal'
-import { fail } from './problem'
+import { fail, forbidden } from './problem'
+import { orderMailRecipient } from './order-mail-transport.mjs'
 import { allow } from './roles'
 import { bump, fresh, get, oneOf, optionalText, row, text, type Context, type Row, type State } from './model'
 
@@ -108,6 +109,17 @@ export function catalogue(c: Context, type: string, p: any): Row | undefined {
       if (!p.id) return row(c, 'parties', { ...data, sourceId: null, importId: null })
       const party = get(c.s, 'parties', p.id, 'party'); fresh(party, p.version)
       return bump(party, data)
+    }
+    case 'party.email': {
+      allow(c, ['manager', 'buyer', 'sales'])
+      const party = get(c.s, 'parties', p.partyId, 'contact')
+      fresh(party, p.version)
+      if (party.contactErasedAt) fail('STATE', 'This contact was anonymized.')
+      if ((c.actor.role === 'buyer' && party.kind === 'customer') || (c.actor.role === 'sales' && party.kind === 'supplier'))
+        forbidden('Only the corresponding sales or purchasing role can change this email address.')
+      const email = optionalText(p.email, 'email', 200)
+      if (email && !orderMailRecipient(email)) fail('RECIPIENT', 'Enter one valid email address.')
+      return bump(party, { email })
     }
     case 'partyItem.save': {
       allow(c, ['manager', 'buyer', 'sales'])

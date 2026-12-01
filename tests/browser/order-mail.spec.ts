@@ -21,7 +21,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
 
   const tag = crypto.randomUUID().slice(0, 6)
   const item = await command(page, 'item.save', { name: 'Mail test board', sku: `MAIL-${tag}`, kind: 'buy', baseUnit: 'each' })
-  const customer = await command(page, 'party.save', { name: `Email customer ${tag}`, kind: 'customer', email: 'customer@example.test' })
+  const customer = await command(page, 'party.save', { name: `Email customer ${tag}`, kind: 'customer' })
   const supplier = await command(page, 'party.save', { name: `Email supplier ${tag}`, kind: 'supplier', email: 'supplier@example.test' })
   const lines = [{ itemId: item.id, quantity: '2', unitPrice: '19.25' }]
   const date = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10)
@@ -29,7 +29,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
   const po = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: date, reason: 'Restock', lines })
 
   for (const { name, heading, url, email } of [
-    { name: 'quote', heading: 'Quote email', url: `#orders/${quote.id}`, email: customer.email },
+    { name: 'quote', heading: 'Quote email', url: `#orders/${quote.id}`, email: 'customer@example.test' },
     { name: 'purchase order', heading: 'Purchase order email', url: `#make/po/${po.id}`, email: supplier.email },
   ]) {
     await page.setViewportSize({ width: name === 'quote' ? 1440 : 390, height: 1000 })
@@ -49,6 +49,15 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     }
     await expect(page.getByRole('heading', { name: heading })).toBeVisible()
     await expect(send).toHaveCount(0)
+    if (name === 'quote') {
+      await review.click()
+      await page.getByRole('link', { name: 'Update contact email' }).click()
+      await page.getByLabel('Contact to update').selectOption(customer.id)
+      await page.getByLabel('Contact email', { exact: true }).fill(email)
+      await page.getByRole('button', { name: 'Save contact email' }).click()
+      await expect(page.getByRole('cell', { name: email, exact: true })).toBeVisible()
+      await openOrder()
+    }
     await review.click()
     await expect(page.getByText(`To ${email}`, { exact: true })).toBeVisible()
     await expect(page.locator('pre').filter({ hasText: 'Mail test board' })).toContainText('USD 38.5')
@@ -62,7 +71,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     await openOrder()
     await expect(page.getByText('Captured in local outbox')).toBeVisible()
     await review.click()
-    await expect(page.getByText('Check the email history for this document version.')).toBeVisible()
+    await expect(page.getByText('Check the email history for this document and recipient.')).toBeVisible()
     await expect(send).toHaveCount(0)
   }
 })

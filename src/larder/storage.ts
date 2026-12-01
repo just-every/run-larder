@@ -43,13 +43,20 @@ function doorAuthority(a: Actor) {
   }
 }
 
-export async function load(db: D1Database): Promise<State> {
-  const out = await db.batch<any>([
+export function stateQueries(db: D1Database) {
+  return [
     db.prepare('SELECT version FROM larder_meta WHERE id=1'),
     db.prepare("SELECT kind,data FROM larder_records ORDER BY kind,json_extract(data,'$.createdAt'),id"),
     db.prepare('SELECT * FROM larder_movements ORDER BY sequence'),
     db.prepare('SELECT * FROM larder_reservations ORDER BY rowid'),
-  ])
+  ] as const
+}
+
+export async function load(db: D1Database): Promise<State> {
+  return readState(await db.batch<any>([...stateQueries(db)]))
+}
+
+export function readState(out: D1Result<any>[]): State {
   const s = { version: out[0].results[0].version, movements: [], reservations: [] } as unknown as State
   for (const k of collections) s[k] = []
   for (const r of out[1].results) if ((collections as readonly string[]).includes(r.kind)) s[r.kind as (typeof collections)[number]].push(JSON.parse(r.data))

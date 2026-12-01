@@ -808,7 +808,7 @@ Core · target · **partial** · Cites BASE-MAIL-001, BASE-ROLE-001 · Rules D-2
 1. Approve/send a PO, receive an ETA reply, preview its plan impact and approve an updated promise notice; email a quote, the order confirmation and a packing slip to the customer and read them on the order; a timeout remains uncertain and never becomes a false confirmation.
 
 **Evidence.** `tests/api/order-mail.test.mjs`; `tests/browser/order-mail.spec.ts`
-**Gap.** Sales and purchasing staff review and explicitly email current quotes and approved open POs through Base mail. Both orders retain the reviewed HTML document and submission status. Local capture and provider timeout are covered. The other outbound documents, COST-007 templates, inbound threading and ETA reply to approved promise journey, and asynchronous delivery confirmation remain open.
+**Gap.** Sales and purchasing staff review the saved recipient and explicitly email current quotes and approved open POs through Base mail. Both orders retain the reviewed HTML document and submission status. The journeys cover local capture, provider timeout, unchanged-document retries and inert archive restore. Other outbound documents, COST-007 templates, inbound threading, the ETA reply to approved promise journey and asynchronous delivery confirmation remain open.
 
 #### BUY-008 — Allocation of accepted receipts to make-path demand
 
