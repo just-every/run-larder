@@ -158,86 +158,91 @@ test('FLOOR-002 clock a setup and run, pause for a breakdown, correct a missed s
   }
 })
 
-test('FLOOR-002 recover a refused stop, review exact segments and clock again at 1440/390', async ({ page, context }, info) => {
+test('FLOOR-002 recover a refused stop, review exact segments and clock again at 1440/390', async ({ page }) => {
   if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
 
-  const { h, operator, manager, accounts, work, original, now, segments, span } = await overlongClock(fn => info.onTestFinished(fn))
-  // The actual app page talks to a real Worker with native sessions and a fixed command clock.
-  // Forward only the Larder API so the original clock can be more than sixteen hours old.
-  async function user(open: Page, as: string, width: number) {
-    await open.clock.setFixedTime(new Date(now))
-    await open.setViewportSize({ width, height: 1000 })
-    await open.route('**/api/larder/**', async route => {
+  let closeClock: (() => Promise<void>) | undefined
+  try {
+    const { h, operator, manager, accounts, work, original, now, segments, span } = await overlongClock(fn => { closeClock = fn })
+    // The actual app page talks to a real Worker with native sessions and a fixed command clock.
+    // Forward only the Larder API so the original clock can be more than sixteen hours old.
+    let session = operator.cookie
+    await page.clock.setFixedTime(new Date(now))
+    await page.setViewportSize({ width: 390, height: 1000 })
+    await page.route('**/api/larder/**', async route => {
       const req = route.request(), url = new URL(req.url())
-      const response = await h.request(url.pathname + url.search, { as, method: req.method(), raw: req.postData() ?? undefined })
+      const response = await h.request(url.pathname + url.search, { as: session, method: req.method(), raw: req.postData() ?? undefined })
       await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() })
     })
-    await open.goto(origin + `/app#make/wo/${work.id}`)
-    await open.reload()
-    await settled(open)
-    return open.getByRole('region', { name: 'Step 1 time clock' })
-  }
-  const supervisor = await context.newPage()
-  const clock = await user(page, operator.cookie, 390)
-  await clock.getByRole('button', { name: 'Stop step 1', exact: true }).click()
-  await expect(page.getByRole('alert')).toContainText('longer than sixteen hours')
-  const form = clock.locator('form').filter({ has: page.getByRole('heading', { name: 'Step 1 recover worked time', exact: true }) })
-  await expect(form).toBeVisible()
-  await expect(clock).toContainText('Pause (Breakdown)')
-  await expect(clock).toContainText('no resume recorded')
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 1000 })
-    expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-  }
-  const add = form.getByRole('button', { name: 'Add worked segment', exact: true })
-  await add.click(); await add.click()
-  const fill = async (i: number, interval: { startedAt: string; stoppedAt: string }) => {
-    await form.getByLabel(`Segment ${i + 1} start`, { exact: true }).fill(interval.startedAt.slice(0, 16))
-    await form.getByLabel(`Segment ${i + 1} stop`, { exact: true }).fill(interval.stoppedAt.slice(0, 16))
-  }
-  for (const [i, segment] of segments.entries()) await fill(i, segment)
-  await form.getByLabel('Recovery reason', { exact: true }).fill('Checked the drill station logs')
-  const submit = form.getByRole('button', { name: 'Submit worked segments', exact: true })
-  await fill(0, span(11, 9, 10))
-  await submit.click()
-  await expect(page.getByRole('alert')).toContainText('Worked segments cannot overlap')
-  await fill(0, segments[0])
-  const lock = await accounts.run('time.lock', { through: '2026-10-10', reason: 'Close prior day' })
-  await submit.click()
-  await expect(page.getByRole('alert')).toContainText('accounts must reopen it first')
-  await accounts.run('time.reopen', { lockId: lock.id, version: lock.version, reason: 'Review station logs' })
-  await submit.click()
-  await settled(page)
-  await expect(clock).toContainText('Recovery Pending')
-  await expect(clock.getByRole('button', { name: 'Clock run on step 1', exact: true })).toHaveCount(0)
-  await expect(clock.getByRole('button', { name: /^Decide recovery/ })).toHaveCount(0)
-  const costs = async () => (await h.request('/api/larder/scheduling/labor-costs', { as: manager.cookie })).json()
-  expect((await costs()).entries.filter((entry: any) => entry.phase === 'run')).toHaveLength(0)
+    await page.goto(origin + `/app#make/wo/${work.id}`)
+    await page.reload(); await settled(page)
+    const clock = page.getByRole('region', { name: 'Step 1 time clock' })
+    await clock.getByRole('button', { name: 'Stop step 1', exact: true }).click()
+    await expect(page.getByRole('alert')).toContainText('longer than sixteen hours')
+    const form = clock.locator('form').filter({ has: page.getByRole('heading', { name: 'Step 1 recover worked time', exact: true }) })
+    await expect(form).toBeVisible()
+    await expect(clock).toContainText('Pause (Breakdown)')
+    await expect(clock).toContainText('no resume recorded')
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 1000 })
+      expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    const add = form.getByRole('button', { name: 'Add worked segment', exact: true })
+    await add.click(); await add.click()
+    const fill = async (i: number, interval: { startedAt: string; stoppedAt: string }) => {
+      await form.getByLabel(`Segment ${i + 1} start`, { exact: true }).fill(interval.startedAt.slice(0, 16))
+      await form.getByLabel(`Segment ${i + 1} stop`, { exact: true }).fill(interval.stoppedAt.slice(0, 16))
+    }
+    for (const [i, segment] of segments.entries()) await fill(i, segment)
+    await form.getByLabel('Recovery reason', { exact: true }).fill('Checked the drill station logs')
+    const submit = form.getByRole('button', { name: 'Submit worked segments', exact: true })
+    await fill(0, span(11, 9, 10))
+    await submit.click()
+    await expect(page.getByRole('alert')).toContainText('Worked segments cannot overlap')
+    await fill(0, segments[0])
+    const lock = await accounts.run('time.lock', { through: '2026-10-10', reason: 'Close prior day' })
+    await submit.click()
+    await expect(page.getByRole('alert')).toContainText('accounts must reopen it first')
+    await accounts.run('time.reopen', { lockId: lock.id, version: lock.version, reason: 'Review station logs' })
+    await submit.click()
+    await settled(page)
+    await expect(clock).toContainText('Recovery Pending')
+    await expect(clock.getByRole('button', { name: 'Clock run on step 1', exact: true })).toHaveCount(0)
+    await expect(clock.getByRole('button', { name: /^Decide recovery/ })).toHaveCount(0)
+    const costs = async () => (await h.request('/api/larder/scheduling/labor-costs', { as: manager.cookie })).json()
+    expect((await costs()).entries.filter((entry: any) => entry.phase === 'run')).toHaveLength(0)
 
-  const review = await user(supervisor, manager.cookie, 1440)
-  await expect(review).toContainText('Checked the drill station logs')
-  for (const segment of segments) {
-    await expect(review.locator(`time[datetime="${segment.startedAt}"]`).last()).toBeVisible()
-    await expect(review.locator(`time[datetime="${segment.stoppedAt}"]`).last()).toBeVisible()
-  }
-  const decision = review.locator('form').filter({ has: supervisor.getByRole('button', { name: /^Decide recovery/ }) })
-  await decision.getByLabel(/^Decision reason/).fill('Verified the actual intervals')
-  await decision.getByLabel(/^Decision [0-9a-f]{4}$/).selectOption('approve')
-  await decision.getByRole('button', { name: /^Decide recovery/ }).click()
-  await settled(supervisor)
-  await expect(review).toContainText('Recovery Approved')
+    session = manager.cookie
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.reload(); await settled(page)
+    await expect(clock).toContainText('Checked the drill station logs')
+    for (const segment of segments) {
+      await expect(clock.locator(`time[datetime="${segment.startedAt}"]`).last()).toBeVisible()
+      await expect(clock.locator(`time[datetime="${segment.stoppedAt}"]`).last()).toBeVisible()
+    }
+    const decision = clock.locator('form').filter({ has: page.getByRole('button', { name: /^Decide recovery/ }) })
+    await decision.getByLabel(/^Decision reason/).fill('Verified the actual intervals')
+    await decision.getByLabel(/^Decision [0-9a-f]{4}$/).selectOption('approve')
+    await decision.getByRole('button', { name: /^Decide recovery/ }).click()
+    await settled(page)
+    await expect(clock).toContainText('Recovery Approved')
 
-  await page.reload(); await settled(page)
-  await expect(clock).toContainText('original clock recovered')
-  await expect(clock).toContainText('Pause (Breakdown)')
-  await expect(clock.getByText('approved worked segment', { exact: false })).toHaveCount(3)
-  await clock.getByRole('button', { name: 'Clock run on step 1', exact: true }).click()
-  await settled(page)
-  await expect(clock).toContainText('Run running')
-  const recorded = (await costs()).entries.filter((entry: any) => entry.phase === 'run').sort((a: any, b: any) => a.startedAt.localeCompare(b.startedAt))
-  expect(recorded.map((entry: any) => [entry.recoveredFromEntryId, entry.hours, entry.laborCost])).toEqual([
-    [original.id, '4', '160'], [original.id, '4', '160'], [original.id, '10', '600'],
-  ])
+    session = operator.cookie
+    await page.setViewportSize({ width: 390, height: 1000 })
+    await page.reload(); await settled(page)
+    await expect(clock).toContainText('original clock recovered')
+    await expect(clock).toContainText('Pause (Breakdown)')
+    await expect(clock.getByText('approved worked segment', { exact: false })).toHaveCount(3)
+    await clock.getByRole('button', { name: 'Clock run on step 1', exact: true }).click()
+    await settled(page)
+    await expect(clock).toContainText('Run running')
+    const recorded = (await costs()).entries.filter((entry: any) => entry.phase === 'run').sort((a: any, b: any) => a.startedAt.localeCompare(b.startedAt))
+    expect(recorded.map((entry: any) => [entry.recoveredFromEntryId, entry.hours, entry.laborCost])).toEqual([
+      [original.id, '4', '160'], [original.id, '4', '160'], [original.id, '10', '600'],
+    ])
+  } finally {
+    await closeClock?.()
+  }
 })
