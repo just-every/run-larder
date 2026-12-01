@@ -245,14 +245,15 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   purchase = await command(page, 'po.approve', { poId: purchase.id, version: purchase.version })
   const miller = { name: `Qualified milling person ${suffix}`, email: `miller-${suffix}@example.test` }
   expect((await page.request.post(origin + '/auth/invite', { headers: { Origin: origin }, data: { email: miller.email, displayName: miller.name, role: 'member' } })).status()).toBe(202)
-  const member = await browser.newPage()
+  const context = await browser.newContext({ storageState: await page.context().storageState() })
   let millerId: string
   try {
+    const member = await context.newPage()
     await member.goto(origin + '/auth/dev/enter?as=' + encodeURIComponent(miller.email))
     await member.waitForURL(url => url.pathname === '/app')
     millerId = (await (await member.request.get(origin + '/auth/session')).json()).operator.id
   } finally {
-    await member.close()
+    await context.close()
   }
   await command(page, 'role.set', { operatorId: millerId, role: 'production' })
   const definition = { name: centre, timeZone: 'UTC', effectiveFrom: '2099-11-23', effectiveTo: '2099-12-31', shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Four recorded hours per day' }

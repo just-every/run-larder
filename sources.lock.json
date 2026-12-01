@@ -5441,7 +5441,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "04caeb14b806c6cd4241e9aaa9fa3267a3a58479c4bd4965029c0aa2dbaaae18",
+      "sha256": "83585962955b52d0363c42fe48533f5f1f6079952f3ce861c05cae620678776d",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
