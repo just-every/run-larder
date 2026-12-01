@@ -5401,7 +5401,7 @@
       "executable": false
     },
     "tests/browser/downtime.spec.ts": {
-      "sha256": "c2f11e1bb396fa09590d823e3aed91500a30d4514aa45b2ee958592a6b15069c",
+      "sha256": "319bc6517088249e78384693811ce8aede1caba396e9a72387ae72025ae2f51b",
       "executable": false
     },
     "tests/browser/drawing.ts": {

@@ -9,6 +9,15 @@ async function command(page: Page, type: string, payload: object) {
   const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result
 }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
+async function openTimeClock(page: Page, reference: string) {
+  await settled(page)
+  await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: 'Make & buy', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Make and buy', exact: true }).getByRole('link', { name: 'Work orders', exact: true }).click()
+  await page.getByRole('main').getByRole('link', { name: reference, exact: true }).click()
+  const clock = page.getByRole('region', { name: 'Step 1 time clock' })
+  await expect(clock).toBeVisible()
+  return clock
+}
 async function shots(page: Page, stage: string, region?: ReturnType<Page['locator']>) {
   await page.setViewportSize({ width: 1440, height: 1000 })
   expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
@@ -131,8 +140,8 @@ test('FLOOR-002 clock a setup and run, pause for a breakdown, correct a missed s
   work = await command(page, 'wo.release', { workOrderId: work.id, version: work.version })
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 })
-    await page.goto(origin + `/app#make/wo/${work.id}`); await page.reload(); await settled(page)
-    const clock = page.getByRole('region', { name: 'Step 1 time clock' })
+    await page.reload()
+    const clock = await openTimeClock(page, work.reference)
     await clock.getByRole('button', { name: 'Clock setup on step 1', exact: true }).click(); await settled(page)
     await clock.getByLabel('Step 1 pause reason', { exact: true }).selectOption('breakdown')
     await clock.getByRole('button', { name: 'Pause step 1', exact: true }).click(); await settled(page)
@@ -176,9 +185,8 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
       const response = await h.request(url.pathname + url.search, { as: session, method: req.method(), raw: req.postData() ?? undefined })
       await route.fulfill({ status: response.status, contentType: 'application/json', body: await response.text() })
     })
-    await page.goto(origin + `/app#make/wo/${work.id}`)
-    await page.reload(); await settled(page)
-    const clock = page.getByRole('region', { name: 'Step 1 time clock' })
+    await page.reload()
+    const clock = await openTimeClock(page, work.reference)
     await clock.getByRole('button', { name: 'Stop step 1', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('longer than sixteen hours')
     const form = clock.locator('form').filter({ has: page.getByRole('heading', { name: 'Step 1 recover worked time', exact: true }) })
@@ -218,7 +226,8 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
 
     session = manager.cookie
     await page.setViewportSize({ width: 1440, height: 1000 })
-    await page.reload(); await settled(page)
+    await page.reload()
+    await openTimeClock(page, work.reference)
     await expect(clock).toContainText('Checked the drill station logs')
     await expect(clock).toContainText('2026-10-10 13:00:00 UTC')
     for (const segment of segments) {
@@ -234,7 +243,8 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
 
     session = operator.cookie
     await page.setViewportSize({ width: 390, height: 1000 })
-    await page.reload(); await settled(page)
+    await page.reload()
+    await openTimeClock(page, work.reference)
     await expect(clock).toContainText('original clock recovered')
     await expect(clock).toContainText('Pause (Breakdown)')
     await expect(clock.getByText('approved worked segment', { exact: false })).toHaveCount(3)
