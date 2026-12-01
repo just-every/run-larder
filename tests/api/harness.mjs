@@ -76,7 +76,11 @@ async function commandInstallation(root) {
   delete env.RER_JOBS_DIR
   for (const key of Object.keys(env)) if (/^(?:GH_TOKEN|GITHUB_TOKEN|RER_CLOUD_KEY|CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID|SESSION_SECRET|INSTALLATION_KEY|SETUP_TOKEN|OWNER_EMAIL|AUTH_|MAIL_)/.test(key)) delete env[key]
   const run = async (program, args) => {
-    try { return { code: 0, ...await promisify(execFile)(program, args, { cwd: checkout, env, timeout: 120000, maxBuffer: 2 * 1024 * 1024 }) } }
+    const transfersInstallation = args[0] === 'exec' && args[1] === 'rer' && ['export', 'import'].includes(args[2])
+    // Public portability starts a local Worker, checks migrations and streams a
+    // complete installation. Allow for cold startup and shared runners.
+    const timeout = transfersInstallation ? 240_000 : 120_000
+    try { return { code: 0, ...await promisify(execFile)(program, args, { cwd: checkout, env, timeout, maxBuffer: 2 * 1024 * 1024 }) } }
     catch (error) {
       if (typeof error.code !== 'number') throw error
       return { code: error.code, stdout: error.stdout, stderr: error.stderr }
