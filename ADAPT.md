@@ -19,6 +19,7 @@ when renaming its label. If a code is retired or the configuration is absent
 after restore, the list and search still show the saved code. Existing contacts
 can remain uncategorized. To assign or clear a value on an existing contact,
 use the versioned [`party.save` command](API.md#commands).
+Reload an open app after writing through the API to read the new state.
 
 For a change outside these points, put writes through
 `src/larder/api.ts` and reuse the current role check and atomic commit. Add new

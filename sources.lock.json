@@ -185,7 +185,7 @@
       "executable": false
     },
     "ADAPT.md": {
-      "sha256": "91607ae1f0d10f2ab327c476a570282cfbb339c629e23aaab4c6a940d91aa551",
+      "sha256": "3740104eaa455db1d991e60ef22f12ddf5d9434bae72841853a3e8365367012e",
       "executable": false
     },
     "agent-surface.json": {
@@ -5413,7 +5413,7 @@
       "executable": false
     },
     "tests/browser/customization.spec.ts": {
-      "sha256": "3c0a00599e14e2362edefeaa1615f3b498f2b147ddc11959fc09f8e039372703",
+      "sha256": "34ae92f21691f9fef2720afe5570e131af0a72d38fb0199b3ccdb9f296fe5429",
       "executable": false
     },
     "tests/browser/cutover.spec.ts": {

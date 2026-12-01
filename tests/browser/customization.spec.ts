@@ -91,6 +91,7 @@ test('LARDER-001 LARDER-008 LARDER-013 installed brand, contact category and rec
   const draft = await save(page, 'po.draft', { supplierId: supplier.id, expectedDate, reason: 'Ingredient receiving test', lines: [{ itemId: item.id, quantity: '1', unitPrice: '2' }] })
   const order = await save(page, 'po.approve', { poId: draft.id, version: draft.version })
   await page.goto(origin + `/app#make/po/${order.id}`)
+  await page.reload()
   const form = page.locator('form').filter({ has: page.getByRole('heading', { name: 'Receive delivery', exact: true }) })
   await expect(form.getByLabel('Inspection', { exact: true })).toHaveValue(customization.receiptInspectionDefault)
   if (customization.receiptInspectionDefault) {
