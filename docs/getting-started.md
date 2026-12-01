@@ -32,7 +32,7 @@ A new installation starts empty. There are no sample items, stock or orders; eve
 
 **Today** shows a **Getting started** card until each step is done:
 
-1. **Add your locations and items, or move them in from Odoo.** Add them under **More → Items, contacts and locations**, or bring them across with [Move in from Odoo](move-in.md).
+1. **Add your locations and items.** Add them under **Settings → Items, contacts and locations**, or use [Move in](move-in.md) to bring records across from Odoo or catalogue items from Katana.
 2. **Record counted opening stock with its evidence.** On **Stock**, record what is on each shelf, when it was counted, who counted it and the count sheet or photo. See [Stock and counts](stock.md).
 3. **Give each made item a bill of materials.** Under **Make & buy → Bills of materials**. See [Make and buy](make-and-buy.md).
 4. **Confirm your first order and reserve its stock.** See [Take an order](orders.md).

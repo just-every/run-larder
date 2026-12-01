@@ -36,10 +36,12 @@ function preview(c: Context, p: any) {
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
   const label = text(p.label, 'label', 200)
   if (kit === 'katana') {
+    const asOf = p.katana?.asOf === undefined || p.katana.asOf === '' ? null : date(p.katana.asOf, 'Katana inventory date')
+    if (asOf && new Date(asOf + 'T00:00:00Z').toISOString().slice(0, 10) !== asOf) fail('INPUT', 'Enter a valid Katana inventory date (YYYY-MM-DD).')
     const katana: KatanaOptions = {
       defaultKind: oneOf(p.katana?.defaultKind ?? 'buy', ['buy', 'make'] as const, 'default item kind'),
       defaultUnit: optionalText(p.katana?.defaultUnit, 'default unit', 40),
-      asOf: p.katana?.asOf ? date(p.katana.asOf, 'Katana inventory date') : null,
+      asOf,
     }
     const { plan, valuation, fingerprint } = stageKatana(c.s, files[0], katana)
     return row(c, 'imports', {
@@ -203,7 +205,9 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
   const context: D1ImportContext = {
     destination: 'larder', namespace: batch.kit ?? 'odoo', mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
     storage: { database: db, targets },
-    authorization: { principalId: 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
+    // Owners and managers share move-in custody. The predicate still checks
+    // the acting person's live session and role for each write.
+    authorization: { principalId: batch.kit === 'katana' ? 'role:move-in-manager' : 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
   if (undo) {
     const job = await db.prepare('SELECT id FROM ik_jobs WHERE operation_key=?').bind(context.operationKey).first<{ id: string }>()

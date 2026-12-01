@@ -19,7 +19,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-On **More → Move in**, give the Odoo move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
+On **Settings → Move in**, give the Odoo move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 
@@ -39,7 +39,7 @@ Move in a copy of your Odoo export on your own computer and run this week's orde
 
 ## Move in your Katana catalogue
 
-In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **More → Move in → Preview a Katana export**, upload the CSV and choose Buy or Make for the file's items. Use separate exports for each kind. Enter a default unit only for rows that share it and have no unit in the CSV. For a historical export, enter the date selected in Katana. Review the results and commit the batch as an owner or manager.
+In Katana, open **Stock → Inventory → Export → Inventory list (.csv)**. In Larder, open **Settings → Move in → Preview a Katana export**, upload the CSV and choose Buy or Make for the file's items. Use separate exports for each kind. Enter a default unit only for rows that share it and have no unit in the CSV. For a historical export, enter the date selected in Katana. Review the results and commit the batch as an owner or manager.
 
 Larder creates catalogue items from variant codes, names, units and categories. Re-uploading a SKU you already moved in skips it. The original CSV stays with the batch, including stock quantities and values, which you can use when preparing opening counts. [Katana's Inventory list export guide](https://support.katanamrp.com/en/articles/5966096-viewing-and-exporting-historical-stock)
 

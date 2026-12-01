@@ -1476,7 +1476,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 **Acceptance.**
 1. Preview real Katana XLSX/API captures, reconcile items/BOMs/lot balances and open sales/PO/MO quantities, approve cutover and run one migrated job to shipment; rerun without duplicating stock.
 
-**Evidence.** `src/larder/katana.ts`; `MOVE-IN.md`
+**Evidence.** `tests/api/katana-move-in.test.mjs`; `tests/browser/katana.spec.ts`; `MOVE-IN.md`
 **Gap.** The Inventory list CSV maps catalogue items. Full Katana migration and acceptance against a live customer export remain open.
 
 #### MOVE-002 — MRPeasy move-in
