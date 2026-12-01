@@ -475,13 +475,13 @@ test('US-001 restore refuses undeclared or non-USD functional money without rela
 test('US business settings retain Ohio identity, local dates and per-record currencies through restart and restore', async t => {
   const h = await installation({ now: '2026-10-27T02:30:00.000Z' }); t.after(() => h.close())
   const address = { street: '12 Workshop Way', city: 'Columbus', state: 'OH', postalCode: '43215', country: 'US' }
-  const payload = { version: 0, legalName: 'Synthetic Ohio Workshop', billingAddress: address, shippingAddress: { ...address, street: '14 Workshop Way' }, einReference: 'synthetic-larder-931', timeZone: 'America/New_York', workingWeek: [1, 2, 3, 4, 5], fiscalYearStart: '07-01' }
+  const payload = { version: 0, legalName: 'Synthetic Ohio Workshop', billingAddress: address, shippingAddress: { ...address, street: '14 Workshop Way' }, documentColor: '#245c51', einReference: 'synthetic-larder-931', timeZone: 'America/New_York', workingWeek: [1, 2, 3, 4, 5], fiscalYearStart: '07-01' }
   const replay = 'synthetic-larder-business-931'
   const profile = await h.command('business.save', payload, { commandId: replay })
   assert.equal(profile.functionalCurrency, 'USD')
   assert.equal(new Intl.DateTimeFormat('en-CA', { timeZone: profile.timeZone }).format(new Date(profile.updatedAt)), '2026-10-26')
   await h.command('business.save', { ...payload, legalName: 'Stale overwrite' }, { error: 'STALE' })
-  for (const change of [{ functionalCurrency: 'AUD' }, { timeZone: 'Australia/Sydney' }, { fiscalYearStart: '02-30' }, { workingWeek: [] }, { billingAddress: { ...address, country: 'AU' } }]) {
+  for (const change of [{ functionalCurrency: 'AUD' }, { timeZone: 'Australia/Sydney' }, { fiscalYearStart: '02-30' }, { workingWeek: [] }, { billingAddress: { ...address, country: 'AU' } }, { documentColor: '#123' }]) {
     await h.command('business.save', { ...payload, version: profile.version, ...change }, { error: change.functionalCurrency ? 'CURRENCY_MIGRATION' : 'INPUT' })
     assert.deepEqual((await h.state()).businessProfiles, [profile])
   }
@@ -505,6 +505,12 @@ test('US business settings retain Ohio identity, local dates and per-record curr
   assert.equal(archive.currencyDeclarations.movements, 'USD')
   for (const [kind, records] of Object.entries(archive.records)) assert.deepEqual(archive.currencyDeclarations.records[kind], records.map(r => ({ id: r.id, currency: kind === 'sourceHistory' ? r.currency : 'USD' })))
   const target = await installation(); t.after(() => target.close())
+  const quoteDocument = `/api/larder/documents/quote/${quote.id}`
+  const poDocument = `/api/larder/documents/purchase-order/${purchase.id}`
+  for (const path of [quoteDocument, poDocument]) {
+    assert.equal((await h.request(path, { as: '' })).status, 401)
+    assert.equal((await target.request(path)).status, 404)
+  }
   const altered = structuredClone(archive)
   altered.currencyDeclarations.records.salesOrders[0].currency = 'AUD'
   const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v
@@ -516,6 +522,18 @@ test('US business settings retain Ohio identity, local dates and per-record curr
   const again = await (await target.request('/api/larder/archive')).json()
   assert.deepEqual(again.records.businessProfiles, [profile])
   assert.deepEqual(again.records.salesOrders, archive.records.salesOrders)
+  assert.deepEqual(again.records.purchaseOrders, archive.records.purchaseOrders)
+  for (const [path, record, total] of [[quoteDocument, quote, '30.00'], [poDocument, purchase, '12.00']]) {
+    const original = await h.request(path), restored = await target.request(path)
+    assert.equal(original.status, 200)
+    assert.equal(restored.status, 200)
+    const html = await restored.text()
+    assert.equal(html, await original.text())
+    assert.ok(html.includes(record.reference))
+    assert.ok(html.includes('Synthetic Ohio Workshop'))
+    assert.ok(html.includes('--accent:#245c51'))
+    assert.ok(html.includes(`>${total}</td>`))
+  }
   assert.deepEqual(again.currencyDeclarations.records.salesOrders, [{ id: quote.id, currency: 'USD' }])
   assert.equal(again.records.salesOrders[0].promiseDate, '2026-11-01')
   assert.equal(again.records.salesOrders[0].lines[0].quantity, '24')

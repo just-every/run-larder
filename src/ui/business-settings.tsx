@@ -1,6 +1,7 @@
 import type { Larder } from './app'
 import { rows } from './api'
 import { usTimeZones } from '../larder/business'
+import branding from '../branding.json'
 import { Card, Choose, Field, Form, text } from './controls'
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -11,11 +12,12 @@ export function BusinessSettings({ larder }: { larder: Larder }) {
     <p>Functional currency: USD. These settings do not convert historical amounts or change existing production calendars.</p>
     {profile && <p role="status">Saved for {profile.legalName}. Last updated {new Intl.DateTimeFormat('en-US', { timeZone: profile.timeZone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(profile.updatedAt))} ({profile.timeZone}).</p>}
     <Form key={profile?.version ?? 0} submit="Save business settings" busy={larder.busy} onSubmit={d => larder.run('business.save', {
-      version: profile?.version ?? 0, legalName: text(d, 'legalName'), einReference: text(d, 'einReference'), functionalCurrency: 'USD', timeZone: text(d, 'timeZone'), fiscalYearStart: text(d, 'fiscalYearStart'), workingWeek: d.getAll('workingWeek').map(Number),
+      version: profile?.version ?? 0, legalName: text(d, 'legalName'), einReference: text(d, 'einReference'), documentColor: text(d, 'documentColor'), functionalCurrency: 'USD', timeZone: text(d, 'timeZone'), fiscalYearStart: text(d, 'fiscalYearStart'), workingWeek: d.getAll('workingWeek').map(Number),
       ...Object.fromEntries(['billingAddress', 'shippingAddress'].map(kind => [kind, { ...Object.fromEntries(['street', 'city', 'state', 'postalCode'].map(field => [field, text(d, `${kind}.${field}`)])), country: 'US' }])),
     })}>
       <Field label="Legal business name" name="legalName" defaultValue={profile?.legalName ?? ''} />
       <Field label="EIN reference" name="einReference" required={false} defaultValue={profile?.einReference ?? ''} />
+      <Field label="Document accent color" name="documentColor" type="color" defaultValue={profile?.documentColor ?? branding.primaryColor} />
       {(['billingAddress', 'shippingAddress'] as const).map(kind => <fieldset key={kind} className="wide"><legend>{kind === 'billingAddress' ? 'US billing address' : 'US shipping address'}</legend><div className="form-grid">
         <Field label={`${kind === 'billingAddress' ? 'Billing' : 'Shipping'} street`} name={`${kind}.street`} defaultValue={profile?.[kind]?.street ?? ''} autoComplete="street-address" />
         <Field label={`${kind === 'billingAddress' ? 'Billing' : 'Shipping'} city`} name={`${kind}.city`} defaultValue={profile?.[kind]?.city ?? ''} />

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { Scope } from '../larder/scope'
 
 export type Rec = { id: string; version: number; [key: string]: any }
 type SalesInvoiceStatus = { status?: string; canInvoiceAll?: boolean; lines?: { lineId: string; available?: string; invoiced?: string }[] }
 export type LarderState = {
   version: number
-  actor: { id: string; name: string; role: string; scope?: { costs: boolean; removed: string[]; locations: string[] | null } }
+  actor: { id: string; name: string; role: string; scope?: Scope }
   salesInvoices?: Record<string, SalesInvoiceStatus | string>
   [key: string]: any
 }

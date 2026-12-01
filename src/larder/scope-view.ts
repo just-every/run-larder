@@ -57,6 +57,11 @@ export function visibleState(s: State, scope: Scope): Visible {
   return { state: out, hidden }
 }
 
+// Receipt quantities can affect the recorded PO lines and totals when supply is trimmed.
+export function purchaseOrdersWithHiddenReceipts(s: State, hidden: Set<string>): Set<string> {
+  return new Set(s.receipts.filter(receipt => hidden.has(receipt.id)).map(receipt => receipt.poId))
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 const identity = (e: any) => idKeys.find(k => typeof e?.[k] === 'string')
 const stub = (e: any) => { const k = identity(e); return { ...(k ? { [k]: e[k] } : {}), restricted: restrictedFigure } }

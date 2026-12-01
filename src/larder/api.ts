@@ -1,6 +1,8 @@
 import { changeEventQuery } from './change-events'
 import { larderBusinessPresentation } from '../agent-door/business-settings.server'
 import { business } from './business'
+import { commercialDocument } from '../ui/commercial-document.server'
+import { canPreviewDocument, type DocumentKind } from './document-kind'
 import { refuseCommercialFacts } from './commercial-classification'
 import { warehouseLogistics } from './warehouse-logistics'
 import { serviceActor, serviceKeys } from './service-keys'
@@ -101,7 +103,7 @@ import { roleCommand } from './roles'
 import { canReadKatanaImports, effectiveScope, enforcePayload, enforceScope, hiddenLocations, isKatanaImport, isScoped, names, scopeOf } from './scope'
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
-import { refuseHidden, restrictedFigure, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
+import { purchaseOrdersWithHiddenReceipts, refuseHidden, restrictedFigure, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
 import { activeAlertPeople, alertRosterChanged, commit, commitAlertTick, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
@@ -407,6 +409,18 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     const scope = scopeOf(actor), scoped = isScoped(actor), read = async <T>(compute: (s: any) => T | Promise<T>) => scopedRead(await load(env.DB), scope, compute)
     const answer = /^\/orders\/([^/]+)\/explanations\/(delay|margin)$/.exec(path)
     if (answer) return json(orderAnswer(await load(env.DB), actor, answer[1], answer[2] === 'delay' ? 'delay' : 'margin', commandTime()))
+    const document = /^\/documents\/(quote|purchase-order)\/([-0-9a-f]{36})$/.exec(path)
+    if (document) {
+      if (scope.costs) forbidden('This document contains prices your account is restricted from.')
+      const kind = document[1] as DocumentKind, id = document[2]
+      const all = await load(env.DB), { state, hidden } = visibleState(all, scope)
+      const record = (kind === 'quote' ? state.salesOrders : state.purchaseOrders).find(r => r.id === id)
+      if (!record || !canPreviewDocument(kind, record.status) || (kind === 'purchase-order' && purchaseOrdersWithHiddenReceipts(all, hidden).has(id))) {
+        throw new Problem('NOT_FOUND', 'No printable document was found for this record.', null, 404)
+      }
+      const displayName = await larderBusinessPresentation(env).resolve('display_name', '')
+      return await commercialDocument(state, kind, record, typeof displayName === 'string' ? displayName : '', actor.role === 'owner')
+    }
     if (scoped && (path.startsWith('/audit') || path.startsWith('/archive') || path.startsWith('/handoffs/') || path.startsWith('/imports/'))) forbidden('This download needs an unscoped owner or manager.')
     const sourcePath = /^\/costing\/explanations\/([^/]+)\/sources\/([^/]+)$/.exec(path)
     if (sourcePath) {

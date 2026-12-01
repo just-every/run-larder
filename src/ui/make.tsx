@@ -30,6 +30,7 @@ import { QualityPlans, WorkQuality } from './quality'
 import { SupplyChanges, ReceiptAllocation } from './supply-changes'
 import { SalesAllocation } from './sales-allocation'
 import { ReceiptJobAllocation } from './receipt-job-allocation'
+import { DocumentPreviewLink } from './document-preview'
 import { OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
 
 const tabs = [{ id: 'subcontract', title: 'Subcontract' }, { id: 'plan', title: 'Shortages' }, { id: 'po', title: 'Purchase orders' }, { id: 'wo', title: 'Work orders' }, { id: 'boms', title: 'Bills of materials' }, { id: 'kits', title: 'Kits' }, { id: 'forecast', title: 'Forecast & MPS' }, { id: 'dispatch', title: 'Shop-floor dispatch' }, { id: 'quality', title: 'Quality plans' }, { id: 'policies', title: 'Inventory policies' }]
@@ -83,6 +84,7 @@ function Purchase({ larder, po }: { larder: Larder; po: Rec }) {
   const approval = rows(s, 'approvals').find(a => a.id === po.approvalId)
   return <div className="split">
     <Card title={<>{po.reference} <Chip tone={poTone(po.status)}>{words(po.status)}</Chip></>}>
+      <DocumentPreviewLink state={s} kind="purchase-order" record={po} />
       <p className="meta">{partyName(s, po.supplierId)} · expected {day(po.expectedDate)}{po.supplierReference && ` · their ref ${po.supplierReference}`}</p><p>{po.reason}</p>
       <Table head={['Item', 'Ordered', 'Received', 'Price']} numeric={[1, 2, 3]}>{po.lines.map((l: any) => <tr key={l.id}><td>{itemName(s, l.itemId)}<small>{sku(s, l.itemId)} · delivery {day(l.expectedDate ?? po.expectedDate)}{l.requestedDate && ` · we asked for ${day(l.requestedDate)}`}{l.confirmation && ` · supplier confirmed ${day(l.confirmation.date)} by ${l.confirmation.source}, ref ${l.confirmation.reference}`}</small></td><td className="num">{qty(l.quantity)} {unitOf(s, l.itemId)}</td><td className="num">{qty(l.received)}</td><td className="num">{money(l.unitPrice)}</td></tr>)}</Table>
       {approval && <Details label="Original approved terms and delivery schedule" value={purchaseTermFacts(s, approval.terms)} s={s} />}

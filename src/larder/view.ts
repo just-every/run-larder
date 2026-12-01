@@ -35,7 +35,7 @@ import { canReadKatanaImports, isScoped, names, scopeOf } from './scope'
 import { canReadSupplierReplies } from './scope-gate'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
-import { reconcile, visibleState } from './scope-view'
+import { purchaseOrdersWithHiddenReceipts, reconcile, visibleState } from './scope-view'
 import { printDocumentView } from './labels'
 
 export const movementView = (m: State['movements'][number]) => ({ ...m, quantity: format(m.quantity), unitCost: format(m.unitCost) })
@@ -54,6 +54,10 @@ export function stateView(s: State, actor: Actor, extra: Record<string, unknown>
     const records = new Set<string>([...collections, 'actor', 'version', 'movements', 'reservations'])
     out = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, records.has(k) || k in extra ? v : reconcile(full[k], v)]))
     if (!seen.blindCounting) out.printDocuments = printDocumentView(s, actor, visible.hidden)
+    if (!seen.blindCounting) {
+      const restrictedPrints = purchaseOrdersWithHiddenReceipts(s, visible.hidden)
+      out.purchaseOrders = seen.purchaseOrders.map((po: Row) => restrictedPrints.has(po.id) ? { ...po, documentRestricted: true } : po)
+    }
     // Cancelling hidden entries can leave the same numeric total. These balances
     // still depend on hidden sources, so equality alone cannot authorize them.
     out.ownershipBalances = seen.ownershipBalances.map((r: any) => [...s.movements, ...s.transfers, ...s.custodyLedger].some(source => source.itemId === r.itemId && names(source, visible.hidden)) ? { itemId: r.itemId, restricted: 'restricted (includes other locations)' } : r)

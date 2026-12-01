@@ -1,4 +1,5 @@
 import { QuoteReview } from './quote-review'
+import { DocumentPreviewLink } from './document-preview'
 import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
 import { ScanPanel } from './scan'
@@ -214,6 +215,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
       <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.channelImport ? ` · ${channelLabel(order)} ${order.channelImport.reference}` : order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · Odoo ${order.sourceReference}`}</p></header>
     <div className="workspace-grid">
       <Card title="Order lines" className="lines-card">
+        <DocumentPreviewLink state={s} kind="quote" record={order} />
         {order.currency && order.currency !== 'USD' && <>
           <p>{commercialValue(s, order)} · Recorded rate {order.usdRate} USD per {order.currency} on {day(order.rateDate)}</p>
           <p>Net shipped: {order.currency} {money(s.salesMoney?.[order.id]?.netAmount).replace('$', '')} · USD {money(s.salesMoney?.[order.id]?.netUsdAmount).replace('$', '')}</p>
