@@ -56,7 +56,9 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
         <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Invoice status', 'Value']} numeric={[6]}>{list.map(o => {
           const key = invoiceKey(o), checked = selectedOrders.includes(key)
           return <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
-            <td><InvoiceStatus status={salesInvoice(s, o.id)?.status} />{eligible(o) && <label><input type="checkbox" checked={checked} disabled={larder.busy || (!checked && selected.length >= 100)} onChange={e => setSelectedOrders(e.target.checked ? [...selectedOrders, key] : selectedOrders.filter(id => id !== key))} /> Invoice {o.reference}</label>}</td>
+            <td><div><InvoiceStatus status={salesInvoice(s, o.id)?.status} />{eligible(o) && <label className="check">
+              <input type="checkbox" checked={checked} disabled={larder.busy || (!checked && selected.length >= 100)} onChange={e => setSelectedOrders(keys => e.target.checked ? [...keys, key] : keys.filter(id => id !== key))} /> Invoice {o.reference}
+            </label>}</div></td>
             <td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>
         })}</Table>}
     </Card>

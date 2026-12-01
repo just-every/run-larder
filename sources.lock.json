@@ -5001,7 +5001,7 @@
       "executable": false
     },
     "src/ui/orders.tsx": {
-      "sha256": "d8d0f19b4cc0098f79df0d0d9aefb34d55dca80218a1b57ec559181b02533502",
+      "sha256": "53e2c0d498849ba900d2bccffb32d1aa9eb61388e6d4fb46c8eeba9b6b4b79fb",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5333,7 +5333,7 @@
       "executable": false
     },
     "tests/api/sales-invoicing.test.mjs": {
-      "sha256": "eed96e3f74f860e2222325f0bb163ece631c82307ea62a2187c7a9973f37f0d8",
+      "sha256": "d5b41a2ba3095fb0a893a39f0cc17c5fbe8e440ea096fe42256df257aef6bc84",
       "executable": false
     },
     "tests/api/schedule-approval.test.mjs": {

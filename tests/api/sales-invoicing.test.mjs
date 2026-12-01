@@ -11,8 +11,9 @@ test('DEMAND-007 invoices selected shipped quantities and replays an atomic bulk
   const item = await h.command('item.save', { sku: 'WASHER', name: 'Brass washer', kind: 'buy', baseUnit: 'each' })
   const customer = await h.command('party.save', { name: 'Assembly Works', kind: 'customer' })
   await h.command('opening.record', { locationId: location.id, countedOn: day, countedBy: 'Olive', valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: item.id, quantity: '10', unitCost: '0.1' }] })
-  async function order(quantity) {
-    const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: day, lines: [{ itemId: item.id, quantity, unitPrice: '0.333333' }] })
+  async function order(...quantities) {
+    const lines = quantities.map(quantity => ({ itemId: item.id, quantity, unitPrice: '0.333333' }))
+    const quote = await h.command('so.quote', { customerId: customer.id, promiseDate: day, lines })
     return h.command('so.confirm', { orderId: quote.id, version: quote.version })
   }
   async function pack(order, quantity) {
@@ -24,15 +25,17 @@ test('DEMAND-007 invoices selected shipped quantities and replays an atomic bulk
   const selection = (state, order, quantity) => ({ ...target(state, order), lines: [{ lineId: order.lines[0].id, quantity }] })
   const money = (invoice) => [invoice.amount, invoice.usdAmount]
 
-  const partial = await order('4'), first = await order('1'), second = await order('2'), unshipped = await order('1')
+  const partial = await order('4', '1'), first = await order('1'), second = await order('2'), unshipped = await order('1')
   const packed = await pack(partial, '2')
   let state = await h.state()
   assert.equal(state.salesInvoices[partial.id].status, 'Not invoiced')
   await accounts.run('so.invoice', selection(state, partial, '1'), { error: 'INVOICE_EXCEEDS' })
   await dispatch(packed)
   const before = await h.state()
-  assert.deepEqual(before.salesInvoices[partial.id].lines, [{ lineId: partial.lines[0].id, invoiced: '0', available: '2' }])
+  const untouchedLine = { lineId: partial.lines[1].id, invoiced: '0', available: '0' }
+  assert.deepEqual(before.salesInvoices[partial.id].lines, [{ lineId: partial.lines[0].id, invoiced: '0', available: '2' }, untouchedLine])
   await accounts.run('so.invoice', selection(before, partial, '3'), { error: 'INVOICE_EXCEEDS' })
+  await accounts.run('so.invoice', { ...target(before, partial), lines: [{ lineId: untouchedLine.lineId, quantity: '1' }] }, { error: 'INVOICE_EXCEEDS' })
   assert.equal((await h.state()).version, before.version)
   const selected = selection(before, partial, '1')
   const invoice = await accounts.run('so.invoice', selected, { commandId: 'invoice-some-001' })
@@ -42,7 +45,7 @@ test('DEMAND-007 invoices selected shipped quantities and replays an atomic bulk
   assert.equal(before.movements.find(m => m.id === invoice.lines[0].movementId).documentId, packed.id)
   state = await h.state()
   assert.equal(state.salesInvoices[partial.id].status, 'Partially invoiced')
-  assert.deepEqual(state.salesInvoices[partial.id].lines, [{ lineId: partial.lines[0].id, invoiced: '1', available: '1' }])
+  assert.deepEqual(state.salesInvoices[partial.id].lines, [{ lineId: partial.lines[0].id, invoiced: '1', available: '1' }, untouchedLine])
   await accounts.run('so.invoice', selection(state, partial, '2'), { error: 'INVOICE_EXCEEDS' })
   const remainder = await accounts.run('so.invoice', target(state, partial))
   assert.deepEqual(money(remainder), ['0.33', '0.33'])
