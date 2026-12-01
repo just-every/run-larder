@@ -4,9 +4,9 @@ See what is short and why, draft the purchase or work order that covers it, and 
 
 ## What is short, and why
 
-**Make & buy → Shortages** lists every item that confirmed orders and released work need more of than you have, or have coming. Each row shows how many are short, when they are first needed and which documents need them, for example "SO-0001 needs 24 by Oct 28, 2026".
+In **Make & buy → Shortages**, **Dated material shortages** shows each demand source, its shortage, and the proposed release and receipt dates. Choose **Review purchase draft** or **Review work draft** on the requirement you want to cover. Enter a reason and, for a purchase, the USD price per base unit. If planning inputs change, choose **Refresh dated shortages** and review the new suggestion before drafting. The requirement links to its draft, which retains the reviewed source and dates.
 
-Press **Draft work order** for an item you make, or **Draft purchase order** for one you buy. Larder drafts the quantity that is short, dated for when it is needed, with your preferred supplier and price. A draft purchase order waits on **Today** under **Needs a person** until a manager or buyer approves it; a draft work order waits under **Work orders** until it is released.
+**What is short, and why** groups shortages by item and shows which documents need it. Its draft actions use the combined shortage for the chosen supply type and the item's earliest need date, with the preferred supplier and price for purchases. A draft purchase order waits on **Today** under **Needs a person** until a manager or buyer approves it. A draft work order waits under **Work orders** until it is released.
 
 ## Purchase orders
 
