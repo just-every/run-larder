@@ -1369,7 +1369,7 @@ test('AGENT-006 order explanations cite overdue material and reconcile the margi
   ])
   assert.equal(answer.change, '-42.45')
   assert.equal(answer.lines[0].costVariance, '9.45')
-  assert.deepEqual(answer.lines[0].charges.map(c => [c.id, c.recognizedAmount, c.quoted]), [[fee.id, '2.00', false]])
+  assert.deepEqual(answer.lines[0].charges.map(c => [c.id, c.amount, c.recognizedAmount, c.quoted]), [[fee.id, '5', '2.00', false]])
   assert.deepEqual(answer.lines[0].movements.map(m => m.kind), ['shipment', 'return'])
   for (const movement of answer.lines[0].movements) {
     assert.equal(movement.date, now)
@@ -1384,6 +1384,7 @@ test('AGENT-006 order explanations cite overdue material and reconcile the margi
   assert.doesNotMatch(await denied.text(), /42\.45|17\.45|123\.45/)
   await h.command('member.scope', { operatorId: accounts.id, locations: [other.id] })
   assert.deepEqual(await read('margin', accounts.cookie), { kind: 'margin', asOf: now, restricted: true })
+  assert.deepEqual(await read('delay', accounts.cookie), { kind: 'delay', asOf: now, restricted: true })
   await h.command('member.scope', { operatorId: accounts.id, locations: null, costsRestricted: true })
   assert.equal((await h.request(answerPath + 'margin', { as: accounts.cookie })).status, 403)
   assert.deepEqual(await read('delay', accounts.cookie), delay)
@@ -1391,9 +1392,19 @@ test('AGENT-006 order explanations cite overdue material and reconcile the margi
   const version = (await h.state()).version
   await read('delay'); await read('margin')
   assert.equal((await h.state()).version, version)
+
+  await h.command('member.scope', { operatorId: operator.id, costsRestricted: true, locations: [loc.id] })
+  assert.deepEqual(await read('delay', operator.cookie), delay)
+  await h.command('receipt.create', { poId: po.id, supplierReference: 'Partial receipt at the other site', lines: [
+    { lineId: po.lines[0].id, quantity: '1', locationId: other.id, inspection: 'quarantine' },
+  ] })
+  assert.equal((await read('delay')).overdue[0].shortages[0].purchases[0].quantity, '2')
+  assert.deepEqual((await read('delay', operator.cookie)).overdue, [{
+    lineId, itemId: item.id, date: '2026-11-10', quantity: '3', restricted: true,
+  }])
 })
 
-test('AGENT-006 a late customer delivery follows released work to its missing component', async t => {
+test('AGENT-006 a late customer delivery follows released work to its missing component or late completion', async t => {
   const h = await installation({ now: '2026-11-12T15:30:00.000Z' }); t.after(() => h.close())
   const part = await h.command('item.save', { sku: 'DELAY-PART', name: 'Component', kind: 'buy', baseUnit: 'each' })
   const product = await h.command('item.save', { sku: 'DELAY-MADE', name: 'Assembly', kind: 'make', baseUnit: 'each' })
@@ -1416,6 +1427,18 @@ test('AGENT-006 a late customer delivery follows released work to its missing co
   const margin = await (await h.request(path + 'margin')).json()
   assert.equal(margin.change, null)
   assert.deepEqual(margin.lines[0].missing, ['No pinned quote standard cost'])
+
+  const location = await h.command('location.save', { name: 'Assembly stores' })
+  await h.command('opening.record', { locationId: location.id, countedOn: '2026-11-12', countedBy: 'Olive',
+    valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: part.id, quantity: '12', unitCost: '5' }] })
+  const nextWork = await h.command('wo.draft', { itemId: product.id, quantity: '3', requiredBy: '2026-11-16', reason: 'Next assembly' })
+  await h.command('wo.release', { workOrderId: nextWork.id, version: nextWork.version })
+  const nextOrder = await h.command('so.quote', { customerId: customer.id, promiseDate: '2026-11-11', lines: [{ itemId: product.id, quantity: '3', unitPrice: '80' }] })
+  await h.command('so.confirm', { orderId: nextOrder.id, version: nextOrder.version })
+  const nextDelay = await (await h.request(`/api/larder/orders/${nextOrder.id}/explanations/delay`)).json()
+  assert.deepEqual(nextDelay.overdue[0].work.find(job => job.id === nextWork.id), {
+    id: nextWork.id, reference: nextWork.reference, completionOn: '2026-11-16', inputsCovered: true, shortages: [],
+  })
 })
 
 async function zeroCostPolicy(h,overrides={}) {

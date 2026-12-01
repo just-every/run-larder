@@ -45,11 +45,13 @@ function delayEvidence(s: State, order: Row, today: string) {
       const blockedWork = new Set(plan.blockedExplosions.filter(r =>
         r.documentId === order.id && r.lineId === d.lineId && r.requiredBy === d.date
       ).flatMap(r => r.workOrderIds))
-      const work = plan.workFeasibility.filter(w => plannedWork.has(w.workOrderId) && blockedWork.has(w.workOrderId)).map(w => ({
-        id: w.workOrderId, reference: w.reference, completionOn: w.completionOn,
-        shortages: plan.requirements.filter(r => r.kind === 'work' && r.documentId === w.workOrderId && positive(r.shortage))
-          .map(r => shortageEvidence(r, today)),
-      }))
+      const lateWork = new Set(needs.flatMap(r => r.unavailablePurchases.filter(p => p.kind === 'work').map(p => p.documentId)))
+      const work = plan.workFeasibility.filter(w => lateWork.has(w.workOrderId) ||
+        (plannedWork.has(w.workOrderId) && blockedWork.has(w.workOrderId))).map(w => ({
+          id: w.workOrderId, reference: w.reference, completionOn: w.completionOn, inputsCovered: w.feasible,
+          shortages: plan.requirements.filter(r => r.kind === 'work' && r.documentId === w.workOrderId && positive(r.shortage))
+            .map(r => shortageEvidence(r, today)),
+        }))
       const missing: string[] = []
       if (line?.ingredientStatus === 'No BOM') missing.push('No effective bill of materials is recorded.')
       if (needs.some(r => r.manufacturing && r.manufacturing.leadDays === null && r.manufacturing.bomId)) {
@@ -59,7 +61,7 @@ function delayEvidence(s: State, order: Row, today: string) {
         work.some(w => w.shortages.some(r => !r.purchases.length))) {
         missing.push('The material plan has shortages without dated purchase evidence.')
       }
-      if (work.some(w => !w.shortages.length)) missing.push('The current material plan cannot confirm the supplying work will cover the delivery.')
+      if (work.some(w => !w.inputsCovered && !w.shortages.length)) missing.push('The current material plan cannot confirm the supplying work will cover the delivery.')
       if (!shortages.length) missing.push('Current material records do not establish why this delivery was missed.')
       return { ...d, restricted: false as const, productionStatus: line?.productionStatus ?? null, shortages, work, missing }
     }),
@@ -93,38 +95,54 @@ function marginEvidence(s: State, report: ReturnType<typeof marginReport>) {
           valuation: valuation ? { id: valuation.id, workOrderId: valuation.workOrderId, date: valuation.approvedAt } : null,
         }
       }),
-      charges: line.charges.map(c => ({ id: c.id, kind: c.kind, date: c.createdAt, quoted: c.quoted, recognizedAmount: c.recognizedAmount })),
-      jobs: line.jobs.map(j => ({ id: j.workOrderId, reference: j.reference, quantity: j.quantity, costKnown: j.cost !== null })),
+      charges: line.charges.map(c => ({
+        id: c.id, kind: c.kind, date: c.createdAt, quoted: c.quoted, amount: c.amount,
+        recognizedAmount: c.recognizedAmount,
+      })),
+      jobs: line.jobs.map(j => ({
+        id: j.workOrderId, reference: j.reference, quantity: j.quantity, cost: j.cost, missing: j.sources.missing,
+      })),
     })),
   }
 }
 
 export function orderAnswer(s: State, actor: Actor, orderId: string, question: 'delay' | 'margin', asOf: string) {
   const scope = scopeOf(actor)
-  const visible = visibleState(s, scope).state
+  const { state: visible, hidden } = visibleState(s, scope)
   const order = visible.salesOrders.find(o => o.id === orderId)
   if (!order) throw new Problem('NOT_FOUND', 'That sales order was not found.', null, 404)
-  // Location filtering can change an allocation or valuation even when its
-  // sales order stays visible. Publish only calculations the visible inputs reproduce.
+  // Parent line balances already include posted activity. Running the same
+  // calculation over the filtered state cannot subtract those hidden inputs.
+  const mixedDelivery = s.shipments.some(sh => sh.orderId === orderId && sh.status === 'shipped' && hidden.has(sh.id))
   if (question === 'margin') {
     if (scope.costs || !costingReaders.includes(actor.role)) forbidden('Your access does not include order costs and margins.')
+    const restricted = { kind: 'margin' as const, asOf, restricted: true as const }
+    if (mixedDelivery || s.returns.some(r => r.orderId === orderId && hidden.has(r.id))) return restricted
     const filters = new URLSearchParams({ orderId })
     const report = marginReport(visible, filters)
     const evidence = marginEvidence(visible, report)
     if (visible !== s && (!sameEvidence(report, marginReport(s, filters)) ||
       !sameEvidence(evidence, marginEvidence(s, report)))) {
-      return { kind: 'margin' as const, asOf, restricted: true as const }
+      return restricted
     }
     return { kind: 'margin' as const, asOf, restricted: false as const, ...evidence }
   }
 
+  if (mixedDelivery) return { kind: 'delay' as const, asOf, restricted: true as const }
   const today = asOf.slice(0, 10)
   const evidence = delayEvidence(visible, order, today)
   const full = visible === s ? evidence : delayEvidence(s, order, today)
+  const mixedPurchases = new Set(s.receipts.filter(receipt => hidden.has(receipt.id)).map(receipt => receipt.poId))
+  const mixedWork = new Set(s.movements.filter(m => m.documentKind === 'workOrders' && hidden.has(m.id)).map(m => m.documentId))
   return {
-    kind: 'delay' as const, asOf, active: active(order), missingDates: evidence.missingDates,
-    overdue: evidence.overdue.map((delivery, i) => sameEvidence(delivery, full.overdue[i])
-      ? delivery : { lineId: delivery.lineId, itemId: delivery.itemId, date: delivery.date, quantity: delivery.quantity, restricted: true as const }),
+    kind: 'delay' as const, asOf, restricted: false as const, active: active(order), missingDates: evidence.missingDates,
+    overdue: evidence.overdue.map((delivery, i) => {
+      const shortages = [...delivery.shortages, ...delivery.work.flatMap(w => w.shortages)]
+      const mixedSources = delivery.work.some(w => mixedWork.has(w.id)) ||
+        shortages.some(r => r.purchases.some(p => mixedPurchases.has(p.documentId)))
+      return !mixedSources && sameEvidence(delivery, full.overdue[i])
+        ? delivery : { lineId: delivery.lineId, itemId: delivery.itemId, date: delivery.date, quantity: delivery.quantity, restricted: true as const }
+    }),
   }
 }
 

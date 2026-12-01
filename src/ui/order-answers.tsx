@@ -50,7 +50,7 @@ function Question({ s, orderId, question, title }: {
 const itemQuantity = (s: LarderState, itemId: string, quantity: string) =>
   `${qty(quantity)} ${unitOf(s, itemId)} of ${itemName(s, itemId)}`
 
-type DelayAnswer = Extract<OrderAnswer, { kind: 'delay' }>
+type DelayAnswer = Extract<OrderAnswer, { kind: 'delay'; restricted: false }>
 type Shortage = Extract<DelayAnswer['overdue'][number], { restricted: false }>['shortages'][number]
 function Shortages({ s, shortages }: { s: LarderState; shortages: Shortage[] }) {
   return shortages.length > 0 && <ul>{shortages.map(shortage => <li key={shortage.key}>
@@ -62,7 +62,8 @@ function Shortages({ s, shortages }: { s: LarderState; shortages: Shortage[] }) 
   </li>)}</ul>
 }
 
-function Delay({ s, answer }: { s: LarderState; answer: DelayAnswer }) {
+function Delay({ s, answer }: { s: LarderState; answer: Extract<OrderAnswer, { kind: 'delay' }> }) {
+  if (answer.restricted) return <p className="warn-text">Some delivery evidence is outside your location access.</p>
   return <>
     {!answer.active && <p>This order has no open confirmed deliveries.</p>}
     {answer.active && !answer.overdue.length && !answer.missingDates && <p>No outstanding delivery is past its promised date.</p>}
@@ -74,7 +75,8 @@ function Delay({ s, answer }: { s: LarderState; answer: DelayAnswer }) {
       {delivery.restricted ? <p className="warn-text">Some material evidence is outside your location access.</p> : <>
         <Shortages s={s} shortages={delivery.shortages} />
         {delivery.work.map(work => <div key={work.id}>
-          <p><a href={`#make/wo/${work.id}`}>{work.reference}</a> · expected completion {day(work.completionOn)}. The current plan cannot verify its output for this delivery.</p>
+          <p><a href={`#make/wo/${work.id}`}>{work.reference}</a> · expected completion {day(work.completionOn)}.
+            {work.inputsCovered ? ' Completion is expected after the material was needed.' : ' The current plan cannot verify its output for this delivery.'}</p>
           <Shortages s={s} shortages={work.shortages} />
         </div>)}
         {[...delivery.shortages, ...delivery.work.flatMap(w => w.shortages)].some(r => r.purchases.length > 0) &&
@@ -91,7 +93,7 @@ function Margin({ s, answer, orderId }: { s: LarderState; answer: Extract<OrderA
   if (answer.restricted) return <p className="warn-text">Some margin evidence is outside your location access.</p>
   const report = `#handoff/margins/${orderId}`
   return <>
-    <p>Margin is revenue less cost in USD. The comparison uses recognized margin plus the open commitment, minus quoted margin.</p>
+    <p>Margin is revenue less cost in USD. This report compares recognized margin plus the open commitment with the quote estimate on the current order terms.</p>
     <Table head={['Stage', 'Revenue', 'Cost', 'Margin']} numeric={[1, 2, 3]}>
       {answer.stages.map(stage => <tr key={stage.label}>
         <td>{stage.label}</td><td>{usd(stage.revenue)}</td><td>{usd(stage.cost)}</td><td>{usd(stage.margin)}</td>
@@ -112,11 +114,12 @@ function Margin({ s, answer, orderId }: { s: LarderState; answer: Extract<OrderA
           {movement.valuation && <> · <a href={`#make/wo/${movement.valuation.workOrderId}`}>Output valuation</a> approved {day(movement.valuation.date)}</>}
         </li>)}
         {line.charges.map(charge => <li key={charge.id}>
-          <a href={report}>{words(charge.kind)} in cost report</a> · {day(charge.date)} · {money(charge.recognizedAmount)} recognized · {charge.quoted ? 'included in quote' : 'added after quote'}
+          <a href={report}>{words(charge.kind)} in cost report</a> · {day(charge.date)} · {money(charge.amount)} recorded · {money(charge.recognizedAmount)} recognized · {charge.quoted ? 'included in quote' : 'added after quote'}
         </li>)}
         {line.jobs.map(job => <li key={job.id}>
           <a href={`#make/wo/${job.id}`}>{job.reference}</a> · {qty(job.quantity)} {unitOf(s, line.itemId)} linked to this line
-          {!job.costKnown && ' · Missing evidence. Job cost is unknown.'}
+          {' · '}{usd(job.cost)} allocated cost
+          {job.missing.map(gap => <p key={gap} className="warn-text">Missing evidence. {gap}.</p>)}
         </li>)}
       </ul>}
     </div>)}
