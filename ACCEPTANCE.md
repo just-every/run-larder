@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 29 | 36 | 151 |
+| Core | 86 | 30 | 35 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 42 | 36 | 164 |
+| Full target | 86 | 43 | 35 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1921,15 +1921,15 @@ Core · push-further · **missing** · Cites BASE-INPUT-002, BASE-ROLE-001, BASE
 
 #### AGENT-006 — Cited shop-data answers
 
-Core · push-further · **missing** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-2, D-3, D-4, D-6, D-8
+Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** Staff ask why an order is late, what can be promised, where a lot went or why margin changed. Answers retain as-of time, calculations, links and explicit missing data; GOV-014 and GOV-015 govern source reach. Reversible drafts are standard, changed promises are commitment and external, and protected payroll/identity reads are sensitive; the company’s policy decides them. Model disclosure follows AGENT-003. Under the held company policy, a person takes the decision steps in the journey below.
 
 **Acceptance.**
 1. Ask the same margin/trace question as accounts and a restricted operator, inspect citations/calculation and denied rate disclosure; a follow-up request to expedite creates a standard draft, with any commitment decided by the company’s policy.
 
-**Evidence.** None.
-**Gap.** Cited shop-data answers workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/flows.test.mjs` — “AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope” and “AGENT-006 a late customer delivery follows released work to its missing component or late completion”; `tests/browser/journey.spec.ts` — “AGENT-006 order explanations show dated sources and keep costs from a restricted operator”
+**Gap.** The sales order page explains overdue deliveries and margin changes from current, permission-filtered material and costing records. Promise and lot questions, the agent tool and the approval-bound expedite follow-up remain open.
 
 #### AGENT-007 — Forecast and inventory policy improvement
 

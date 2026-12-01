@@ -16,7 +16,7 @@ export function marginReport(s: State, q = new URLSearchParams()) {
   const rows = s.salesOrders
     .filter((o) => !q.get('orderId') || o.id === q.get('orderId'))
     .flatMap((o) =>
-      o.lines.map((l: any) => {
+      (o.lines as Row[]).map((l) => {
         const item = s.items.find((i) => i.id === l.itemId),
           quantity = d(l.quantity) - d(l.cancelled ?? '0'),
           open = max(0n, quantity - d(l.shipped)),
@@ -129,7 +129,10 @@ export function marginReport(s: State, q = new URLSearchParams()) {
               recognizedCost += recognized
               if (estimatedCost !== null && c.quoted) estimatedCost += amount
             }
-            return { ...c, recognizedAmount: cents(recognized), unrecognizedAmount: cents(amount - recognized) }
+            return {
+              ...c, kind: c.kind as string, createdAt: c.createdAt as string, quoted: c.quoted as boolean, amount: c.amount as string,
+              recognizedAmount: cents(recognized), unrecognizedAmount: cents(amount - recognized),
+            }
           })
         const jobs = s.costLinks
           .filter((x) => x.orderId === o.id && x.lineId === l.id)

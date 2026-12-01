@@ -49,7 +49,7 @@ export function LarderApp() {
           {view === 'schedule' && <Schedule larder={larder} mode={mode} />}
           {view === 'stock' && <Stock larder={larder} />}
           {view === 'make' && <MakeBuy larder={larder} section={route.rest[0]} id={route.rest[1]} />}
-          {view === 'handoff' && <Handoff larder={larder} id={route.rest[0]} />}
+          {view === 'handoff' && <Handoff larder={larder} id={route.rest[0]} orderId={route.rest[1]} />}
           {view === 'settings' && <More larder={larder} section={route.rest[0]} />}
         </>}
       </main>

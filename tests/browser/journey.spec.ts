@@ -327,6 +327,88 @@ test('BUY-001 buyers maintain two suppliers, select feasible scheduled terms and
   }
 })
 
+test('AGENT-006 order explanations show dated sources and keep costs from a restricted operator', async ({ page, browser }) => {
+  await enter(page)
+  const suffix = crypto.randomUUID().slice(0, 8)
+  const dateAgo = (days: number) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 10)
+  const command = async (type: string, payload: object) => {
+    const res = await page.request.post(origin + '/api/larder/commands', {
+      headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload },
+    })
+    const body = await res.json()
+    expect(body.ok, JSON.stringify(body.error)).toBe(true)
+    return body.result
+  }
+  const item = await command('item.save', { sku: `EXPLAIN-${suffix}`, name: 'Explanation blank', kind: 'buy', baseUnit: 'each', standardCost: '10' })
+  const location = await command('location.save', { name: `Explanation bin ${suffix}` })
+  const customer = await command('party.save', { name: `Explanation buyer ${suffix}`, kind: 'customer' })
+  const supplier = await command('party.save', { name: `Explanation supplier ${suffix}`, kind: 'supplier' })
+  await command('opening.record', {
+    locationId: location.id, countedOn: dateAgo(4), countedBy: 'Stock team', valuationBasis: 'supplier-invoice',
+    evidence: { name: 'opening.txt', contentType: 'text/plain', base64: Buffer.from('Counted two board blanks').toString('base64') },
+    lines: [{ itemId: item.id, quantity: '2', unitCost: '17.45' }],
+  })
+  const order = await command('so.quote', { customerId: customer.id, promiseDate: dateAgo(2), lines: [{ itemId: item.id, quantity: '5', unitPrice: '40' }] })
+  await command('so.confirm', { orderId: order.id, version: order.version })
+  const po = await command('po.draft', { supplierId: supplier.id, expectedDate: dateAgo(3), reason: 'Supply late blanks', lines: [{ itemId: item.id, quantity: '3', unitPrice: '123.45' }] })
+  await command('po.approve', { poId: po.id, version: po.version })
+  let shipment = await command('shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: location.id, quantity: '2' }] })
+  shipment = await command('shipment.pack', { shipmentId: shipment.id, version: shipment.version, packages: 1 })
+  await command('shipment.ship', { shipmentId: shipment.id, version: shipment.version, carrier: 'Dispatch carrier' })
+
+  const workspace = origin + `/app#orders/${order.id}`
+  await page.goto(workspace)
+  await page.reload()
+  const answers = card(page, 'Order explanations')
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 950 })
+    await answers.getByText('Why is this order late?', { exact: true }).click()
+    await expect(answers).toContainText('Material shortage of 3 each of Explanation blank')
+    await expect(answers).toContainText('Overdue purchase with an outstanding receipt')
+    await expect(answers.locator('time')).toHaveAttribute('datetime', new RegExp(dateAgo(0)))
+    await answers.getByRole('link', { name: po.reference, exact: true }).click()
+    await expect(page.getByRole('heading', { name: new RegExp(`^${po.reference} `) })).toBeVisible()
+    await page.goto(workspace)
+    await answers.getByText('Why did its margin change?', { exact: true }).click()
+    await expect(answers.getByRole('row', { name: /Recognized/ })).toContainText('$45.10')
+    await expect(answers).toContainText('Change from quote · −$14.90')
+    const movement = await answers.getByRole('link', { name: 'Shipment movement', exact: true }).getAttribute('href')
+    expect((await page.request.get(origin + movement)).status()).toBe(200)
+    expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await answers.getByRole('link', { name: 'Open this order’s cost report' }).click()
+    await expect(page.getByLabel('Sales order', { exact: true })).toHaveValue(order.id)
+    await expect(card(page, 'Sales lines')).toContainText('$45.10')
+    await page.goto(workspace)
+  }
+
+  const email = `explanation-operator-${suffix}@example.test`
+  expect((await page.request.post(origin + '/auth/invite', {
+    headers: { Origin: origin }, data: { email, displayName: 'Explanation operator', role: 'member' },
+  })).status()).toBe(202)
+  const context = await browser.newContext({ storageState: await page.context().storageState() })
+  try {
+    const operator = await context.newPage()
+    await operator.goto(origin + '/auth/dev/enter?as=' + encodeURIComponent(email))
+    await operator.waitForURL(url => url.pathname === '/app')
+    const operatorId = (await (await operator.request.get(origin + '/auth/session')).json()).operator.id
+    await command('role.set', { operatorId, role: 'operator' })
+    await command('member.scope', { operatorId, costsRestricted: true, locations: null })
+    await operator.goto(workspace)
+    await operator.reload()
+    const evidence = card(operator, 'Order explanations')
+    await evidence.getByText('Why is this order late?', { exact: true }).click()
+    await expect(evidence.getByRole('link', { name: po.reference, exact: true })).toBeVisible()
+    await evidence.getByText('Why did its margin change?', { exact: true }).click()
+    await expect(evidence).toContainText('Your access does not include order costs and margins.')
+    await expect(evidence).not.toContainText(/123\.45|17\.45|45\.10/)
+    await evidence.getByRole('link', { name: po.reference, exact: true }).click()
+    await expect(operator.getByRole('heading', { name: new RegExp(`^${po.reference} `) })).toBeVisible()
+    await expect(operator.locator('main')).not.toContainText('123.45')
+  } finally {
+    await context.close()
+  }
+})
+
 test('COST reports retain shipment margins, job source drills and missing performance evidence at 1440/390', async ({page,browser})=>{
   await enter(page)
   const suffix=crypto.randomUUID().slice(0,8),today=new Date().toISOString().slice(0,10),ownerId=(await state(page)).actor.id

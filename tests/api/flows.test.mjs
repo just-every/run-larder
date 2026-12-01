@@ -1319,6 +1319,128 @@ test('Bounded grants independently authorize one internal reflow, stop at limits
 const costReport = async (h, name, query='', as) => {
   const res=await h.request(`/api/larder/costing/${name}${query}`,{as});assert.equal(res.status,200,await res.clone().text());return res.json()
 }
+
+test('AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope', async t => {
+  const now = '2026-11-12T15:30:00.000Z'
+  const h = await installation({ now }); t.after(() => h.close())
+  const item = await h.command('item.save', { sku: 'EXPLAIN-BLANK', name: 'Board blank', kind: 'buy', baseUnit: 'each', standardCost: '10' })
+  const loc = await h.command('location.save', { name: 'Dispatch' })
+  const other = await h.command('location.save', { name: 'Other site bin' })
+  const customer = await h.command('party.save', { name: 'Board customer', kind: 'customer' })
+  const supplier = await h.command('party.save', { name: 'Blank supplier', kind: 'supplier' })
+  await h.command('opening.record', { locationId: loc.id, countedOn: '2026-10-01', countedBy: 'Olive', valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: item.id, quantity: '2', unitCost: '17.45' }] })
+  const order = await h.command('so.quote', { customerId: customer.id, promiseDate: '2026-11-10', lines: [{ itemId: item.id, quantity: '5', unitPrice: '40' }] })
+  const lineId = order.lines[0].id
+  const answerPath = `/api/larder/orders/${order.id}/explanations/`
+  const read = async (question, as) => {
+    const response = await h.request(answerPath + question, { as })
+    assert.equal(response.status, 200, await response.clone().text())
+    assert.match(response.headers.get('cache-control'), /no-store/)
+    return response.json()
+  }
+  assert.equal((await h.request(answerPath + 'delay', { as: '' })).status, 401)
+  assert.equal((await read('delay')).active, false)
+  await h.command('so.confirm', { orderId: order.id, version: order.version })
+  assert.match((await read('delay')).overdue[0].missing.join(' '), /without dated purchase evidence/)
+  const po = await h.command('po.draft', { supplierId: supplier.id, expectedDate: '2026-11-09', reason: 'Supply the board blanks', lines: [{ itemId: item.id, quantity: '3', unitPrice: '123.45' }] })
+  await h.command('po.approve', { poId: po.id, version: po.version })
+  const fee = await h.command('costing.orderCharge', { orderId: order.id, lineId, kind: 'fee', amount: '5', refundable: false, reason: 'Dispatch fee added after quote', evidence: evidence() })
+  let shipment = await h.command('shipment.pick', { orderId: order.id, lines: [{ lineId, locationId: loc.id, quantity: '2' }] })
+  shipment = await h.command('shipment.pack', { shipmentId: shipment.id, version: shipment.version, packages: 1 })
+  await h.command('shipment.ship', { shipmentId: shipment.id, version: shipment.version, carrier: 'Dispatch carrier' })
+  await h.command('return.receive', { orderId: order.id, lineId, locationId: loc.id, quantity: '1', disposition: 'quarantine', reason: 'Customer returned one' })
+  const baseVersion = (await h.state()).version
+
+  const delay = await read('delay')
+  assert.equal(delay.asOf, now)
+  const [delivery] = delay.overdue
+  assert.deepEqual([delivery.date, delivery.quantity, delivery.shortages[0].quantity], ['2026-11-10', '3', '3'])
+  assert.deepEqual(delivery.shortages[0].purchases.map(p => [p.documentId, p.lineId, p.reference, p.date, p.quantity, p.overdue]),
+    [[po.id, po.lines[0].id, po.reference, '2026-11-09', '3', true]])
+  assert.doesNotMatch(JSON.stringify(delay), /123\.45|unitPrice|unitCost/)
+
+  const accounts = await h.person('explanation-accounts@example.test', 'accounts')
+  const answer = await read('margin', accounts.cookie)
+  const row = (await costReport(h, 'margins', `?orderId=${order.id}`, accounts.cookie)).orders[0]
+  assert.deepEqual(answer.stages.map(({ revenue, cost, margin }) => [revenue, cost, margin]), [
+    [row.quotedRevenue, row.quotedCost, row.quotedMargin],
+    [row.recognizedRevenue, row.actualCost, row.actualMargin],
+    [row.committedRevenue, row.committedCost, row.committedMargin],
+  ])
+  assert.equal(answer.change, '-42.45')
+  assert.equal(answer.lines[0].costVariance, '9.45')
+  assert.deepEqual(answer.lines[0].charges.map(c => [c.id, c.amount, c.recognizedAmount, c.quoted]), [[fee.id, '5', '2.00', false]])
+  assert.deepEqual(answer.lines[0].movements.map(m => m.kind), ['shipment', 'return'])
+  for (const movement of answer.lines[0].movements) {
+    assert.equal(movement.date, now)
+    assert.equal((await h.request(`/api/larder/v1/resources/movements/${movement.id}`, { as: accounts.cookie })).status, 200)
+  }
+
+  const operator = await h.person('explanation-operator@example.test', 'operator')
+  await h.command('member.scope', { operatorId: operator.id, costsRestricted: true, locations: null })
+  assert.deepEqual(await read('delay', operator.cookie), delay)
+  const denied = await h.request(answerPath + 'margin', { as: operator.cookie })
+  assert.equal(denied.status, 403)
+  assert.doesNotMatch(await denied.text(), /42\.45|17\.45|123\.45/)
+  await h.command('member.scope', { operatorId: accounts.id, locations: [other.id] })
+  assert.deepEqual(await read('margin', accounts.cookie), { kind: 'margin', asOf: now, restricted: true })
+  assert.deepEqual(await read('delay', accounts.cookie), { kind: 'delay', asOf: now, restricted: true })
+  await h.command('member.scope', { operatorId: accounts.id, locations: null, costsRestricted: true })
+  assert.equal((await h.request(answerPath + 'margin', { as: accounts.cookie })).status, 403)
+  assert.deepEqual(await read('delay', accounts.cookie), delay)
+  assert.ok((await h.state()).version > baseVersion)
+  const version = (await h.state()).version
+  await read('delay'); await read('margin')
+  assert.equal((await h.state()).version, version)
+
+  await h.command('member.scope', { operatorId: operator.id, costsRestricted: true, locations: [loc.id] })
+  assert.deepEqual(await read('delay', operator.cookie), delay)
+  await h.command('receipt.create', { poId: po.id, supplierReference: 'Partial receipt at the other site', lines: [
+    { lineId: po.lines[0].id, quantity: '1', locationId: other.id, inspection: 'quarantine' },
+  ] })
+  assert.equal((await read('delay')).overdue[0].shortages[0].purchases[0].quantity, '2')
+  assert.deepEqual((await read('delay', operator.cookie)).overdue, [{
+    lineId, itemId: item.id, date: '2026-11-10', quantity: '3', restricted: true,
+  }])
+})
+
+test('AGENT-006 a late customer delivery follows released work to its missing component or late completion', async t => {
+  const h = await installation({ now: '2026-11-12T15:30:00.000Z' }); t.after(() => h.close())
+  const part = await h.command('item.save', { sku: 'DELAY-PART', name: 'Component', kind: 'buy', baseUnit: 'each' })
+  const product = await h.command('item.save', { sku: 'DELAY-MADE', name: 'Assembly', kind: 'make', baseUnit: 'each' })
+  const customer = await h.command('party.save', { name: 'Assembly customer', kind: 'customer' })
+  const supplier = await h.command('party.save', { name: 'Component supplier', kind: 'supplier' })
+  await h.command('bom.revise', { itemId: product.id, components: [{ itemId: part.id, quantity: '2' }],
+    routing: [{ name: 'Build', workCentre: 'Bench', minutes: 20 }] })
+  const po = await h.command('po.draft', { supplierId: supplier.id, expectedDate: '2026-11-06', reason: 'Assembly components', lines: [{ itemId: part.id, quantity: '6', unitPrice: '5' }] })
+  await h.command('po.approve', { poId: po.id, version: po.version })
+  const work = await h.command('wo.draft', { itemId: product.id, quantity: '3', requiredBy: '2026-11-09', reason: 'Customer assembly' })
+  await h.command('wo.release', { workOrderId: work.id, version: work.version })
+  const order = await h.command('so.quote', { customerId: customer.id, promiseDate: '2026-11-10', lines: [{ itemId: product.id, quantity: '3', unitPrice: '80' }] })
+  await h.command('so.confirm', { orderId: order.id, version: order.version })
+  const path = `/api/larder/orders/${order.id}/explanations/`
+  const delay = await (await h.request(path + 'delay')).json()
+  const [job] = delay.overdue[0].work
+  assert.equal(job.id, work.id)
+  assert.deepEqual(job.shortages.map(r => [r.itemId, r.quantity, r.requiredBy, r.purchases[0].documentId]),
+    [[part.id, '6', '2026-11-08', po.id]])
+  const margin = await (await h.request(path + 'margin')).json()
+  assert.equal(margin.change, null)
+  assert.deepEqual(margin.lines[0].missing, ['No pinned quote standard cost'])
+
+  const location = await h.command('location.save', { name: 'Assembly stores' })
+  await h.command('opening.record', { locationId: location.id, countedOn: '2026-11-12', countedBy: 'Olive',
+    valuationBasis: 'supplier-invoice', evidence: evidence(), lines: [{ itemId: part.id, quantity: '12', unitCost: '5' }] })
+  const nextWork = await h.command('wo.draft', { itemId: product.id, quantity: '3', requiredBy: '2026-11-16', reason: 'Next assembly' })
+  await h.command('wo.release', { workOrderId: nextWork.id, version: nextWork.version })
+  const nextOrder = await h.command('so.quote', { customerId: customer.id, promiseDate: '2026-11-11', lines: [{ itemId: product.id, quantity: '3', unitPrice: '80' }] })
+  await h.command('so.confirm', { orderId: nextOrder.id, version: nextOrder.version })
+  const nextDelay = await (await h.request(`/api/larder/orders/${nextOrder.id}/explanations/delay`)).json()
+  assert.deepEqual(nextDelay.overdue[0].work.find(job => job.id === nextWork.id), {
+    id: nextWork.id, reference: nextWork.reference, completionOn: '2026-11-16', inputsCovered: true, shortages: [],
+  })
+})
+
 async function zeroCostPolicy(h,overrides={}) {
   const p=await h.command('costing.policy.prepare',{standardLaborRate:'0',machineRate:'0',overheadRate:'0',overtimeAfterHours:'8',overtimeMultiplier:'1.5',reason:'synthetic-larder-401 explicit allocation rule',...overrides})
   return h.command('costing.policy.approve',{policyId:p.id,version:p.version,reason:'synthetic-larder-402 reviewed costing rule'})

@@ -1971,8 +1971,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 41 | 36 | 145 |
-| All | 86 | 42 | 36 | 164 |
+| Target and push further | 68 | 42 | 35 | 145 |
+| All | 86 | 43 | 35 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2123,7 +2123,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `AGENT-003` | Reconcile actual cost against the plan | push-further | partial | `tests/api/flows.test.mjs`; `tests/browser/journey.spec.ts`; `scripts/live-variance.mjs` | The cited native journeys show exact bounded disclosure, cited arithmetic, repeat-cause hypotheses and future-revision follow-through. Missing journeys: server-computed classes and both company policies for the corresponding agent calls. Direct Anthropic integration requires the declared workspace configuration; the separately selected routed success proves only that route (RL-101). |
 | `AGENT-004` | Close the production to books loop | push-further | partial | `src/larder/handoff.ts`; `src/larder/proposals.ts`; `tests/api/authority.test.mjs` | CSV line acknowledgments and reviewed reconciliation proposals exist; connected investigation and corrected-total verification are absent. |
 | `AGENT-005` | Engineering intake from documents | push-further | missing |  | Engineering intake from documents workflow and its acceptance journey are not implemented. |
-| `AGENT-006` | Cited shop-data answers | push-further | missing |  | Cited shop-data answers workflow and its acceptance journey are not implemented. |
+| `AGENT-006` | Cited shop-data answers | push-further | partial | `tests/api/flows.test.mjs` — “AGENT-006 order explanations cite overdue material and reconcile the margin report under live scope” and “AGENT-006 a late customer delivery follows released work to its missing component or late completion”; `tests/browser/journey.spec.ts` — “AGENT-006 order explanations show dated sources and keep costs from a restricted operator” | The sales order page explains overdue deliveries and margin changes from current, permission-filtered material and costing records. Promise and lot questions, the agent tool and the approval-bound expedite follow-up remain open. |
 | `AGENT-007` | Forecast and inventory policy improvement | push-further | missing |  | Forecast and inventory policy improvement workflow and its acceptance journey are not implemented. |
 | `AGENT-008` | Recall and quality investigation | push-further | missing |  | Recall and quality investigation workflow and its acceptance journey are not implemented. |
 | `AGENT-009` | Controlled agent execution and cost | push-further | partial | `agent-surface.json`; `tests/initialize-agent-owner.mjs`; `tests/native-agent-journey.mjs` — released CLI 0.2.91 production-door verifier passed 1571/1571 BASE-AGENT points on the declared CORE subset, including typed optional-family refusals; native replay, conflict, stale revision, Pause, archive attribution and retained-custody journey passed; 22 touched authorization/backup journeys, production build and typecheck passed. Wider target clauses remain partial. | Declared core tools, signed policy, audit, Pause and replay are integrated; paid spend, long jobs, provider execution, events and subscriptions remain undeclared. |

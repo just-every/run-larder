@@ -46,9 +46,9 @@ const attachment = async (d: FormData) => {
     : undefined
 }
 
-export function CostReports({ larder, report }: { larder: Larder; report: string }) {
+export function CostReports({ larder, report, orderId }: { larder: Larder; report: string; orderId?: string }) {
   const s = larder.state!,
-    [query, setQuery] = useState(''),
+    [query, setQuery] = useState(() => orderId ? '?' + new URLSearchParams({ orderId }) : ''),
     [data, setData] = useState<any>(null),
     [error, setError] = useState(''),
     selectionRef = useRef('')
@@ -133,6 +133,7 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
                   <Choose
                     label="Sales order"
                     name="orderId"
+                    defaultValue={orderId}
                     required={false}
                     options={options(rows(s, 'salesOrders'), (x) => x.reference)}
                   />

@@ -17,8 +17,7 @@ import { datedRequirementKey, openDatedSupply, demandOrder, materialMode, materi
 // Outstanding work whose every pinned input is covered by usable stock or dated supply nets demand on its
 // completion day like a purchase. Covering one work order's inputs can free another's, so the projection is
 // recomputed with each newly proven output until the set stops growing; adding supply never removes cover.
-export function materialDates(s: State) {
-  const today = utcToday()
+export function materialDates(s: State, today = utcToday()) {
   let proven = new Set<string>(), plan = project(s, proven, today)
   for (let pass = 0; pass <= s.workOrders.length; pass++) {
     const next = plan.workFeasibility.filter(w => w.feasible).map(w => w.workOrderId)
