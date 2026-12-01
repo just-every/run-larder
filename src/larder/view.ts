@@ -72,11 +72,15 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const blind = blindView(s, actor, extra)
   if (blind) return blind
   const today = commandTime().slice(0, 10)
-  const hiddenImports = new Set(canReadKatanaImports(actor) ? [] : s.imports.filter(b => b.kit === 'katana').map(b => b.id))
+  const hiddenImports = new Set(s.imports.filter(b => isScoped(actor) || (b.kit === 'katana' && !canReadKatanaImports(actor))).map(b => b.id))
   const followUpCases = followUpView(s, today).filter(c => c.kind !== 'import' || !hiddenImports.has(c.id))
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
   // Move-in previews can contain source values that cannot be projected by scope.
-  records.imports = isScoped(actor) ? [] : s.imports.flatMap(batch => hiddenImports.has(batch.id) ? [] : isKatanaCatalogue(batch) ? [katanaReview(batch)] : [{ ...mrpeasyReview(batch), files: importFileMetadata(batch) }])
+  records.imports = s.imports.filter(batch => !hiddenImports.has(batch.id)).map(batch => {
+    if (isKatanaCatalogue(batch)) return katanaReview(batch)
+    if (batch.kit === 'fishbowl') return { ...batch, files: importFileMetadata(batch) }
+    return mrpeasyReview(batch)
+  })
   records.printRuns = []
   records.followUps = s.followUps.filter(f => f.source.kind !== 'import' || !hiddenImports.has(f.source.id))
   if (scopeOf(actor).locations !== null) records.cutovers = []

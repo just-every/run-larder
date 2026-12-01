@@ -2557,7 +2557,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "d54910b542ed2da0707c2627ab3506d97e2598e02f8abc2088aa76da8bcef472",
+      "sha256": "d7fd9fba65f0b14c5cc41cdfea06d37c581ab3cfa2c06fef55849e1643bd6278",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -5129,7 +5129,7 @@
       "executable": false
     },
     "src/ui/move-in.tsx": {
-      "sha256": "83602e916c637bc2fd13115a25ad80c06c3c3dc333107073222ae73d765e1f54",
+      "sha256": "eb6d349bdbb8b5e6c0d3da88b3ba8329a16958641fb78aef720f2fd7f910f876",
       "executable": false
     },
     "src/ui/mps-policy-review.tsx": {

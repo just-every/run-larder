@@ -12,7 +12,7 @@ import { Valuation } from './valuation'
 
 export function MoveIn({ larder }: { larder: Larder }) {
   const s = larder.state!, batches = [...rows(s, 'imports')].reverse()
-  const canPreviewKatana = can(s, ['manager', 'agent']) && !s.actor.scope?.costs && s.actor.scope?.locations == null
+  const canPreview = can(s, ['manager', 'agent']) && !s.actor.scope?.costs && s.actor.scope?.locations == null
   const [selected, setSelected] = useState<string | undefined>(batches[0]?.id)
   const [kit, setKit] = useState<'katana' | 'odoo'>('odoo')
   const [fileError, setFileError] = useState('')
@@ -20,7 +20,7 @@ export function MoveIn({ larder }: { larder: Larder }) {
   const katana = kit === 'katana', source = katana ? 'Katana' : 'Odoo'
   return <>
     <SourceHistory larder={larder} />
-    {can(s, ['manager', 'agent']) && <Card title={katana ? 'Preview a Katana export' : 'Preview an Odoo export'}>
+    {canPreview && <Card title={katana ? 'Preview a Katana export' : 'Preview an Odoo export'}>
       <label className="field"><span>Source system</span><select value={kit} disabled={larder.busy} onChange={e => { setKit(e.target.value === 'katana' ? 'katana' : 'odoo'); setFileError('') }}><option value="odoo">Odoo</option><option value="katana">Katana</option></select></label>
       {katana ? <>
         <p className="muted">Upload Katana item cards, recipes, dated batches and sales orders from the Open tab. Save spreadsheets as CSV. Preview leaves inventory and orders untouched.</p>
@@ -54,7 +54,7 @@ export function MoveIn({ larder }: { larder: Larder }) {
         <Field label="Rate to USD" name="rate" required={false} inputMode="decimal" /><Field label="Rate date" name="rateDate" type="date" required={false} /><Field label="Rate source" name="rateSource" required={false} />
         <Choose label="Valuation basis" name="valuationBasis" required={false} options={[{ value: 'standard-cost', label: katana ? 'Standard cost' : 'Odoo standard cost' }, { value: 'last-purchase', label: 'Last purchase price' }, { value: 'supplier-invoice', label: 'Supplier invoices' }, { value: 'owner-estimate', label: 'Owner estimate' }]} />
       </Form></Card>}
-    {canPreviewKatana && <Card title="Preview a Katana export">
+    {canPreview && !katana && <Card title="Preview a Katana export">
       <p className="muted">In Katana, go to Stock → Inventory → Export → Inventory list (CSV). This imports catalogue items only. Keep the source CSV for opening counts and stock valuation.</p>
       <Form submit="Preview Katana move-in" busy={larder.busy} onSubmit={async d => {
         const file = d.get('file') as File
@@ -81,8 +81,8 @@ export function MoveIn({ larder }: { larder: Larder }) {
         <Field label="Inventory date" name="asOf" type="date" required={false} hint="Use the date selected when exporting a historical inventory list." />
       </Form>
     </Card>}
-    {can(s, ['manager', 'agent']) && <MrpeasyMoveIn larder={larder} onPreview={setSelected} />}
-    {can(s, ['manager', 'agent']) && <FishbowlMoveIn larder={larder} onPreview={setSelected} />}
+    {canPreview && <MrpeasyMoveIn larder={larder} onPreview={setSelected} />}
+    {canPreview && <FishbowlMoveIn larder={larder} onPreview={setSelected} />}
     {batches.length > 0 && <Card title="Move-in batches"><Table head={['Batch', 'Prepared', 'Status', '']}>{batches.map(b => <tr key={b.id} className={b.id === selected ? 'selected' : undefined}><td>{b.label}</td><td>{when(b.createdAt)} by {personName(s, b.preparedBy)}</td><td><Chip tone={b.status === 'committed' ? 'good' : b.status === 'undone' ? 'neutral' : 'info'}>{words(b.status)}</Chip></td><td><button className="link" onClick={() => setSelected(b.id)}>Review</button></td></tr>)}</Table></Card>}
     {batch ? <Review larder={larder} b={batch} /> : <Empty>No move-in yet.</Empty>}
   </>
