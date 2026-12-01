@@ -28,9 +28,9 @@ function hits(s: LarderState, query: string): Hit[] {
 
 export function Search({ s }: { s: LarderState }) {
   const [query, setQuery] = useState(''), list = useId(), found = hits(s, query)
-  const categoryLabel = customization.contactCategory?.label
-  const categoryLabels = [installationBrand.categoryLabel, categoryLabel].filter(label => label !== undefined)
-  const label = ['Search order', 'SKU', ...new Set(categoryLabels.map(label => label.toLowerCase())), 'lot'].join(', ')
+  const categoryLabels = [installationBrand.categoryLabel === 'Category' ? undefined : installationBrand.categoryLabel,
+    customization.contactCategory?.label].flatMap(label => label ? [label.toLowerCase()] : [])
+  const label = ['Search order', 'SKU', 'lot', ...new Set(categoryLabels)].join(', ')
   const open = (href: string) => { window.location.hash = href.slice(1); setQuery('') }
   return <div className="search" role="search">
     <label><Icon name="search" /><input type="search" value={query} placeholder={`${label}…`} aria-label={label} aria-controls={list} aria-expanded={found.length > 0}
