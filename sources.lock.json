@@ -5421,7 +5421,7 @@
       "executable": false
     },
     "tests/browser/follow-up.spec.ts": {
-      "sha256": "a91437765aea7012becb3216e508c64de8dc938289380ec8d72f54432fa991b0",
+      "sha256": "dc5fa779b5e4f8d619029b2ad1b8c961be1988ea1286ab5b29bb98079f38825c",
       "executable": false
     },
     "tests/browser/forecast.spec.ts": {

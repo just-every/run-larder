@@ -79,9 +79,12 @@ test('AUTO-002 Today configures, displays and snoozes in-app alerts', async ({ p
   const loc = await command(page, 'location.save', { name: 'Alert receiving' })
   const item = await command(page, 'item.save', { sku: 'ALERT-STOCK', name: 'Stock for alerts', kind: 'buy', baseUnit: 'each' })
   const supplier = await command(page, 'party.save', { name: 'Alert supplier', kind: 'supplier' })
-  let po = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: day(-2), reason: 'Overdue inbound stock',
-    lines: [{ itemId: item.id, quantity: '1', unitPrice: '3' }] })
-  po = await command(page, 'po.approve', { poId: po.id, version: po.version })
+  async function overduePurchase() {
+    const draft = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: day(-2), reason: 'Overdue inbound stock',
+      lines: [{ itemId: item.id, quantity: '1', unitPrice: '3' }] })
+    return command(page, 'po.approve', { poId: draft.id, version: draft.version })
+  }
+  const po = await overduePurchase(), other = await overduePurchase()
   await page.goto(origin + '/app#today'); await settled(page)
   const card = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'In-app alerts', exact: true }) })
   await card.getByText('Manage alert policies', { exact: true }).click()
@@ -110,7 +113,9 @@ test('AUTO-002 Today configures, displays and snoozes in-app alerts', async ({ p
     { lineId: po.lines[0].id, locationId: loc.id, quantity: '1', inspection: 'accept' },
   ] })
   await page.reload(); await settled(page)
-  await expect(card.getByText('No open alerts assigned to you.', { exact: true })).toBeVisible()
+  const alertLink = card.getByRole('link', { name: `${po.reference} is overdue`, exact: true })
+  await expect(alertLink).toHaveCount(0)
+  await expect(card.getByRole('link', { name: `${other.reference} is overdue`, exact: true })).toBeVisible()
   await card.getByText(/^Alert history \(/).click()
-  await expect(card.getByRole('link', { name: `${po.reference} is overdue`, exact: true })).toBeVisible()
+  await expect(alertLink).toBeVisible()
 })
