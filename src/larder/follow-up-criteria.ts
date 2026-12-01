@@ -9,6 +9,7 @@ import { orderStatuses } from './order-status'
 import type { StatusLine } from './order-supply'
 import { deliveries } from './sales-schedules'
 import { balance, positions } from './stock'
+import { webhookCaseKind } from './production-webhooks'
 import type { Collection, Row, State } from './model'
 
 export type CaseSource = {
@@ -106,6 +107,7 @@ export function caseSources(s: State, today: string): CaseSource[] {
 }
 
 export function caseStillOpen(s: State, source: CaseSource, today: string, activeKeys?: ReadonlySet<string>): boolean {
+  if (source.kind === webhookCaseKind) return s.webhookDeliveries.find(d => d.id === source.id)?.status !== 'delivered'
   if (source.key.startsWith('po-late:')) {
     const po = s.purchaseOrders.find(p => p.id === source.id)
     return !!po && purchaseDue(po, acceptedPurchases(s)) !== undefined

@@ -1,4 +1,5 @@
-import { changeEventQuery } from './change-events'
+import { claimWebhook, completeWebhook, liveSubscription, postProductionEvent, productionEvent, queueProductionWebhooks, sealReceiver, webhookCaseKind, webhookCommands, webhookOwner } from './production-webhooks'
+import { changeEventQuery, changeEvents } from './change-events'
 import { larderBusinessPresentation } from '../agent-door/business-settings.server'
 import { business } from './business'
 import { refuseCommercialFacts } from './commercial-classification'
@@ -86,7 +87,7 @@ import { purchasing } from './purchasing'
 import { receiving } from './receiving'
 import { reversal } from './reversal'
 import { resolutions } from './exceptions'
-import { caseHumanRoleSql, followUps } from './follow-up'
+import { caseHumanRoleSql, followUps, observeWebhookFollowUp } from './follow-up'
 import { observeFollowUps } from './follow-up-state'
 import { sales } from './sales'
 import { quoteReview } from './quote-review'
@@ -98,7 +99,7 @@ import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
 import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
-import { commit, load, roleSql, saved, authority } from './storage'
+import { commit, commitWebhook, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
 import { get, type Actor, type Context, type Row } from './model'
@@ -117,7 +118,7 @@ async function current(request: Request, env: Bindings): Promise<Actor> {
   return { id: session.operator.id, name: session.operator.displayName, role: r?.role ?? 'viewer', sessionId: session.id, operatorVersion: session.operator.version, scope: effectiveScope(member, custom, (await env.DB.prepare("SELECT data FROM larder_records WHERE kind='locations'").all<{ data: string }>()).results.map(r => JSON.parse(r.data))) }
 }
 
-const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions, imports]
+const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, webhookCommands, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions, imports]
 
 async function people(env: Bindings, actor: Actor) {
   const named = (await env.DB.prepare(`SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`).all()).results
@@ -126,14 +127,17 @@ async function people(env: Bindings, actor: Actor) {
   return { people: named, operators, commands }
 }
 
-async function command(env: Bindings, actor: Actor, request: Request): Promise<Response> {
+async function command(env: Bindings, actor: Actor, request: Request, execution?: Pick<ExecutionContext, 'waitUntil'>): Promise<Response> {
   if (request.headers.get('origin') !== new URL(env.AUTH_ORIGIN).origin) throw new Problem('ORIGIN', 'Send commands from this installation.', null, 403)
   if (!request.headers.get('content-type')?.includes('application/json')) throw new Problem('CONTENT_TYPE', 'Use application/json.', null, 400)
   const raw = await request.text()
   if (raw.length > 4 * 1024 * 1024) throw new Problem('SIZE', 'A command is limited to 4 MiB.', null, 413)
   let body: any
   try { body = JSON.parse(raw) } catch { throw new Problem('JSON', 'Malformed JSON.', null, 400) }
-  return executeCommand(env, actor, body)
+  const response = await executeCommand(env, actor, body)
+  if (execution && response.ok && ['wo.output', 'webhook.retry'].includes(body.type))
+    execution.waitUntil(runDueWebhooks(env, 3))
+  return response
 }
 
 export async function executeCommand(env: Bindings, actor: Actor, body: any, automaticReport = false): Promise<Response> {
@@ -145,6 +149,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const { commandId, type, payload = {} } = body ?? {}
   if (typeof commandId !== 'string' || !(automaticReport ? /^cron:report:[-a-f0-9]{36}:\d{4}-\d{2}-\d{2}$/ : /^[-a-zA-Z0-9_]{8,100}$/).test(commandId) || typeof type !== 'string') throw new Problem('COMMAND', 'Send a unique commandId and a command type.', null, 400)
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Problem('INPUT', 'The payload must be an object.', null, 400)
+  if (type.startsWith('webhook.') || (type.startsWith('exception.') && typeof payload.key === 'string' && payload.key.startsWith(webhookCaseKind + ':')))
+    webhookOwner(actor)
   if (actor.role === 'viewer') forbidden('Viewers can read but not change records.')
   if (type.startsWith('audit.')) forbidden('The audit is append-only: no role, including the owner, edits or deletes an entry.')
   if (['role.set', 'role.assign', 'member.scope'].includes(type) && actor.role === 'owner') {
@@ -233,6 +239,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     voidBatchReviews(c)
     enforceRetention(before, s, undefined, type)
     cutoverGuard(before, s, c.now)
+    const events = changeEvents(c, before, type)
+    queueProductionWebhooks(c, events)
+    const receiver = type === 'webhook.subscribe' ? await sealReceiver(env, result!.id, payload.endpoint) : undefined
     attributeAgentChanges(c,before)
     const audit = auditEntries(c, before, type, payload, type.startsWith('import.'))
     if (type === 'import.commit' || type === 'import.undo') {
@@ -240,8 +249,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       return respond((await saved(env.DB, commandId, digest, actor)) ?? fail('IMPORT_PUBLICATION', 'The import did not finish. Send the same command again to resume it.'))
     }
     try {
-      const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure)
+      const recorded = await commit(env.DB, c, before, type, digest, result, audit, erasure, events, receiver)
       if (type === 'variance.run') return respond(await finishVariance(env, actor, result!))
+      if (receiver) return respond({ ...recorded, result: { ...result, signingSecret: receiver.signingSecret } })
       if (c.serviceSecret) return respond({ ...recorded, result: { ...result, serviceCredential: c.serviceSecret } })
       return respond(recorded)
     }
@@ -292,13 +302,56 @@ export async function runDueReports(original: Bindings): Promise<void> {
   if (failures.length) throw new AggregateError(failures, 'Scheduled report generation failed.')
 }
 
-export async function larderResponse(request: Request, original: Bindings): Promise<Response | null> {
+const dueWebhooks = `SELECT d.id FROM larder_records d
+  WHERE d.kind='webhookDeliveries' AND json_extract(d.data,'$.status') IN ('queued','sending','failed')
+    AND json_extract(d.data,'$.dueAt')<=?
+    AND (json_extract(d.data,'$.status')='sending' OR EXISTS(
+      SELECT 1 FROM larder_webhook_receivers r JOIN larder_records s
+        ON s.kind='webhookSubscriptions' AND s.id=r.subscription_id
+      JOIN oa_operators o ON o.id=json_extract(s.data,'$.createdBy') AND o.role='owner' AND o.status='active'
+      WHERE r.subscription_id=json_extract(d.data,'$.subscriptionId') AND json_extract(s.data,'$.status')='active'))
+    AND NOT EXISTS(SELECT 1 FROM larder_records h WHERE h.kind='retentionHolds' AND json_extract(h.data,'$.active')=1
+      AND json_extract(h.data,'$.kind')='webhookDeliveries' AND json_extract(h.data,'$.recordId')=d.id)
+  ORDER BY json_extract(d.data,'$.dueAt'),d.id LIMIT ?`
+
+export async function runDueWebhooks(original: Bindings, limit = 12): Promise<void> {
+  const env = runtimeBindings(original), db = env.DB
+  const ready = await db.prepare(dueWebhooks).bind(commandTime(), limit).all<{ id: string }>()
+  for (const { id } of ready.results) {
+    const s = await load(db), at = commandTime(), delivery = s.webhookDeliveries.find(d => d.id === id)
+    if (!delivery || !delivery.dueAt || delivery.dueAt > at || delivery.status === 'delivered') continue
+    if (s.retentionHolds.some(h => h.active && h.kind === 'webhookDeliveries' && h.recordId === id)) continue
+    if (delivery.status === 'sending') {
+      claimWebhook(delivery, at)
+      await commitWebhook(db, s.version, delivery, observeWebhookFollowUp(s, delivery, at))
+      continue
+    }
+    const subscription = liveSubscription(s, delivery)
+    if (!subscription || !await commitWebhook(db, s.version, claimWebhook(delivery, at))) continue
+
+    const receiver = await db.prepare(`SELECT r.sealed FROM larder_webhook_receivers r
+      JOIN oa_operators o ON o.id=? AND o.role='owner' AND o.status='active'
+      WHERE r.subscription_id=?`).bind(subscription.createdBy, subscription.id).first<string>('sealed')
+    const event = await db.prepare('SELECT data FROM larder_change_events WHERE id=? AND type=?').bind(delivery.eventId, productionEvent).first<string>('data')
+    const outcome = receiver && event ? await postProductionEvent(env, subscription.id, receiver, JSON.parse(event))
+      : { outcome: 'receiver-unavailable' as const }
+    for (let retry = 0; retry < 8; retry++) {
+      const next = await load(db), current = next.webhookDeliveries.find(d => d.id === id)
+      if (!current || current.version !== delivery.version || next.retentionHolds.some(h => h.active && h.kind === 'webhookDeliveries' && h.recordId === id)) break
+      const finishedAt = commandTime()
+      completeWebhook(current, finishedAt, outcome)
+      if (await commitWebhook(db, next.version, current, observeWebhookFollowUp(next, current, finishedAt))) break
+    }
+  }
+}
+
+export async function larderResponse(request: Request, original: Bindings, execution?: Pick<ExecutionContext, 'waitUntil'>): Promise<Response | null> {
   const url = new URL(request.url)
   if (!url.pathname.startsWith('/api/larder/')) return null
   try {
     const env = runtimeBindings(original), actor = await current(request, env)
     const path = url.pathname.slice('/api/larder'.length)
-    if (request.method === 'POST' && path === '/commands') return await command(env, actor, request)
+    if (request.method === 'POST' && path === '/commands') return await command(env, actor, request, execution)
     if (path !== '/state' && blindSessions(await load(env.DB), actor).length) forbidden('Downloads are unavailable during your assigned blind count.')
     if (request.method === 'POST' && path === '/archive/migrate-aud') return json(await migrateAudArchive(env, actor, request))
     if (request.method === 'POST' && path === '/archive/restore') return json(await restore(env, actor, request))

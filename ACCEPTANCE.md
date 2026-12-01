@@ -1410,8 +1410,8 @@ Core · target · **partial** · Cites BASE-OPS-003, BASE-ROLE-001, BASE-DATA-00
 2. Verify owner-only explicit issuance, selected read resources, withheld costs and wages, show-once and hash-only custody, expiry within 60 minutes, live-session termination, revocation, credential-free audit and archives, and revoked restored metadata.
 3. Before this capability ships, its failed or uncertain sync outcomes must satisfy AUTO-001 ownership, due date and next action, evidence, escalation and provider-confirmed closure; replay submission alone cannot close a case.
 
-**Evidence.** `src/larder/public-api.ts`; `src/larder/service-keys.ts`; `API.md`; `tests/api/authority.test.mjs`
-**Gap.** Versioned resource reads and exact native-owner bounded read credentials ship. Missing journeys: scoped service writes, remaining planning/cost/migration resources, signed durable outbound events and owned failure follow-up, and the policy-governed MCP door.
+**Evidence.** `API.md`; `tests/api/authority.test.mjs`; `tests/api/webhooks.test.mjs` — “CONN-014 signs production output, retries across restart and closes only on receiver acknowledgment”; `tests/browser/webhooks.spec.ts` — “CONN-014 owner subscribes and retries a failed delivery from Today”
+**Gap.** Versioned resource reads, bounded read credentials and signed production output webhooks with owned follow-up ship. Missing journeys: scoped service writes, remaining planning/cost/migration resources and the policy-governed MCP door.
 
 #### CONN-015 — Zapier workflow integration
 

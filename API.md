@@ -1073,12 +1073,53 @@ archives; restored grant metadata is revoked and grants no authority.
 
 CT approves the interim policy with riders: owner-only explicit issuance for a named integration or export,
 read-only resource scopes, restricted costs and a live native issuing session.
-Scoped service writes, other resource families, outbound signed events with
-stable identities and durable retries, provider-confirmed follow-up closure and
-the draft-only MCP server remain unimplemented. CONN-014 remains partial.
+Scoped service writes, other resource families and the policy-governed MCP
+journey remain open. CONN-014 remains partial.
 
 CONN-015 inherits resource scope and revocation at its own connection door; this
 read-only slice does not prove its future Zapier draft journey.
+
+### Signed production output (CONN-014)
+
+In **Settings → Production webhooks**, the signed-in owner names a receiver and
+consents to sending newly recorded production output. The endpoint must be a
+public HTTPS URL on port 443. A local installation accepts a separate loopback
+HTTP receiver on an explicit port. The URL cannot contain credentials, a query
+or a fragment. The form shows the generated signing secret once.
+
+The same actions are available through `POST /api/larder/commands` with the
+owner's native session and the installation origin:
+
+- `webhook.subscribe` takes `{name, endpoint, consent: true}`. The successful
+  creation response includes `result.signingSecret`. Command replays return
+  metadata alone. Existing journal entries are never sent to a new receiver.
+- `webhook.retry` takes `{deliveryId, version}` from the failed delivery.
+  It schedules the same event for that subscription.
+- `webhook.stop` takes `{subscriptionId, version}`. It prevents further
+  deliveries and deletes the live receiver configuration. A request already
+  in flight may finish.
+
+Each request posts JSON with `apiVersion: "1"`, `id`, `type: "work.output-recorded"`,
+`at`, `workOrder: {id, version}` and
+`output: {batchId, itemId, lotId, movementId, good, scrap, unit}`. Quantities are
+exact decimal strings. Verify `X-Larder-Signature` as `sha256=` followed by
+the lowercase hex HMAC-SHA256 of the raw request body, using the UTF-8 signing
+secret as the key. Verify before processing. Use the pair of
+`X-Larder-Subscription-Id` and `X-Larder-Event-Id` as the receiver idempotency
+key. Return HTTP 2xx after accepting the event, including accepted duplicates.
+Larder sends identical bytes when it retries. It records the status code and
+does not follow redirects or store receiver response bodies.
+
+The first attempt follows the output commit. The Worker checks each minute
+for due work and makes up to two automatic retries per cycle, after delays of
+at least one minute and five minutes respectively. After a failure, the owner
+can inspect the attempt in Settings and use **Retry delivery** from **Today**.
+The case stays open during backoff and while a replay is queued or in flight.
+An HTTP 2xx response closes it. Delivery outcomes and follow-up history export
+with the business archive. Receiver configuration and signing secrets stay in
+the live installation. Restored subscriptions and outstanding attempts are
+inert.
+
 
 
 ## Supplier accounting preparation

@@ -77,7 +77,7 @@ async function commandInstallation(root) {
   return { checkout, persistence: join(checkout, '.wrangler/state/v3'), databases: Object.fromEntries(config.d1_databases.map(d => [d.binding, d.database_id])), run }
 }
 
-export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false } = {}) {
+export async function installation({ now, modelEdge, modelKey, publicCommands = false, beforeCommit, mailOff = false, webhookReceiver } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'larder-api-'))
   let native
   try { native = publicCommands ? await commandInstallation(root) : undefined }
@@ -91,6 +91,11 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
   const outboundService = async request => {
     if (request.url === 'https://scope-commit.synthetic.invalid/' && beforeCommit) { await beforeCommit(await request.json()); return Response.json({ ok: true }) }
     outboundRequests++
+    if (webhookReceiver && new URL(request.url).origin === webhookReceiver) {
+      const names = ['content-type', 'x-larder-event-id', 'x-larder-subscription-id', 'x-larder-signature']
+      const headers = Object.fromEntries(names.map(name => [name, request.headers.get(name)]))
+      return fetch(request.url, { method: request.method, headers, body: await request.text(), redirect: 'manual' })
+    }
     if (['https://api.anthropic.com/v1/messages', 'https://openrouter.ai/api/v1/chat/completions'].includes(request.url) && modelEdge) return modelEdge(request)
     if (request.url !== 'https://api.resend.com/emails') return new Response('Unexpected outbound request', { status: 599 })
     mails.push(await request.json())
@@ -100,7 +105,8 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
   const mail = mailOff ? { MAIL_PROVIDER: 'none' } : {
     MAIL_PROVIDER: 'resend', MAIL_API_KEY: 'test-only-resend-key', MAIL_FROM: 'auth@example.test',
   }
-  const bindings = () => ({ ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey })
+  const webhookBindings = webhookReceiver ? { INSTALLATION_KEY: randomBytes(32).toString('hex') } : {}
+  const bindings = () => ({ ...webhookBindings, ...(modelEdge ? { ANTHROPIC_API_KEY: modelKey ?? 'synthetic-larder-814', OPENROUTER_API_KEY: modelKey ?? 'synthetic-larder-814' } : {}), AUTH_LOCAL: 'true', AUTH_ORIGIN: origin, OWNER_EMAIL: 'owner@example.test', SESSION_SECRET: sessionSecret, SETUP_TOKEN: setup, ...mail, RER_DEV_KEY: devKey })
   const options = port => ({
     ...convertV4MiniflareOptions({
       host: '127.0.0.1', port, modules: true, script: code, compatibilityDate: '2026-09-08', compatibilityFlags: ['nodejs_compat'], d1Databases: native?.databases ?? ['DB'],

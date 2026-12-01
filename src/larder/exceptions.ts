@@ -2,6 +2,7 @@
 // decision/follow-up history; only source evidence clears a derived failure.
 import { followUpView } from './follow-up-state'
 import { fail } from './problem'
+import { webhookCaseKind } from './production-webhooks'
 import { allow } from './roles'
 import { row, text, type Context, type Row, type State } from './model'
 
@@ -9,7 +10,7 @@ export function exceptionRows(cases: ReturnType<typeof followUpView>) {
   return cases.filter(x => x.status !== 'closed').map(x => ({ ...x,
     // The compatibility note door still refuses decisions which must be made
     // through the linked operational command. Owned cases can record progress.
-    resolvable: !['quarantine', 'approval', 'proposal'].includes(x.kind) && !x.key.startsWith('blocked-lot:'),
+    resolvable: !['quarantine', 'approval', 'proposal', webhookCaseKind].includes(x.kind) && !x.key.startsWith('blocked-lot:'),
   }))
 }
 

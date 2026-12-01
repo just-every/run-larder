@@ -11,7 +11,8 @@ import { rejectedResponse } from './base/rejected-response'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
 import { larderAgentDoor, larderBusinessSettings } from './agent-door/index.server'
-import { larderResponse, runDueReports } from './larder/api'
+import { webhookCron } from './larder/production-webhooks'
+import { larderResponse, runDueReports, runDueWebhooks } from './larder/api'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -26,8 +27,9 @@ function noTransform(response: Response): Response {
 }
 
 export default withDemo({
-  async scheduled(_controller, env) {
-    await runDueReports(env)
+  async scheduled(controller, env) {
+    if (controller.cron === webhookCron) await runDueWebhooks(env)
+    else await runDueReports(env)
   },
   async fetch(request, env, execution) {
     const asset = await staticAssetResponse(request, env)
@@ -42,7 +44,7 @@ export default withDemo({
       const door = await larderAgentDoor(bindings).handle(request)
       if (door) return rejectedResponse(request,door)
     }
-    const larder = await larderResponse(request, env)
+    const larder = await larderResponse(request, env, execution)
     if (larder) return larder
     const auth = await authResponse(request, env)
     if (auth) return auth

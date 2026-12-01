@@ -1,4 +1,5 @@
-import { changeEvents, changeEventInsert, changeEventParams } from './change-events'
+import type { SealedReceiver } from './production-webhooks'
+import { changeEventInsert, changeEventParams } from './change-events'
 import { agentCustodyEmptySql } from './agent-attribution'
 import { serviceKeyStatements } from './service-keys'
 import { bookingGuards } from './scheduling/booking-guards'
@@ -8,7 +9,7 @@ import { fail } from './problem'
 import { caseHumanRoleSql } from './follow-up'
 import { auditInsertSql, auditParams, type AuditEntry } from './audit'
 import { erasureStatements, type ErasurePlan } from './audit-erasure'
-import { collections, type Actor, type Context, type State } from './model'
+import { collections, type Actor, type ChangeEvent, type Collection, type Context, type Row, type State } from './model'
 
 export const roleSql = `CASE WHEN EXISTS(SELECT 1 FROM larder_records WHERE kind='roles' AND id=o.id) THEN (SELECT json_extract(data,'$.role') FROM larder_records WHERE kind='roles' AND id=o.id) WHEN o.role='owner' THEN 'owner' ELSE 'viewer' END`
 
@@ -71,13 +72,16 @@ export async function saved(db: D1Database, commandId: string, digest: string, a
 
 const n = (v: bigint) => Number(v)
 
+const writeRecord = (db: D1Database, kind: Collection, r: Row) =>
+  db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET version=excluded.version,data=excluded.data').bind(kind, r.id, r.version, JSON.stringify(r))
+
 // Statements that write the difference between `before` and the context state.
 export function changes(db: D1Database, c: Context, before: State): D1PreparedStatement[] {
   const out: D1PreparedStatement[] = []
   for (const kind of collections) {
     const old = new Map(before[kind].map(r => [r.id, JSON.stringify(r)])), next = new Set(c.s[kind].map(r => r.id))
     for (const r of c.s[kind]) if (old.get(r.id) !== JSON.stringify(r))
-      out.push(db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?) ON CONFLICT(kind,id) DO UPDATE SET version=excluded.version,data=excluded.data').bind(kind, r.id, r.version, JSON.stringify(r)))
+      out.push(writeRecord(db, kind, r))
     for (const r of before[kind]) if (!next.has(r.id)) out.push(db.prepare('DELETE FROM larder_records WHERE kind=? AND id=?').bind(kind, r.id))
   }
   // Reservations shrink first, then movements post, then reservations grow, so
@@ -96,7 +100,7 @@ export function changes(db: D1Database, c: Context, before: State): D1PreparedSt
   return out
 }
 
-export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan) {
+export async function commit(db: D1Database, c: Context, before: State, type: string, digest: string, result: unknown, audit: AuditEntry[], erasure?: ErasurePlan, events: ChangeEvent[] = [], receiver?: SealedReceiver) {
   const a = authority(c.actor)
   const report = c.reportAuthority ? authority(c.reportAuthority) : undefined
   const response = { ok: true, result, version: before.version + 1 }
@@ -127,8 +131,10 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     ...(type === 'reports.schedule' ? [db.prepare("INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM oa_operators WHERE id=? AND role='owner') THEN 1 ELSE 0 END)").bind(crypto.randomUUID(), c.actor.id), db.prepare('INSERT INTO larder_report_sessions(schedule_id,actor) VALUES(?,?)').bind((result as any).id, JSON.stringify(c.actor))] : []),
     ...(type === 'reports.cancel' ? [db.prepare('DELETE FROM larder_report_sessions WHERE schedule_id=?').bind((result as any).id)] : []),
     ...serviceKeyStatements(db, c, type, result),
+    ...(receiver ? [db.prepare('INSERT INTO larder_webhook_receivers(subscription_id,sealed) VALUES(?,?)').bind((result as Row).id, receiver.sealed)] : []),
+    ...(type === 'webhook.stop' ? [db.prepare('DELETE FROM larder_webhook_receivers WHERE subscription_id=?').bind((result as Row).id)] : []),
     ...audit.map(e => db.prepare(auditInsertSql).bind(...auditParams(e))),
-    ...changeEvents(c, before, type).map(e => db.prepare(changeEventInsert).bind(...changeEventParams(e))),
+    ...events.map(e => db.prepare(changeEventInsert).bind(...changeEventParams(e))),
     // GOV-013: the erasure door records its request, then replaces the subject's personal values, in this same batch.
     ...(erasure ? erasureStatements(db, c, erasure) : []),
     db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
@@ -137,4 +143,23 @@ export async function commit(db: D1Database, c: Context, before: State, type: st
     db.prepare('DELETE FROM larder_guard'),
   ])
   return response
+}
+
+// Called only by the Worker dispatcher in api.ts. The exact state version
+// fences concurrent claims, retries, stops and case edits together.
+export async function commitWebhook(db: D1Database, version: number, delivery: Row, followUp?: Row) {
+  try {
+    await db.batch([
+      db.prepare('INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (SELECT version FROM larder_meta WHERE id=1)=? THEN 1 ELSE 0 END)').bind(crypto.randomUUID(), version),
+      writeRecord(db, 'webhookDeliveries', delivery),
+      ...(followUp ? [writeRecord(db, 'followUps', followUp)] : []),
+      db.prepare('UPDATE larder_meta SET version=version+1 WHERE id=1'),
+      db.prepare('DELETE FROM larder_guard'),
+    ])
+    return true
+  } catch (error) {
+    const latest = await db.prepare('SELECT version FROM larder_meta WHERE id=1').first<number>('version')
+    if (latest !== version && /CHECK constraint failed/.test(String(error))) return false
+    throw error
+  }
 }

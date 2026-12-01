@@ -186,6 +186,12 @@
       "name": "0029_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0030_webhook_receivers.sql",
+      "sha256": "62b01fdc10051c9f3e0a25dcfad1ece01cb30347fb3538bbe2ac0e112c170282",
+      "sql": "-- Live connection custody stays outside the portable business archive.\nCREATE TABLE larder_webhook_receivers (\n  subscription_id TEXT PRIMARY KEY,\n  sealed TEXT NOT NULL\n);\n\nCREATE INDEX larder_webhook_due ON larder_records(\n  json_extract(data,'$.dueAt'), id\n) WHERE kind='webhookDeliveries' AND json_extract(data,'$.status') IN ('queued','sending','failed');\n"
     }
   ],
   "compatibilityDate": "2026-09-08",
@@ -213,13 +219,15 @@
     "INSTALLATION_KEY_PREVIOUS"
   ],
   "schedules": [
-    "*/15 * * * *"
+    "*/15 * * * *",
+    "* * * * *"
   ],
   "queueConsumers": [],
   "healthPath": "/health",
   "recovery": "Follow OPERATIONS.md: pause writes, retain the exact source and private settings, export Larder data, restore into empty resources, establish the native owner, re-export and compare records and attachment bytes before routing traffic. Preserve every applied migration name and byte.",
   "providerEffects": [
-    "outbound-mail"
+    "outbound-mail",
+    "outbound-webhooks"
   ],
   "surfaces": {
     "app": {

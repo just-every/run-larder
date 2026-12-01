@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
-import { personName, type Rec } from './api'
+import { WebhookDelivery } from './webhooks'
+import { byId, personName, type Rec } from './api'
 import type { Larder } from './app'
 import { Area, Choose, Chip, Field, Form, fileBase64, options, text } from './controls'
 import { day, words } from './format'
@@ -43,9 +44,15 @@ export function CaseFollowUp({ larder, entry, canAssign, canUpdate, assignees, s
     } finally { setPreparing(false) }
   }
 
+  const delivery = entry.kind === 'webhook-delivery' ? byId(s, 'webhookDeliveries', entry.id) : undefined
+  if (delivery) {
+    assignees = assignees.filter(person => person.id === s.actor.id)
+    supervisors = supervisors.filter(person => person.id === s.actor.id)
+  }
   return <div className="resolve" role="region" aria-label={`Follow-up ${entry.title}`}>
     <details>
       <summary><Chip tone={closed ? 'good' : entry.escalationDue ? 'bad' : 'warn'}>{words(entry.status)}</Chip> · {entry.ownerId ? personName(s, entry.ownerId) : 'Unassigned'}{entry.dueOn && <> · due {day(entry.dueOn)} UTC</>}</summary>
+      {delivery && <WebhookDelivery larder={larder} delivery={delivery} retry={!closed} />}
       <p><strong>Closure criterion:</strong> {entry.criteria}</p>
       <p><strong>Next action:</strong> {entry.nextAction || 'No action assigned yet.'}</p>
       <p><strong>Escalation owner:</strong> {entry.escalationOwnerId ? personName(s, entry.escalationOwnerId) : 'Not assigned'}</p>
@@ -58,7 +65,7 @@ export function CaseFollowUp({ larder, entry, canAssign, canUpdate, assignees, s
       <details>
         <summary>Case history ({history.length})</summary>
         {history.length === 0 ? <p className="muted">No follow-up has been recorded.</p> : <div className="details-body"><ol className="history">{history.map((event: any, index: number) => <li key={index}>
-          <strong>{words(event.type)}</strong> · <time dateTime={event.at}>{String(event.at).replace('T', ' ').replace('Z', ' UTC')}</time> · {personName(s, event.by)}
+          <strong>{words(event.type)}</strong> · <time dateTime={event.at}>{String(event.at).replace('T', ' ').replace('Z', ' UTC')}</time> · {event.by === null ? 'Webhook dispatcher' : personName(s, event.by)}
           {event.note && <p>{event.note}</p>}
           {event.ownerId && <p>Owner: {personName(s, event.ownerId)}</p>}
           {event.dueOn && <p>Due: {day(event.dueOn)} UTC</p>}
