@@ -64,8 +64,8 @@ export function saleAllocations(s: State): Map<string, SaleAllocation> {
   return allocated
 }
 
-export function saleTotals(s: State) {
-  const allocated = [...saleAllocations(s).values()]
+export function saleTotals(s: State, allocations = saleAllocations(s)) {
+  const allocated = [...allocations.values()]
   return Object.fromEntries(s.salesOrders.filter(o => o.currency && o.currency !== 'USD').map(order => {
     const sources = allocated.filter(a => a.orderId === order.id), invoices = order.invoices ?? []
     const total = (rows: any[], key: string) => cents(rows.reduce((n, row) => n + decimal(row[key], key, { signed: true }), 0n))

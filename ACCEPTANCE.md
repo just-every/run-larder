@@ -487,8 +487,8 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 2. After each step the SO list (screen at 1440 and 390 pixels) and the state API show the correct Not invoiced / Partially invoiced / Invoiced and Unpaid / Partially paid / Paid status for each order, and both columns sort and filter by those values. (4) Replay an invoice command and a bulk request: no second QBO invoice is created.
 3. Repeat the payment readback from an authorized Xero test organization.
 
-**Evidence.** `src/larder/handoff.ts`; `src/larder/sales.ts`; `tests/api/flows.test.mjs`
-**Gap.** Shipment-driven invoice preparation lines valued at the order price, with ledger acknowledgment and linked corrections for reversed shipments, ship in the accountant handoff; invoice records per order, Invoice all/some, bulk and automatic invoicing, refusal of unshipped quantity, invoice and payment status columns with filters, provider payment readback and the overdue release check are absent.
+**Evidence.** `tests/api/sales-invoicing.test.mjs` — “DEMAND-007 invoices selected shipped quantities and replays an atomic bulk invoice”; `tests/browser/sales-invoicing.spec.ts` — “DEMAND-007 Invoice some, bulk Invoice all and filter sales by invoice status” at 1440/390; `tests/api/flows.test.mjs`
+**Gap.** Local Invoice some and Invoice all use posted shipments and issued prices, with exact quantities, linked credits for previously invoiced reversals, atomic bulk replay and sortable, filterable invoice status. Packed-before-dispatch eligibility, discounts/freight/tax, connected invoicing and payments, automatic invoicing and sending, payment status/filtering and the overdue release check remain open.
 
 #### DEMAND-008 — One fulfillment list across sales channels
 

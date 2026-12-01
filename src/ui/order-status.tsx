@@ -10,16 +10,33 @@ type StatusLine = { id: string; itemId: string; ingredientStatus: string; produc
 type OrderStatus = { id: string; rank: number; ingredientStatus: string; productionStatus: string; lines: StatusLine[] }
 const materials = ['In stock', 'Expected', 'Not available', 'No BOM']
 const production = ['not started', 'blocked', 'in progress', 'done', 'ready to ship']
+export const invoiceStatuses = ['Not invoiced', 'Partially invoiced', 'Invoiced']
+export const salesInvoice = (s: LarderState, id: string) => {
+  const summary = s.salesInvoices?.[id]
+  return typeof summary === 'object' ? summary : undefined
+}
 const suppliesOf = (line: StatusLine): Supply[] => [...line.supplies, ...(line.ingredients ?? []).flatMap(suppliesOf), ...(line.supplyingWork ?? []).flatMap(work => work.lines.flatMap(suppliesOf))]
 
-export function useOrderStatusList(s: LarderState, kind: Kind) {
+export function useOrderStatusList(s: LarderState, kind: Kind, onFilterChange?: () => void) {
   const [sort, setSort] = useState('rank'), [material, setMaterial] = useState('all'), [product, setProduct] = useState('all'), [maxRank, setMaxRank] = useState('')
+  const changeFilter = (set: (value: string) => void) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    set(e.target.value)
+    onFilterChange?.()
+  }
   const statuses: OrderStatus[] = Array.isArray(s.orderStatuses?.[kind]) ? s.orderStatuses[kind] : []
   const status = (id: string) => statuses.find(x => x.id === id)
   const list = (records: Rec[]) => records.filter(record => {
     const current = status(record.id)
     return (material === 'all' || current?.ingredientStatus === material) && (product === 'all' || current?.productionStatus === product) && (!maxRank || current !== undefined && current.rank <= Number(maxRank))
   }).sort((a, b) => {
+    if (sort === 'invoice') {
+      const position = (order: Rec) => {
+        const index = invoiceStatuses.indexOf(salesInvoice(s, order.id)?.status ?? '')
+        return index === -1 ? invoiceStatuses.length : index
+      }
+      const compared = position(a) - position(b)
+      if (compared) return compared
+    }
     const left = status(a.id), right = status(b.id)
     if (!left || !right) return left ? -1 : right ? 1 : a.id.localeCompare(b.id)
     const compared = sort === 'material' ? materials.indexOf(left.ingredientStatus) - materials.indexOf(right.ingredientStatus) : sort === 'production' ? production.indexOf(left.productionStatus) - production.indexOf(right.productionStatus) : 0
@@ -27,10 +44,10 @@ export function useOrderStatusList(s: LarderState, kind: Kind) {
   })
   const prefix = kind === 'sales' ? 'SO' : 'MO'
   const controls = <div className="form-grid" role="group" aria-label={`${prefix} list controls`}>
-    <Choose label={`${prefix} sort`} name={`${kind}-sort`} value={sort} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSort(e.target.value)} options={[{ value: 'rank', label: 'Rank (lower first)' }, { value: 'material', label: 'Ingredient status' }, { value: 'production', label: 'Production status' }]} />
-    <Field label={`${prefix} maximum rank`} name={`${kind}-max-rank`} type="number" min="1" step="1" required={false} value={maxRank} onChange={(e: ChangeEvent<HTMLInputElement>) => setMaxRank(e.target.value)} />
-    <Choose label={`${prefix} ingredient status`} name={`${kind}-material`} value={material} onChange={(e: ChangeEvent<HTMLSelectElement>) => setMaterial(e.target.value)} options={[{ value: 'all', label: 'All ingredient statuses' }, ...materials.map(value => ({ value, label: value }))]} />
-    <Choose label={`${prefix} production status`} name={`${kind}-production`} value={product} onChange={(e: ChangeEvent<HTMLSelectElement>) => setProduct(e.target.value)} options={[{ value: 'all', label: 'All production statuses' }, ...production.map(value => ({ value, label: words(value) }))]} />
+    <Choose label={`${prefix} sort`} name={`${kind}-sort`} value={sort} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSort(e.target.value)} options={[{ value: 'rank', label: 'Rank (lower first)' }, { value: 'material', label: 'Ingredient status' }, { value: 'production', label: 'Production status' }, ...(kind === 'sales' ? [{ value: 'invoice', label: 'Invoice status' }] : [])]} />
+    <Field label={`${prefix} maximum rank`} name={`${kind}-max-rank`} type="number" min="1" step="1" required={false} value={maxRank} onChange={changeFilter(setMaxRank)} />
+    <Choose label={`${prefix} ingredient status`} name={`${kind}-material`} value={material} onChange={changeFilter(setMaterial)} options={[{ value: 'all', label: 'All ingredient statuses' }, ...materials.map(value => ({ value, label: value }))]} />
+    <Choose label={`${prefix} production status`} name={`${kind}-production`} value={product} onChange={changeFilter(setProduct)} options={[{ value: 'all', label: 'All production statuses' }, ...production.map(value => ({ value, label: words(value) }))]} />
   </div>
   return { status, list, controls }
 }
