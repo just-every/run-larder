@@ -5277,7 +5277,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "f5130dc0449ce7ffcea9d3a51bb8e211adfca741ae2b474d3a3150706996b2ac",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5285,7 +5285,7 @@
       "executable": false
     },
     "tests/api/katana-move-in.test.mjs": {
-      "sha256": "fb05cd76bfafdae699aa42d7dd1c5514f9911d3ae3d4416c523462dd24db533f",
+      "sha256": "8e6ed8eb23392219dc8fbd117a38f88938acbdffd59f900d28f0b385b6897fdb",
       "executable": false
     },
     "tests/api/mail-off.test.mjs": {
