@@ -75,7 +75,9 @@ export function move(c: Context, x: MoveInput): Movement {
   if (c.s.lots.some(l => l.id === lotId && l.ownerId)) fail('OWNERSHIP', 'Customer property cannot enter owned inventory.')
   const recall = lotRecalls(c.s, lotId)[0]
   const containment = x.kind === 'recall-hold' && x.documentKind === 'recalls' && c.s.recalls.some(r => r.id === x.documentId)
-  if (recall && !containment && (x.quantity < 0n || x.status === 'available')) fail('RECALL_HOLD', recallReason(recall))
+  const recallDestruction = c.type === 'recall.destroy' && x.kind === 'recall-destruction' && x.documentKind === 'recalls' &&
+    x.status === 'quarantine' && x.quantity < 0n && lotRecalls(c.s, lotId).some(r => r.id === x.documentId)
+  if (recall && !containment && !recallDestruction && (x.quantity < 0n || x.status === 'available')) fail('RECALL_HOLD', recallReason(recall))
   const work = x.documentKind === 'workOrders' ? c.s.workOrders.find(w => w.id === x.documentId) : undefined
   const workRecall = work && workRecalls(c.s, work)[0]
   if (workRecall && x.quantity > 0n && x.kind === 'output') fail('RECALL_HOLD', recallReason(workRecall))

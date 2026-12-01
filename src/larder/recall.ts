@@ -1,11 +1,22 @@
-// TRACE-006 containment slice. No notice delivery or final reconciliation claim.
+// TRACE-006 containment and shipment reconciliation.
 import { attach } from './attachments'
-import { format } from './decimal'
-import { bump, fresh, get, list, nextReference, row, text, type Context, type Row, type State } from './model'
+import { decimal, format, sum } from './decimal'
+import { bump, fresh, get, list, newId, nextReference, row, text, type Context, type Movement, type Row, type State } from './model'
 import { fail } from './problem'
+import { recallDestructions } from './recall-policy'
 import { allow } from './roles'
+import { scopeOf } from './scope'
+import { refuseHidden, visibleState } from './scope-view'
 import { balance, move, positions, reservedAt } from './stock'
 import { lotTrace } from './trace'
+
+type RecallSignature = { id: string; at: string; by: string; byName: string; note: string }
+type Acknowledgment = RecallSignature & { customerId: string; evidence: ReturnType<typeof attach>[] }
+type ReturnLink = RecallSignature & { returnMovementId: string; locationId: string }
+type ReturnSource = { shipmentMovementId: string; returnMovementId: string; quantity: string }
+
+const netQuantity = (s: State, movement: Movement) =>
+  movement.quantity + sum(s.movements.filter(m => m.reversesId === movement.id).map(m => m.quantity))
 
 function contain(c: Context, r: Row) {
   const trace = lotTrace(c.s, r.sourceLotId, 'downstream')
@@ -37,6 +48,42 @@ function contain(c: Context, r: Row) {
   }
 }
 
+const affectedShipments = (s: State, recall: Row) => s.shipments.flatMap(shipment => {
+  const movements = s.movements.filter(m => m.documentKind === 'shipments' && m.documentId === shipment.id && m.kind === 'shipment' && recall.lotIds.includes(m.lotId))
+  if (!movements.length) return []
+  const order = get(s, 'salesOrders', shipment.orderId)
+  return [{ shipment, movements, order, customer: get(s, 'parties', order.customerId) }]
+})
+
+const shipmentReturns = (s: State, movementId: string) => s.returns.flatMap(r =>
+  ((r.sources ?? []) as ReturnSource[]).filter(source => source.shipmentMovementId === movementId).map(source => ({
+    returnId: r.id, reference: r.reference, status: r.status, disposition: r.disposition, quantity: source.quantity, movementId: source.returnMovementId,
+    movement: s.movements.find(m => m.id === source.returnMovementId && m.documentKind === 'returns' && m.documentId === r.id && m.kind === 'return'),
+  })),
+)
+
+function canLinkReturn(s: State, shipment: Movement, returned: ReturnType<typeof shipmentReturns>[number]) {
+  const m = returned.movement
+  if (!m || m.status !== 'quarantine' || m.lotId !== shipment.lotId || m.itemId !== shipment.itemId || netQuantity(s, m) !== decimal(returned.quantity)) return false
+  // Older quarantine withdrawals without a source allocation can have consumed
+  // this receipt. Current on-hand stock alone cannot prove these units remained.
+  return !s.movements.some(x => x.sequence > m.sequence && x.status === 'quarantine' && x.quantity < 0n &&
+    x.lotId === m.lotId && x.itemId === m.itemId && x.locationId === m.locationId &&
+    x.kind !== 'recall-destruction' && x.kind !== 'return-reversal')
+}
+
+function customerDestructionCapacity(s: State, shipment: Movement, order: Row, returns: ReturnType<typeof shipmentReturns>, destroyedAtCustomer: bigint) {
+  const issued = get(s, 'shipments', shipment.documentId).lines.find((line: any) => line.movementIds?.includes(shipment.id))
+  // A return predating exact movement links may already have recovered these units.
+  if (s.returns.some(r => r.orderId === order.id && (!issued || r.lineId === issued.lineId) && !r.sources && r.status !== 'reversed')) return 0n
+  const received = sum(returns.map(r => r.movement ? netQuantity(s, r.movement) : decimal(r.quantity)))
+  return -netQuantity(s, shipment) - received - destroyedAtCustomer
+}
+
+const signature = (c: Context, note: unknown): RecallSignature => ({
+  id: newId(), at: c.now, by: c.actor.id, byName: c.actor.name, note: text(note, 'recall note', 400),
+})
+
 export function recall(c: Context, type: string, p: any): Row | undefined {
   if (!type.startsWith('recall.')) return
   allow(c, ['manager', 'quality'])
@@ -46,21 +93,97 @@ export function recall(c: Context, type: string, p: any): Row | undefined {
     contain(c, r)
     return r
   }
+
+  const r = get(c.s, 'recalls', p.recallId, 'recall')
+  if (scopeOf(c.actor).locations !== null) checkRecallScope(c.s, c.actor, recallPack(c.s, r.id))
+  fresh(r, p.version)
+  if (r.status !== 'open') fail('STATE', 'Choose an open recall.')
   if (type === 'recall.expand') {
-    const r = get(c.s, 'recalls', p.recallId, 'recall'); fresh(r, p.version)
     contain(c, r)
     return bump(r, {})
   }
-  fail('COMMAND', 'Unknown recall command; notices and disposition are not yet available.')
+  const shipments = affectedShipments(c.s, r)
+  if (type === 'recall.acknowledge') {
+    if (!shipments.some(sh => sh.customer.id === p.customerId && sh.movements.some(m => netQuantity(c.s, m) < 0n))) {
+      fail('RECALL_CUSTOMER', 'Choose a customer with an affected shipment.')
+    }
+    const entry: Acknowledgment = { ...signature(c, p.note), customerId: p.customerId, evidence: p.evidence === undefined || (Array.isArray(p.evidence) && !p.evidence.length) ? [] : list(p.evidence, 'evidence', 5).map(f => attach(c, f)) }
+    return bump(r, { acknowledgments: [...(r.acknowledgments ?? []), entry] })
+  }
+
+  if (type === 'recall.linkReturn' || type === 'recall.destroy') {
+    const affected = shipments.find(sh => sh.movements.some(m => m.id === p.shipmentMovementId))
+    const movement = affected?.movements.find(m => m.id === p.shipmentMovementId)
+    if (!affected || !movement || netQuantity(c.s, movement) >= 0n) return fail('RECALL_SHIPMENT', 'Choose an affected shipment movement with units shipped.')
+    const returns = shipmentReturns(c.s, movement.id)
+    const links: ReturnLink[] = r.returnLinks ?? []
+    const linked = links.some(link => link.returnMovementId === p.returnMovementId)
+    const returned = returns.find(ret => ret.movementId === p.returnMovementId)
+    if (type === 'recall.linkReturn') {
+      if (linked) fail('RECALL_RETURN', 'That return is already linked to this recall.')
+      if (!returned || !canLinkReturn(c.s, movement, returned)) return fail('RECALL_RETURN', 'Choose a receipt with a traceable quarantined return from this shipment.')
+      const link: ReturnLink = { ...signature(c, p.note), returnMovementId: returned.movementId, locationId: returned.movement!.locationId }
+      return bump(r, { returnLinks: [...links, link] })
+    }
+
+    const quantity = decimal(p.quantity, 'destruction quantity', { positive: true })
+    const prior = recallDestructions(c.s).filter(d => d.shipmentMovementId === movement.id)
+    const entry = { ...signature(c, p.note), shipmentMovementId: movement.id, quantity: format(quantity), evidence: list(p.evidence, 'evidence', 5).map(f => attach(c, f)) }
+    if (p.returnMovementId !== undefined) {
+      if (!linked || !returned?.movement) return fail('RECALL_RETURN', 'Link this quarantined return before recording its destruction.')
+      const stock = returned.movement
+      const destroyed = sum(prior.filter(d => d.returnMovementId === stock.id).map(d => decimal(d.quantity)))
+      if (quantity > netQuantity(c.s, stock) - destroyed) fail('RECALL_QUANTITY', 'Destruction exceeds the remaining quantity on this return.')
+      const disposal = move(c, { itemId: stock.itemId, lotId: stock.lotId, locationId: stock.locationId, status: 'quarantine', quantity: -quantity, unitCost: stock.unitCost, kind: 'recall-destruction', documentKind: 'recalls', documentId: r.id, reason: entry.note })
+      return bump(r, { destructions: [...(r.destructions ?? []), { ...entry, returnMovementId: stock.id, movementId: disposal.id, locationId: stock.locationId }] })
+    }
+
+    const destroyed = sum(prior.filter(d => !d.returnMovementId).map(d => decimal(d.quantity)))
+    if (quantity > customerDestructionCapacity(c.s, movement, affected.order, returns, destroyed)) {
+      fail('RECALL_QUANTITY', 'Destruction exceeds the quantity that can still be reconciled at this customer.')
+    }
+    return bump(r, { destructions: [...(r.destructions ?? []), entry] })
+  }
+  fail('COMMAND', 'Unknown recall command.')
 }
 
 export function recallPack(s: State, id: string) {
   const recall = get(s, 'recalls', id, 'recall')
-  const shipments = s.shipments.flatMap(sh => {
-    const movements = s.movements.filter(m => m.documentKind === 'shipments' && m.documentId === sh.id && m.kind === 'shipment' && recall.lotIds.includes(m.lotId))
-    if (!movements.length) return []
-    const order = get(s, 'salesOrders', sh.orderId), customer = get(s, 'parties', order.customerId)
-    return [{ shipmentId: sh.id, reference: sh.reference, orderId: order.id, orderReference: order.reference, customerId: customer.id, customerName: customer.name, shippedAt: sh.shippedAt, lines: movements.map(m => ({ movementId: m.id, lotId: m.lotId, itemId: m.itemId, unit: get(s, 'items', m.itemId).baseUnit, quantity: format(-m.quantity), netShipped: format(-(m.quantity + s.movements.filter(x => x.reversesId === m.id).reduce((n, x) => n + x.quantity, 0n))), returns: s.returns.flatMap(r => (r.sources ?? []).filter((x: any) => x.shipmentMovementId === m.id).map((x: any) => ({ returnId: r.id, status: r.status, quantity: x.quantity, movementId: x.returnMovementId }))) })) }]
-  })
-  return { format: 'larder-recall-containment-v1', complete: false, asOfVersion: s.version, recall, positions: positions(s).filter(p => recall.lotIds.includes(p.lotId)).map(p => ({ ...p, unit: get(s, 'items', p.itemId).baseUnit })), shipments, gaps: ['Approved notices, real delivery and acknowledgment tracking are not implemented.', 'Returned/destroyed/unrecovered/cleared disposition reconciliation and final compliance pack are not implemented.', 'Unlotted legacy genealogy and customer-property/vendor custody need separate reconciliation; no proportional quantities are invented.'] }
+  const destructions = recallDestructions(s)
+  const links: ReturnLink[] = recall.returnLinks ?? []
+  const acknowledgments: Acknowledgment[] = recall.acknowledgments ?? []
+  const shipments = affectedShipments(s, recall).map(({ shipment, movements, order, customer }) => ({
+    shipmentId: shipment.id, reference: shipment.reference, orderId: order.id, orderReference: order.reference,
+    customerId: customer.id, customerName: customer.name, shippedAt: shipment.shippedAt,
+    acknowledgments: acknowledgments.filter(a => a.customerId === customer.id),
+    lines: movements.map(m => {
+      const shipped = -netQuantity(s, m)
+      const customerDestructions = destructions.filter(d => d.shipmentMovementId === m.id && !d.returnMovementId)
+      const destroyedAtCustomer = sum(customerDestructions.map(d => decimal(d.quantity)))
+      const receipts = shipmentReturns(s, m.id)
+      const returns = receipts.map(({ movement, ...record }) => {
+        const link = links.find(l => l.returnMovementId === record.movementId)
+        const dispositions = link ? destructions.filter(d => d.returnMovementId === record.movementId) : []
+        const destroyed = sum(dispositions.map(d => decimal(d.quantity)))
+        const recovered = link && movement ? netQuantity(s, movement) : 0n
+        return { ...record, link, linkable: shipped > 0n && !link && canLinkReturn(s, m, { ...record, movement }),
+          locationId: movement?.locationId, inQuarantine: format(recovered - destroyed), destroyed: format(destroyed), destructions: dispositions }
+      })
+      const returnedInQuarantine = sum(returns.map(r => decimal(r.inQuarantine)))
+      const destroyedAfterReturn = sum(returns.map(r => decimal(r.destroyed)))
+      return { movementId: m.id, lotId: m.lotId, itemId: m.itemId, locationId: m.locationId, unit: get(s, 'items', m.itemId).baseUnit,
+        quantity: format(-m.quantity), netShipped: format(shipped), returns, customerDestructions,
+        returnedInQuarantine: format(returnedInQuarantine), destroyedAfterReturn: format(destroyedAfterReturn),
+        destroyedAtCustomer: format(destroyedAtCustomer), unrecovered: format(shipped - returnedInQuarantine - destroyedAfterReturn - destroyedAtCustomer),
+        canDestroyAtCustomer: customerDestructionCapacity(s, m, order, receipts, destroyedAtCustomer) > 0n }
+    }),
+  }))
+  return { format: 'larder-recall-containment-v1', complete: false, asOfVersion: s.version, recall,
+    positions: positions(s).filter(p => recall.lotIds.includes(p.lotId)).map(p => ({ ...p, unit: get(s, 'items', p.itemId).baseUnit })), shipments,
+    gaps: ['Approved notices and real delivery are not implemented.', 'Clearance reconciliation and the final compliance export are not implemented.', 'Unlotted legacy genealogy and customer-property/vendor custody need separate reconciliation; no proportional quantities are invented.'] }
+}
+
+export function checkRecallScope(s: State, actor: Context['actor'], pack: ReturnType<typeof recallPack>) {
+  const scope = scopeOf(actor)
+  if (scope.locations !== null) refuseHidden(pack, visibleState(s, scope).hidden)
 }

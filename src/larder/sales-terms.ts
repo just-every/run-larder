@@ -1,7 +1,8 @@
 // New shipment lines retain their issued unit price and movement identities.
 // Older records explicitly expose that their historical commercial terms are absent.
-import { decimal, format, min } from './decimal'
+import { decimal, format, min, sum } from './decimal'
 import { fail } from './problem'
+import { recallDestructions } from './recall-policy'
 import { type Movement, type Row, type State } from './model'
 
 export function shipmentPrice(s: State, movement: Movement) {
@@ -26,10 +27,12 @@ export function returnSources(s: State, order: Row, line: any, quantity: bigint,
   let legacyReturned = prior.filter(record => !record.sources).reduce((total, record) => total + decimal(record.quantity), 0n)
   let left = quantity
   const allocated = []
+  const destroyedInCustomerCustody = recallDestructions(s).filter(d => !d.returnMovementId)
   for (const movement of sources) {
     const already = prior.flatMap(record => record.sources ?? []).filter((source: any) => source.shipmentMovementId === movement.id && !s.movements.some(reverse => reverse.reversesId === source.returnMovementId))
       .reduce((total: bigint, source: any) => total + decimal(source.quantity), 0n)
-    let available = -movement.quantity - already
+    const destroyed = sum(destroyedInCustomerCustody.filter(d => d.shipmentMovementId === movement.id).map(d => decimal(d.quantity)))
+    let available = -movement.quantity - already - destroyed
     const legacy = min(legacyReturned, available); legacyReturned -= legacy; available -= legacy
     const take = min(left, available)
     if (take > 0n) allocated.push({ shipmentMovementId: movement.id, quantity: format(take), unitCost: format(movement.unitCost), ...shipmentPrice(s, movement) })

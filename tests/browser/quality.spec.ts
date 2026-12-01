@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
@@ -213,6 +213,94 @@ test('TRACE-006 recall WIP gate has the same live reason in dispatch, job detail
   expect(pack.status()).toBe(200); expect((await pack.json()).complete).toBe(false)
 })
 
+
+test('TRACE-006 quality workspace balances two shipments and downloads destruction after return once at 1440/390', async ({ page }) => {
+  if (!process.env.LARDER_OPEN) throw new Error('A private local entry is required.')
+  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+  if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
+  await settled(page)
+  const tag = crypto.randomUUID().slice(0, 7)
+  const location = await command(page, 'location.save', { name: `Reconciliation bay ${tag}` })
+  const ingredient = await command(page, 'item.save', { sku: `RI-${tag}`, name: `Recall ingredient ${tag}`, kind: 'buy', baseUnit: 'kg' })
+  const product = await command(page, 'item.save', { sku: `RP-${tag}`, name: `Recall product ${tag}`, kind: 'make', baseUnit: 'each' })
+  const state = async () => (await page.request.get(origin + '/api/larder/state')).json()
+  const upload = (target: ReturnType<typeof form>, name: string, record: string) =>
+    target.locator('input[type=file]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(record) })
+  await command(page, 'opening.record', {
+    locationId: location.id, countedOn: today, countedBy: 'Owner', valuationBasis: 'supplier-invoice',
+    evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Ingredient count').toString('base64') },
+    lines: [{ itemId: ingredient.id, quantity: '10', unitCost: '2', lot: `ING-${tag}` }],
+  })
+  const source = (await state()).lots.find((l: any) => l.code === `ING-${tag}`)
+  await command(page, 'bom.revise', { itemId: product.id, components: [{ itemId: ingredient.id, quantity: '1' }] })
+  const dispatch = async (name: string, quantity: string) => {
+    const lot = `${name}-${tag}`
+    let w = await command(page, 'wo.draft', { itemId: product.id, quantity: '4', requiredBy: today, reason: lot })
+    w = await command(page, 'wo.release', { workOrderId: w.id, version: w.version })
+    w = await command(page, 'wo.issue', { workOrderId: w.id, lines: [{ itemId: ingredient.id, locationId: location.id, lotId: source.id, quantity: '4' }] })
+    await command(page, 'wo.output', { workOrderId: w.id, version: w.version, locationId: location.id, quantity: '4', lot })
+    const lotId = (await state()).lots.find((l: any) => l.code === lot).id
+    const customer = await command(page, 'party.save', { name: `Buyer ${name} ${tag}`, kind: 'customer' })
+    let order = await command(page, 'so.quote', { customerId: customer.id, promiseDate: today, lines: [{ itemId: product.id, quantity, unitPrice: '10' }] })
+    order = await command(page, 'so.confirm', { orderId: order.id, version: order.version })
+    let shipment = await command(page, 'shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: location.id, lotId, quantity }] })
+    shipment = await command(page, 'shipment.pack', { shipmentId: shipment.id, version: shipment.version, packages: 1 })
+    shipment = await command(page, 'shipment.ship', { shipmentId: shipment.id, version: shipment.version, carrier: 'Collection' })
+    return { shipment, customer, order }
+  }
+  const first = await dispatch('A', '3'), second = await dispatch('B', '2')
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await open(page, 'make/quality')
+  const workspace = card(page, 'Recall workspace')
+  await workspace.getByText('Open a source-lot recall', { exact: true }).click()
+  await workspace.getByLabel('Source lot', { exact: true }).selectOption(source.id)
+  await workspace.getByLabel('Recall reason', { exact: true }).fill(`Supplier contamination report ${tag}`)
+  await upload(workspace, 'supplier-warning.txt', 'Supplier identified the affected ingredient lot')
+  await workspace.getByRole('button', { name: 'Open recall and hold stock', exact: true }).click()
+  await expect(workspace).toContainText(first.customer.name)
+  await expect(workspace).toContainText(second.customer.name)
+  await settled(page)
+  const recall = (await state()).recalls.find((r: any) => r.sourceLotId === source.id)
+  const region = page.getByRole('region', { name: `Recall ${recall.reference}`, exact: true })
+  const acknowledgment = form(page, `Acknowledge ${first.customer.name}`)
+  await acknowledgment.getByLabel('Customer response').fill('Buyer confirmed quarantine and arranged a return')
+  await acknowledgment.getByRole('button', { name: 'Record acknowledgment', exact: true }).click()
+  await expect(region).toContainText('Buyer confirmed quarantine and arranged a return')
+  await settled(page)
+  const ret = await command(page, 'return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '2', locationId: location.id, disposition: 'quarantine', reason: 'Physical receipt from Buyer A' })
+
+  await page.setViewportSize({ width: 390, height: 1000 })
+  await open(page, 'make/quality')
+  await workspace.getByLabel('Recall', { exact: true }).selectOption(recall.id)
+  const shipment = region.getByRole('region', { name: `Shipment ${first.shipment.reference}`, exact: true })
+  await shipment.getByText('Returns and destruction', { exact: false }).click()
+  const link = form(page, `Link ${ret.reference}`)
+  await link.getByLabel('Return link note').fill('Two returned units verified in quarantine')
+  await link.getByRole('button', { name: 'Link quarantined return', exact: true }).click()
+  await expect(shipment).toContainText('Two returned units verified in quarantine')
+  await settled(page)
+  const destroy = form(page, `Destroy from ${ret.reference}`)
+  await destroy.getByLabel('Destroyed quantity (each)', { exact: true }).fill('1')
+  await destroy.getByLabel('Destruction record', { exact: true }).fill('Witnessed destruction of one returned unit')
+  await upload(destroy, 'destruction.txt', 'Signed destruction record')
+  await destroy.getByRole('button', { name: 'Record returned stock destruction', exact: true }).click()
+  await expect(shipment).toContainText('Witnessed destruction of one returned unit')
+  await expect(shipment.getByRole('link', { name: 'destruction.txt', exact: true })).toBeVisible()
+  await settled(page)
+  const quantities = (line: any) => [line.netShipped, line.returnedInQuarantine, line.destroyedAfterReturn, line.destroyedAtCustomer, line.unrecovered]
+  const download = page.waitForEvent('download')
+  await region.getByRole('link', { name: 'Download recall reconciliation', exact: true }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe(`${recall.reference}-reconciliation.json`)
+  const exported = JSON.parse(await readFile(await file.path(), 'utf8'))
+  expect(exported.shipments).toHaveLength(2)
+  expect(quantities(exported.shipments.find((sh: any) => sh.shipmentId === first.shipment.id).lines[0])).toEqual(['3', '1', '1', '0', '1'])
+  expect(quantities(exported.shipments.find((sh: any) => sh.shipmentId === second.shipment.id).lines[0])).toEqual(['2', '0', '0', '0', '2'])
+  await page.reload(); await settled(page)
+  await expect(region).toContainText('Buyer confirmed quarantine and arranged a return')
+  await expect(shipment.getByRole('cell').last()).toHaveText('1 each')
+  expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+})
 
 test('TRACE-008 owner proposes a deviation; an independent quality-role holder approves and releases only held units under deviation, with trace and reload at 1440/390', async ({ page, browser }) => {
   if (!process.env.LARDER_OPEN) throw new Error('A private local entry is required.')

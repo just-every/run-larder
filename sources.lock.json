@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "cf8dde198045854162e7bb1b28b3a30db53d8cfd2cc27f96528fcbc56dbc7169",
+      "sha256": "e730dfef593027269c30250e1e5cb6be122e38dec7daed22d282907e172da1e1",
       "executable": false
     },
     "agent-surface.json": {
@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "eb3e4ae69714b81681145b6c250795173aef9d3431ae3bbb9f298d4646ce4d9d",
+      "sha256": "fe3891267f0ff71d243b4b4e5022a120fe5e5849a9577f697ccce494fbd3f521",
       "executable": false
     },
     "base-copies.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "19245fede43f3dc14e9c738065327b3c262de59c9cd0ba99ef22695a134836a8",
+      "sha256": "4b55b3a7e327e38081b767e6964c5b9b518d7c45ae8397937319f34c7768f4f9",
       "executable": false
     },
     "DEMO.md": {
@@ -253,7 +253,7 @@
       "executable": false
     },
     "docs/contract/OPERATING-DETAILS.md": {
-      "sha256": "17553c13373f6b4fbfadece6b7c7d382624c4c4e5b23914aa29c5a23030b56d1",
+      "sha256": "5d9f68681a14bbe4385907f8d8f2ceb7a15782b7327f6ea8b03ae4e607ea597f",
       "executable": false
     },
     "docs/contract/SOURCE-FORMATS.md": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "cb4c874b3a3438c9afc5769d5f4d8bc9d2cefc1d0c0e5a1b064b118fb5ccfbc3",
+      "sha256": "1e8a70d4a50e44022c453b0d34408c95176f9b4c89518e364ecb36d9d411a3d7",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2221,11 +2221,11 @@
       "executable": false
     },
     "src/larder/recall-policy.ts": {
-      "sha256": "d62abdafff27ab3bb94f9aad1ebf63dde52a2e2392016fc2596c013ae6147578",
+      "sha256": "b2a1dbd425ba04a3a4439c5c60e0e614cc23308240447439d21175b485f444ee",
       "executable": false
     },
     "src/larder/recall.ts": {
-      "sha256": "3c6adecb47f7dbec01d01e10b21dc4ae5c055a957e79fe608137211bb323a0d0",
+      "sha256": "5d80771bc9935f6803681d10e47f2f5245c1c99da37fd92bdefd7bc60c8b377d",
       "executable": false
     },
     "src/larder/receipt-job-allocation.ts": {
@@ -2273,7 +2273,7 @@
       "executable": false
     },
     "src/larder/sales-terms.ts": {
-      "sha256": "450818d576392abdab120839f84f14ae51f4f6d79010505c9d1bf6228db2f523",
+      "sha256": "3ea48acf31dac95c98d183499477567c3a6f00bff605e67832a02e522231f653",
       "executable": false
     },
     "src/larder/sales.ts": {
@@ -2349,7 +2349,7 @@
       "executable": false
     },
     "src/larder/scope-gate.ts": {
-      "sha256": "794b33d642852018a631eab0292be1cc38a53793e138c5962dc279c7c5437be7",
+      "sha256": "87b0ffa59ee6bbee9e341c077dd3e55c80b923ccff91cc31c505b519b2f35a4f",
       "executable": false
     },
     "src/larder/scope-view.ts": {
@@ -2369,7 +2369,7 @@
       "executable": false
     },
     "src/larder/stock.ts": {
-      "sha256": "f5a12558f69be79a7c85133d9eacae6f2d25ee0f0cbcb3ce528ba032cb7fdf62",
+      "sha256": "93884859d9ac666597f9e5a08ff3be459a01d9c9aa8f4b698c0119750042eed0",
       "executable": false
     },
     "src/larder/storage.ts": {
@@ -5009,7 +5009,7 @@
       "executable": false
     },
     "src/ui/quality.tsx": {
-      "sha256": "bdec8e11a36473ed73d58e6a29c6343f1146b506f17b4317adc1414a762ee19b",
+      "sha256": "7283627a4556914adfe26de1cbfc94fb62bf39207619878a9f1de08ae37aaffa",
       "executable": false
     },
     "src/ui/quote-review.tsx": {
@@ -5305,7 +5305,7 @@
       "executable": false
     },
     "tests/api/quality.test.mjs": {
-      "sha256": "6bb2cb8080baef7ed2691a83c1e57d7db7b14287a3c83e8b704f83c4a64874fa",
+      "sha256": "450e595cacdedf8ef564b0518e1fdd01ee20fba1a887929ef4652ff8bc0e03b6",
       "executable": false
     },
     "tests/api/receiving.test.mjs": {
@@ -5449,7 +5449,7 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "38f4fed1e07bde6b69e711de04748b4a33541cee2c22c4582a7c96d01db64fba",
+      "sha256": "629d0a57850499a8a63428c46fe14267e12c993b55bd83625c0c07bf8d8e6690",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {

@@ -60,7 +60,7 @@ import { certificates } from './certificates'
 import { certificatePack } from './certificate-pack'
 import { maintenance } from './maintenance'
 import { expiry } from './lot-dates'
-import { recall, recallPack } from './recall'
+import { checkRecallScope, recall, recallPack } from './recall'
 import { nonconformance } from './nonconformance'
 import { quality } from './quality'
 import { downtime } from './downtime'
@@ -178,7 +178,11 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
     // A recorded outcome that names a location the member has since lost stays closed to them.
-    if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
+    if (scopeOf(actor).locations !== null) {
+      const all = await load(env.DB)
+      if (type.startsWith('recall.')) checkRecallScope(all, actor, recallPack(all, previous.result.id))
+      if (names(previous.result, hiddenLocations(all, scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
+    }
     return respond(previous)
   }
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
@@ -364,7 +368,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (recallDownload) {
       // Recall or containment touching an out-of-scope lot or customer is refused to a scoped member.
       const all = await load(env.DB), pack = recallPack(all, recallDownload[1])
-      if (scope.locations !== null) refuseHidden(pack, visibleState(all, scope).hidden)
+      checkRecallScope(all, actor, pack)
       return json(scope.costs ? redactCosts(pack) : pack)
     }
     if (path === '/audit') return json(await auditQuery(env.DB, actor, url.searchParams))

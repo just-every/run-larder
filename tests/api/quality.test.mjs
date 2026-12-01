@@ -285,9 +285,10 @@ test('TRACE-005 quantity-scoped cases retain complaints, CAPA, supplier/rework r
   }
 })
 
-test('TRACE-006 immediate recall containment expands exact genealogy, identifies two customers, protects stock/WIP and exports durable honest evidence', async t => {
+test('TRACE-006 reconcile two customer shipments from one recalled ingredient, preserve stock/WIP holds and balance destruction after return once', async t => {
   const h = await installation(); t.after(() => h.close())
   const manager = await h.person('recall-manager@example.test', 'manager')
+  const quality = await h.person('recall-quality@example.test', 'quality')
   const warehouse = await h.person('recall-dock@example.test', 'warehouse')
   const agent = await h.person('recall-agent@example.test', 'agent')
   const location = await h.command('location.save', { name: 'Recall shelf' })
@@ -371,19 +372,69 @@ test('TRACE-006 immediate recall containment expands exact genealogy, identifies
   r = await manager.run('recall.expand', { recallId: r.id, version: r.version })
   assert.equal(r.expansions.length, 2); assert.equal(r.held.length, 3)
   // Independent batches remain usable, even for the same SKU and location.
-  await ship('Unaffected buyer', lot('RECALL-SAFE').id, '1', safeLocation.id)
+  const unaffected = await ship('Unaffected buyer', lot('RECALL-SAFE').id, '1', safeLocation.id)
   await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'restock', reason: 'Recalled return must remain held' }, { error: 'RECALL_HOLD' })
   const returned = await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'quarantine', reason: 'Physical recall return recorded' })
-  const pack = await (await h.request(`/api/larder/recalls/${r.id}.json`)).json()
+  const path = `/api/larder/recalls/${r.id}.json`
+  const loadPack = async () => (await h.request(path)).json()
+  const initial = await loadPack()
+  const firstLine = initial.shipments.find(sh => sh.shipmentId === first.shipment.id).lines[0]
+  const secondLine = initial.shipments.find(sh => sh.shipmentId === second.shipment.id).lines[0]
+  const returnMovementId = returned.sources[0].returnMovementId
+  const action = values => ({ recallId: r.id, version: r.version, ...values })
+  const acknowledgment = { customerId: first.customer.id, note: 'Buyer A confirmed receipt of the warning' }
+  await warehouse.run('recall.acknowledge', action(acknowledgment), { error: 'FORBIDDEN' })
+  await quality.run('recall.acknowledge', action({ ...acknowledgment, customerId: unaffected.customer.id }), { error: 'RECALL_CUSTOMER' })
+  await quality.run('recall.acknowledge', action({ ...acknowledgment, version: r.version - 1 }), { error: 'STALE' })
+  r = await quality.run('recall.acknowledge', action(acknowledgment))
+
+  const link = { shipmentMovementId: firstLine.movementId, returnMovementId, note: 'One tin received and isolated' }
+  await quality.run('recall.linkReturn', action({ ...link, shipmentMovementId: secondLine.movementId }), { error: 'RECALL_RETURN' })
+  const destroyReturn = { ...link, quantity: '0.5', note: 'Witnessed destruction in quarantine', evidence: [evidence('Original destruction record')] }
+  await quality.run('recall.destroy', action(destroyReturn), { error: 'RECALL_RETURN' })
+  r = await quality.run('recall.linkReturn', action(link))
+  await quality.run('recall.linkReturn', action(link), { error: 'RECALL_RETURN' })
+  const linkedLine = (await loadPack()).shipments.find(sh => sh.shipmentId === first.shipment.id).lines[0]
+  assert.equal(linkedLine.returnedInQuarantine, '1')
+  assert.equal(linkedLine.unrecovered, '1')
+  const beforeDisposal = await h.invariant()
+  await quality.run('recall.destroy', action({ ...destroyReturn, quantity: '1.1' }), { error: 'RECALL_QUANTITY' })
+  await quality.run('recall.destroy', action({ ...destroyReturn, evidence: [] }), { error: 'INPUT' })
+  assert.deepEqual((await h.invariant()).movements, beforeDisposal.movements)
+  const destructionPayload = action(destroyReturn), commandId = crypto.randomUUID()
+  r = await quality.run('recall.destroy', destructionPayload, { commandId })
+  assert.deepEqual(await quality.run('recall.destroy', destructionPayload, { commandId }), r)
+  const physical = (await h.invariant()).movements.slice(beforeDisposal.movements.length)
+  assert.equal(physical.length, 1)
+  assert.equal(physical[0].kind, 'recall-destruction')
+  assert.equal(physical[0].quantity, '-0.5')
+  assert.equal(physical[0].status, 'quarantine')
+  assert.equal(physical[0].lotId, lot('RECALL-A').id)
+  assert.equal(physical[0].unitCost, beforeDisposal.movements.find(m => m.id === returnMovementId).unitCost)
+
+  const report = { shipmentMovementId: firstLine.movementId, quantity: '0.25', note: 'Buyer A reported destruction on site', evidence: [evidence('Customer destruction confirmation')] }
+  await quality.run('recall.destroy', action({ ...report, quantity: '1.01' }), { error: 'RECALL_QUANTITY' })
+  r = await quality.run('recall.destroy', action(report))
+  assert.equal((await h.invariant()).movements.length, beforeDisposal.movements.length + 1)
+  await warehouse.run('return.receive', { orderId: first.order.id, lineId: first.order.lines[0].id, quantity: '1', locationId: location.id, disposition: 'quarantine', reason: 'Already documented as destroyed' }, { error: 'RETURN_SOURCE' })
+  await h.command('movement.reverse', { documentKind: 'returns', documentId: returned.id, reason: 'Try reverting disposed units' }, { error: 'RECALL_HOLD' })
+
+  const pack = await loadPack()
   assert.equal(pack.format, 'larder-recall-containment-v1'); assert.equal(pack.complete, false)
   assert.deepEqual(pack.shipments.map(x => x.customerId).sort(), [first.customer.id, second.customer.id].sort())
-  assert.deepEqual(pack.shipments.map(x => x.lines[0].netShipped).sort(), ['1', '2'])
-  assert.equal(pack.shipments.find(x => x.customerId === first.customer.id).lines[0].returns[0].returnId, returned.id)
-  assert.equal(pack.shipments.find(x => x.customerId === first.customer.id).lines[0].returns[0].quantity, '1')
+  const aPack = pack.shipments.find(sh => sh.shipmentId === first.shipment.id)
+  const bPack = pack.shipments.find(sh => sh.shipmentId === second.shipment.id)
+  assert.deepEqual(aPack.acknowledgments.map(a => [a.note, a.by]), [[acknowledgment.note, quality.id]])
+  assert.deepEqual(bPack.acknowledgments, [])
+  assert.equal(aPack.lines[0].returns[0].returnId, returned.id)
+  assert.equal(aPack.lines[0].returns[0].quantity, '1')
+  const quantities = line => [line.netShipped, line.returnedInQuarantine, line.destroyedAfterReturn, line.destroyedAtCustomer, line.unrecovered]
+  assert.deepEqual(quantities(aPack.lines[0]), ['2', '0.5', '0.5', '0.25', '0.75'])
+  assert.deepEqual(quantities(bPack.lines[0]), ['1', '0', '0', '0', '1'])
   assert.equal(pack.positions.every(p => p.unit && p.status === 'quarantine'), true)
   assert.match(pack.gaps.join(' '), /delivery.*not implemented/)
-  assert.match(pack.gaps.join(' '), /reconciliation.*not implemented/)
-  assert.equal((await h.request(`/api/larder/recalls/${r.id}.json`, { as: '' })).status, 401)
+  assert.match(pack.gaps.join(' '), /Clearance reconciliation.*not implemented/)
+  assert.equal((await h.request(path, { as: '' })).status, 401)
   await h.restart()
   assert.deepEqual((await h.state()).recalls, [r])
   const archive = await (await h.request('/api/larder/archive')).json()
@@ -395,6 +446,8 @@ test('TRACE-006 immediate recall containment expands exact genealogy, identifies
   assert.deepEqual(retained.shipments, pack.shipments)
   const file = await target.request(`/api/larder/attachments/${r.evidence[0].id}`)
   assert.equal(await file.text(), 'Supplier batch warning')
+  const destructionFile = await target.request(`/api/larder/attachments/${r.destructions[0].evidence[0].id}`)
+  assert.equal(await destructionFile.text(), 'Original destruction record')
   await h.command('role.set', { operatorId: manager.id, role: 'viewer' })
   await manager.run('recall.expand', { recallId: r.id, version: r.version }, { error: 'FORBIDDEN' })
 })

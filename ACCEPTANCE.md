@@ -1049,8 +1049,8 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 **Acceptance.**
 1. Recall one contaminated ingredient spanning two batches/customers; hold unsent goods, send approved notices, record acknowledgments/returns/destruction and export a complete quantity-balanced recall pack.
 
-**Evidence.** `src/larder/recall.ts`; `src/larder/recall-policy.ts`; `src/larder/stock.ts`; `tests/api/quality.test.mjs`; `tests/browser/quality.spec.ts`
-**Gap.** Public API source-lot containment, genealogy expansion, two-customer exposure download, protected stock/WIP and matching dispatch/start gates with restart/archive restore ship. Approved notices and real delivery, acknowledgments, returned/destroyed/unrecovered/cleared reconciliation, customer-property/vendor custody, unlotted legacy reconciliation, recall management screens and final complete compliance pack remain unimplemented.
+**Evidence.** `tests/api/quality.test.mjs` — “TRACE-006 reconcile two customer shipments from one recalled ingredient, preserve stock/WIP holds and balance destruction after return once”; `tests/browser/quality.spec.ts` — “TRACE-006 recall WIP gate has the same live reason in dispatch, job detail and the command door at 1440/390”; `tests/browser/quality.spec.ts` — “TRACE-006 quality workspace balances two shipments and downloads destruction after return once at 1440/390”
+**Gap.** The Quality workspace covers source-lot containment, genealogy expansion, customer acknowledgments, linked quarantined returns, evidenced destruction and a balanced per-shipment export. Approved notices and real delivery, clearance, customer-property/vendor custody, unlotted legacy reconciliation and the final compliance pack remain open.
 
 #### TRACE-007 — Certificates and controlled release records
 

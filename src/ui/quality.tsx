@@ -1,6 +1,8 @@
-// TRACE-004 inspection plans, measured results on the batch, quality holds and release.
+// Inspection plans, quality holds and recall reconciliation.
+import { useEffect, useState, type ChangeEvent } from 'react'
+import type { recallPack } from '../larder/recall'
 import { Nonconformances } from './nonconformance'
-import { byId, can, itemName, personName, rows, type LarderState, type Rec } from './api'
+import { byId, can, itemName, locationName, personName, rows, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Empty, Field, Form, Table, fileBase64, options, text } from './controls'
 import { when, words } from './format'
@@ -18,6 +20,7 @@ export function QualityPlans({ larder }: { larder: Larder }) {
   const s = larder.state!, plans = [...rows(s, 'inspectionPlans')].reverse(), made = rows(s, 'items').filter(i => !i.archived)
   const receipt = plans.filter(p => p.status === 'approved' && p.stage === 'receipt'), holds = rows(s, 'qualityHolds').filter(h => h.status === 'open')
   return <>
+    <RecallWorkspace larder={larder} />
     <Nonconformances larder={larder} />
     <Card title="Inspection plans">
       <p className="meta">Plans apply by SKU and BOM revision once an owner or manager approves them. A measurement passes when it has exactly the plan’s sample count and every sample lies within its inclusive limits; the mean is shown to six decimal places. A failed required inspection holds the stock and the job’s operations until an owner or manager releases it after a passing retest.</p>
@@ -45,6 +48,129 @@ export function QualityPlans({ larder }: { larder: Larder }) {
     </section>)}</Card>}
     {holds.length > 0 && <Card title="Open quality holds">{holds.map(h => <HoldRelease key={h.id} larder={larder} hold={h} />)}</Card>}
   </>
+}
+
+type RecallPack = ReturnType<typeof recallPack>
+type RecallShipment = RecallPack['shipments'][number]
+type RecallLine = RecallShipment['lines'][number]
+
+function RecallWorkspace({ larder }: { larder: Larder }) {
+  const s = larder.state!
+  const recalls = [...rows(s, 'recalls')].reverse()
+  const [selected, setSelected] = useState('')
+  const active = recalls.find(r => r.id === selected) ?? recalls[0]
+  const path = active ? `/api/larder/recalls/${active.id}.json` : ''
+  const [result, setResult] = useState<{ path: string; version: number; pack?: RecallPack; error?: string }>()
+  useEffect(() => {
+    if (!path) return
+    const controller = new AbortController()
+    const request = { path, version: s.version }
+    void (async () => {
+      try {
+        const response = await fetch(path, { cache: 'no-store', signal: controller.signal })
+        if (!response.ok) {
+          const body = await response.json() as { error?: { message?: string } }
+          throw new Error(body.error?.message ?? 'The recall could not be loaded.')
+        }
+        const pack = await response.json() as RecallPack
+        if (!controller.signal.aborted) setResult({ ...request, pack })
+      } catch (error) {
+        if (!controller.signal.aborted) setResult({ ...request, error: error instanceof Error ? error.message : 'The recall could not be loaded.' })
+      }
+    })()
+    return () => controller.abort()
+  }, [path, s.version])
+
+  const current = result?.path === path ? result : undefined
+  const pack = current?.pack
+  const editable = qualified(s) && pack?.recall.status === 'open'
+  const busy = larder.busy || current?.version !== s.version
+  const recallInput = { recallId: pack?.recall.id, version: pack?.recall.version }
+  const customers = pack ? [...new Map(pack.shipments.filter(sh => sh.lines.some(l => l.netShipped !== '0')).map(sh => [sh.customerId, sh])).values()] : []
+  const lots = rows(s, 'lots').filter(l => !l.ownerId)
+
+  return <Card title="Recall workspace">
+    {qualified(s) && lots.length > 0 && <details><summary>Open a source-lot recall</summary>
+      <Form submit="Open recall and hold stock" busy={larder.busy} onSubmit={async d => {
+        const r = await larder.run('recall.open', { lotId: text(d, 'lotId'), reason: text(d, 'reason'), evidence: await upload(d, 'evidence') })
+        if (r) setSelected(r.id)
+        return r
+      }}>
+        <Choose label="Source lot" name="lotId" options={options(lots, l => `${l.code} · ${itemName(s, l.itemId)}`)} />
+        <Field label="Recall reason" name="reason" maxLength={2000} />
+        {fileInput('Recall evidence', 'evidence', true)}
+      </Form>
+    </details>}
+    {active ? <Choose label="Recall" name="recallId" value={active.id} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSelected(e.target.value)}
+      options={options(recalls, r => `${r.reference} · Lot ${byId(s, 'lots', r.sourceLotId)?.code ?? 'restricted'}`)} /> : <Empty>No recalls recorded.</Empty>}
+    {active && !current && <p role="status">Loading recall…</p>}
+    {current?.error && <p role="status">{current.error}</p>}
+    {pack && <section aria-label={`Recall ${pack.recall.reference}`}>
+      <h3>{pack.recall.reference} · {pack.recall.status}</h3>
+      <p>{pack.recall.reason}</p>
+      <p className="meta">Opened by {pack.recall.ownerName} · {when(pack.recall.createdAt)}</p>
+      <a className="button" href={path} download={`${pack.recall.reference}-reconciliation.json`}>Download recall reconciliation</a>
+      {editable && <button type="button" className="button" disabled={busy} onClick={() => larder.run('recall.expand', recallInput)}>Refresh affected lots</button>}
+      {customers.map(sh => <section key={sh.customerId} aria-label={`Acknowledgments from ${sh.customerName}`}>
+        <h3>{sh.customerName}</h3>
+        {sh.acknowledgments.length ? <ul>{sh.acknowledgments.map(a => <li key={a.id}>{a.note} · {a.byName} · {when(a.at)} <RecallEvidence files={a.evidence} /></li>)}</ul> : <p className="meta">No acknowledgment recorded.</p>}
+        {editable && <Form title={`Acknowledge ${sh.customerName}`} submit="Record acknowledgment" busy={busy} onSubmit={async d => larder.run('recall.acknowledge', {
+          ...recallInput, customerId: sh.customerId, note: text(d, 'note'), evidence: await upload(d, 'evidence'),
+        })}>
+          <Field label="Customer response" name="note" maxLength={400} />
+          {fileInput('Acknowledgment evidence', 'evidence')}
+        </Form>}
+      </section>)}
+      <h3>Shipment reconciliation</h3>
+      <p className="meta">Link quarantined return receipts to count them as recovered. Destruction after return moves those units from quarantine to the destroyed column.</p>
+      {!pack.shipments.length && <Empty>No affected shipments recorded.</Empty>}
+      {pack.shipments.map(sh => <section key={sh.shipmentId} aria-label={`Shipment ${sh.reference}`}>
+        <h3>{sh.reference} · {sh.customerName}</h3>
+        <p className="meta">{sh.orderReference} · Shipped {when(sh.shippedAt)}</p>
+        <Table head={['Item and lot', 'Net shipped', 'Returned in quarantine', 'Destroyed after return', 'Destroyed at customer', 'Unrecovered']} numeric={[1, 2, 3, 4, 5]}>
+          {sh.lines.map(line => <tr key={line.movementId}>
+            <td>{itemName(s, line.itemId)} · {byId(s, 'lots', line.lotId)?.code}</td>
+            {[line.netShipped, line.returnedInQuarantine, line.destroyedAfterReturn, line.destroyedAtCustomer, line.unrecovered].map((q, i) => <td key={i} className="num">{q} {line.unit}</td>)}
+          </tr>)}
+        </Table>
+        {sh.lines.map(line => <RecallLineActions key={line.movementId} larder={larder} line={line} recallInput={recallInput} editable={editable} busy={busy} />)}
+      </section>)}
+    </section>}
+  </Card>
+}
+
+function RecallEvidence({ files }: { files: { id: string; name: string }[] }) {
+  return <>{files.map(file => <a key={file.id} href={`/api/larder/attachments/${file.id}`} download>{file.name}</a>)}</>
+}
+
+function RecallLineActions({ larder, line, recallInput, editable, busy }: {
+  larder: Larder; line: RecallLine; recallInput: object; editable: boolean; busy: boolean
+}) {
+  const s = larder.state!
+  const shipmentInput = { ...recallInput, shipmentMovementId: line.movementId }
+  const recordDestruction = async (d: FormData, returnMovementId?: string) => larder.run('recall.destroy', {
+    ...shipmentInput, returnMovementId, quantity: text(d, 'quantity'), note: text(d, 'note'), evidence: await upload(d, 'evidence'),
+  })
+  const destructionFields = () => <>
+    <Field label={`Destroyed quantity (${line.unit})`} name="quantity" inputMode="decimal" />
+    <Field label="Destruction record" name="note" maxLength={400} />
+    {fileInput('Destruction evidence', 'evidence', true)}
+  </>
+  if (!line.returns.length && !line.customerDestructions.length && !(editable && line.canDestroyAtCustomer)) return null
+  return <details>
+    <summary>Returns and destruction · {itemName(s, line.itemId)} · {byId(s, 'lots', line.lotId)?.code}</summary>
+    {line.returns.map(ret => <section key={ret.movementId ?? ret.returnId} aria-label={`Return ${ret.reference}`}>
+      <h4>{ret.reference} · {ret.quantity} {line.unit} {ret.locationId && `· ${locationName(s, ret.locationId)}`}</h4>
+      {ret.link ? <p>Linked by {ret.link.byName} · {when(ret.link.at)} · {ret.link.note}</p> : <p className="meta">{ret.linkable ? 'Quarantined receipt awaiting link' : 'No traceable quarantined quantity to link'}</p>}
+      {editable && ret.linkable && <Form title={`Link ${ret.reference}`} submit="Link quarantined return" busy={busy} onSubmit={d => larder.run('recall.linkReturn', {
+        ...shipmentInput, returnMovementId: ret.movementId, note: text(d, 'note'),
+      })}><Field label="Return link note" name="note" maxLength={400} /></Form>}
+      {ret.destructions.map(d => <p key={d.id}>Destroyed after return · {d.quantity} {line.unit} · {d.note} · {d.byName} · {when(d.at)} <RecallEvidence files={d.evidence} /></p>)}
+      {editable && ret.inQuarantine !== '0' && <Form title={`Destroy from ${ret.reference}`} submit="Record returned stock destruction" busy={busy} onSubmit={d => recordDestruction(d, ret.movementId)}>{destructionFields()}</Form>}
+    </section>)}
+    {line.customerDestructions.map(d => <p key={d.id}>Destroyed at customer · {d.quantity} {line.unit} · {d.note} · {d.byName} · {when(d.at)} <RecallEvidence files={d.evidence} /></p>)}
+    {editable && line.canDestroyAtCustomer && <Form title="Destruction at customer" submit="Record customer destruction" busy={busy} onSubmit={d => recordDestruction(d)}>{destructionFields()}</Form>}
+  </details>
 }
 
 // What the batch shows: applicable approved plans, every result and any open hold.
