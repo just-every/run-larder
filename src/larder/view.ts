@@ -78,7 +78,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   // Move-in previews can contain source values that cannot be projected by scope.
   records.imports = s.imports.filter(batch => !hiddenImports.has(batch.id)).map(batch => {
     if (isKatanaCatalogue(batch)) return katanaReview(batch)
-    if (batch.kit === 'fishbowl') return { ...batch, files: importFileMetadata(batch) }
+    if (batch.kit === 'fishbowl' || (batch.kit === 'katana' && actor.role === 'agent')) return { ...batch, files: importFileMetadata(batch) }
     return mrpeasyReview(batch)
   })
   records.printRuns = []

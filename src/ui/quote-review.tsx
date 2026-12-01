@@ -9,6 +9,7 @@ export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
   const scope = (s.actor as { scope?: { locations: string[] | null; costs: boolean; removed?: string[] } }).scope
   const scoped = scope?.locations !== null && scope?.locations !== undefined || scope?.costs
   if (scoped) return null
+  const canBook = !scope?.removed?.some(door => door === 'so.confirm' || door === 'wo.release')
   if (order.status !== 'quote') {
     const promise = order.quotePromise
     if (!promise) return null
@@ -45,7 +46,7 @@ export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
       <p>Declared quote tariffs: labor USD {review.estimate.quoteTariffs.laborCostRate ?? 'Unknown'}, machine USD {review.estimate.quoteTariffs.machineCostRate ?? 'Unknown'}, overhead USD {review.estimate.quoteTariffs.overheadCostRate ?? 'Unknown'} per hour. Additional overtime tariff: USD {review.overtimePremiumRate ?? 'Unknown'} per hour outside original joint calendars.</p>
       <Table head={['Alternative', 'Delivery quantities and dates', 'Estimated cost and margin', 'Material and capacity evidence']}>{review.options.map((option: any) => <tr key={option.id} aria-label={option.name}>
         <td>{option.name}<p>{option.kind === 'overtime' ? 'Assumption only; separate overtime authorization required.' : option.basis}</p>
-          {option.kind === 'full-batch' && (option.bookingBlock ? <p>{option.bookingBlock}</p> : review.bookingInputDigest && !scope?.removed?.includes('so.confirm') && <button type="button" className="button primary" disabled={larder.busy} onClick={() => larder.run('so.confirm', { orderId: order.id, version: order.version, optionId: option.id })}>Accept {option.name.toLowerCase()}</button>)}
+          {option.kind === 'full-batch' && (option.bookingBlock ? <p>{option.bookingBlock}</p> : review.bookingInputDigest && canBook && <button type="button" className="button primary" disabled={larder.busy} onClick={() => larder.run('so.confirm', { orderId: order.id, version: order.version, optionId: option.id })}>Accept {option.name.toLowerCase()}</button>)}
         </td>
         <td>{(option.deliveries ?? option.work.map((work: any, i: number) => ({ ...work, workOrderId: String(i), leg: 'full', shipDate: option.shipDate }))).map((delivery: any) => <p key={delivery.workOrderId}>{itemName(s, delivery.itemId)} · {qty(delivery.quantity)} · {delivery.leg} · {day(delivery.shipDate)}</p>)}<p>Complete by {day(option.shipDate)}</p></td>
         <td><p>Cost: {option.estimate?.totalCost == null ? 'Unknown' : `USD ${money(option.estimate?.totalCost)}`}</p><p>Margin: {option.marginUsdAmount == null ? 'Unknown' : `${review.currency} ${money(option.marginAmount)} · USD ${money(option.marginUsdAmount)} · ${qty(option.marginPercent)}%`}</p>{option.estimate && <Details label="Option cost sources" value={option.estimate} s={s} />}</td>

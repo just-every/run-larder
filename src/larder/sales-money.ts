@@ -1,7 +1,7 @@
 // Commercial money is allocated once from exact products, never a rounded USD
 // unit price. Each posted source keeps the same cents in all downstream views.
 import { cents, decimal, format, SCALE } from './decimal'
-import { date, oneOf, text, type State } from './model'
+import { date, oneOf, text, type Row, type State } from './model'
 import { fail } from './problem'
 
 export function saleCurrency(p: any, asOf?: string) {
@@ -22,6 +22,28 @@ export function saleExtension(quantity: bigint, unitPrice: string, usdRate = '1'
   const product = quantity * decimal(unitPrice) * decimal(usdRate), denominator = SCALE * SCALE * 10000n
   const absolute = product < 0n ? -product : product
   return (product < 0n ? -1n : 1n) * ((absolute + denominator / 2n) / denominator) * 10000n
+}
+
+export function quoteDocumentTerms(order: Row) {
+  const review = order.quoteReview
+  const reviewedLines = new Map<string, Row>((review?.lines ?? []).map((line: Row) => [line.lineId, line]))
+  const lines = (order.lines as Row[]).map(line => {
+    const reviewed = reviewedLines.get(line.id)
+    return {
+      unitPrice: reviewed?.unitPrice ?? line.unitPrice,
+      amount: reviewed ? decimal(reviewed.amount) : saleExtension(decimal(line.quantity), line.unitPrice),
+      discount: reviewed?.discountAmount ?? null,
+    }
+  })
+  return {
+    currency: review?.currency ?? order.currency ?? 'USD',
+    reviewed: Boolean(review),
+    validUntil: review?.validUntil as string | undefined,
+    paymentTerms: review?.paymentTerms as string | undefined,
+    freight: review?.freightAmount as string | undefined,
+    total: review?.totalAmount ?? cents(lines.reduce((total, line) => total + line.amount, 0n)),
+    lines,
+  }
 }
 
 export type SaleAllocation = { movementId: string; sourceMovementId: string; orderId: string; lineId: string; currency: string; usdRate: string; unitPrice: string; quantity: string; amount: string; usdAmount: string; kind: string }

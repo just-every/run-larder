@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
 
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 
@@ -7,6 +7,18 @@ async function command(page: Page, type: string, payload: object) {
   const body = await response.json()
   expect(body.ok, JSON.stringify(body.error)).toBe(true)
   return body.result
+}
+
+async function clickCommand(page: Page, button: Locator, type: string) {
+  const [response, refreshed] = await Promise.all([
+    page.waitForResponse(r => r.url() === origin + '/api/larder/commands' && r.request().method() === 'POST' && r.request().postDataJSON()?.type === type),
+    page.waitForResponse(r => r.url() === origin + '/api/larder/state' && r.request().method() === 'GET'),
+    button.click(),
+  ])
+  const body = await response.json()
+  expect(body.ok, JSON.stringify(body.error)).toBe(true)
+  expect(refreshed.ok()).toBe(true)
+  expect(await refreshed.finished()).toBeNull()
 }
 
 test('BUY-007 review and send a customer quote and an approved PO from their order pages', async ({ page }) => {
@@ -45,7 +57,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
       const approve = page.getByRole('button', { name: 'Approve purchase order', exact: true })
       await expect(approve).toBeVisible()
       await expect(review).toHaveCount(0)
-      await approve.click()
+      await clickCommand(page, approve, 'po.approve')
     }
     await expect(page.getByRole('heading', { name: heading })).toBeVisible()
     await expect(send).toHaveCount(0)
@@ -54,7 +66,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
       await page.getByRole('link', { name: 'Update contact email' }).click()
       await page.getByLabel('Contact to update').selectOption(customer.id)
       await page.getByLabel('Contact email', { exact: true }).fill(email)
-      await page.getByRole('button', { name: 'Save contact email' }).click()
+      await clickCommand(page, page.getByRole('button', { name: 'Save contact email' }), 'party.email')
       await expect(page.getByRole('cell', { name: email, exact: true })).toBeVisible()
       await openOrder()
     }
@@ -65,7 +77,7 @@ test('BUY-007 review and send a customer quote and an approved PO from their ord
     await page.getByRole('button', { name: 'Close review', exact: true }).click()
     await expect(page.getByText('Captured in local outbox')).toHaveCount(0)
     await review.click()
-    await send.click()
+    await clickCommand(page, send, 'orderMail.send')
     await expect(page.getByText('Captured in local outbox')).toBeVisible()
     await expect(page.getByRole('link', { name: `Download reviewed ${name}` })).toBeVisible()
     await openOrder()

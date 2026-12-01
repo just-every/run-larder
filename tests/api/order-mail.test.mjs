@@ -103,7 +103,7 @@ const checkReviewedQuoteApprovedPOEachReachLocal = ['BUY-007 reviewed quote and 
 
 const checkChecksRoleDocumentRecipientAgainBeforeAny = ['BUY-007 checks role, document and recipient again before any outbound call', async t => {
   let changeContact
-  const h = await installation({ beforeCommit: ({ type }) => type === commandType ? changeContact?.() : undefined })
+  const h = await installation({ now: '2026-12-01T12:00:00.000Z', beforeCommit: ({ type }) => type === commandType ? changeContact?.() : undefined })
   t.after(() => h.close())
   const sales = await h.person('sales@example.test', 'sales')
   const buyer = await h.person('buyer@example.test', 'buyer')
@@ -135,10 +135,25 @@ const checkChecksRoleDocumentRecipientAgainBeforeAny = ['BUY-007 checks role, do
   assert.equal(updated.email, 'updated@example.test')
   const edited = await h.command('so.quote', { orderId: order.id, version: order.version, promiseDate: '2027-01-19', lines: [{ itemId: item.id, quantity: '3', unitPrice: '19.25' }] })
   await sales.run(commandType, { kind: 'quote', orderId: order.id, digest: updated.digest }, { error: 'STALE' })
+  const plain = await review(h, 'quote', order.id, sales.cookie)
+  const priced = await sales.run('so.review', { orderId: order.id, version: edited.version, currency: 'CAD', usdRate: '0.75',
+    rateDate: '2026-12-01', rateReference: 'Internal rate sheet', validUntil: '2027-01-12', paymentTerms: 'Net 30',
+    discountPercent: '10', freight: '3.25', lines: [{ lineId: edited.lines[0].id, unitPrice: '24' }] })
+  await sales.run(commandType, { kind: 'quote', orderId: order.id, digest: plain.digest }, { error: 'STALE' })
   const reviewed = await review(h, 'quote', order.id, sales.cookie)
+  assert.match(reviewed.text, /CAD 24 \| CAD 7\.20 \| CAD 64\.80/)
+  assert.match(reviewed.text, /Requested delivery: 2027-01-19\nValid through: 2027-01-12\nPayment terms: Net 30/)
+  assert.match(reviewed.text, /Freight: CAD 3\.25\nTotal: CAD 68\.05/)
+  assert.doesNotMatch(reviewed.text, /USD 57\.75|Internal rate sheet/)
+  const printable = await h.request(`/api/larder/documents/quote/${order.id}`, { as: sales.cookie })
+  assert.equal(printable.status, 200)
+  const html = await printable.text()
+  assert.match(html, /Total \(CAD\)<\/th><td class="num">68\.05/)
+  assert.match(html, /Requested delivery/)
+  assert.doesNotMatch(html, /57\.75|Internal rate sheet/)
   const sent = await sales.run(commandType, { kind: 'quote', orderId: order.id, digest: reviewed.digest })
   assert.equal(sent.status, 'accepted')
-  assert.equal(sent.orderVersion, edited.version)
+  assert.equal(sent.orderVersion, priced.version)
   assert.equal(sent.email, updated.email)
   const blockedDownload = await h.request(`/api/larder/attachments/${sent.document.id}`, { as: scoped.cookie })
   assert.equal(blockedDownload.status, 403)

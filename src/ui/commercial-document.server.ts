@@ -3,7 +3,7 @@ import { isDocumentColor } from '../larder/business'
 import { decimal, format, sum, times } from '../larder/decimal'
 import type { DocumentKind } from '../larder/document-kind'
 import type { Row, State } from '../larder/model'
-import { saleExtension } from '../larder/sales-money'
+import { quoteDocumentTerms } from '../larder/sales-money'
 import { day, qty, unitLabel } from './format'
 
 const escape = (value: string) => value.replace(/[&<>"']/g, char => `&#${char.charCodeAt(0)};`)
@@ -58,19 +58,23 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
   const css = `:root{--accent:${color}}${style}`
   const party = s.parties.find(p => p.id === (quote ? record.customerId : record.supplierId))
   const recipient = quote ? party?.name : record.supplierSnapshot?.name ?? party?.name
-  const currency = record.currency ?? 'USD'
+  const quoteTerms = quote ? quoteDocumentTerms(record) : undefined
+  const currency = quoteTerms?.currency ?? record.currency ?? 'USD'
   type Line = { itemId: string; quantity: string; unitPrice: string; expectedDate?: string; configuration?: { explanation?: string } }
-  const lines = (record.lines as Line[]).map(line => {
+  const lines = (record.lines as Line[]).map((line, index) => {
     const item = s.items.find(i => i.id === line.itemId), quantity = decimal(line.quantity)
-    const amount = quote && currency !== 'USD' ? saleExtension(quantity, line.unitPrice) : times(quantity, decimal(line.unitPrice))
-    return { ...line, item, amount }
+    const quoted = quoteTerms?.lines[index]
+    const amount = quoted?.amount ?? times(quantity, decimal(line.unitPrice))
+    return { ...line, item, amount, unitPrice: quoted?.unitPrice ?? line.unitPrice, discount: quoted?.discount ?? null }
   })
-  const total = quote ? format(sum(lines.map(line => line.amount))) : record.exposure ?? format(sum(lines.map(line => line.amount)))
+  const total = quoteTerms?.total ?? record.exposure ?? format(sum(lines.map(line => line.amount)))
   const fact = (label: string, value: string) => `<div><dt>${label}</dt><dd class="address">${escape(value)}</dd></div>`
   const partnerRef = quote ? record.customerReference : record.supplierReference
   const details = [
     fact(quote ? 'Customer' : 'Supplier', recipient ?? '—'),
-    fact(quote ? 'Promised date' : 'Expected delivery', day(quote ? record.promiseDate : record.expectedDate)),
+    fact(quoteTerms?.reviewed ? 'Requested delivery' : quote ? 'Promised date' : 'Expected delivery', day(quote ? record.promiseDate : record.expectedDate)),
+    ...(quoteTerms?.validUntil ? [fact('Valid through', day(quoteTerms.validUntil))] : []),
+    ...(quoteTerms?.paymentTerms ? [fact('Payment terms', quoteTerms.paymentTerms)] : []),
     ...(partnerRef ? [fact(quote ? 'Customer reference' : 'Supplier reference', partnerRef)] : []),
     ...(quote && record.billingAddress ? [fact('Bill to', record.billingAddress)] : []),
     ...(quote && record.shippingAddress ? [fact('Ship to', record.shippingAddress)] : []),
@@ -81,8 +85,12 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
     ${quote && line.configuration?.explanation ? `<small>${escape(line.configuration.explanation)}</small>` : ''}
     ${!quote ? `<small>Due ${escape(day(line.expectedDate ?? record.expectedDate))}</small>` : ''}</th>
     <td class="num">${escape(qty(line.quantity))} <small>${escape(unitLabel(line.item?.baseUnit))}</small></td>
-    <td class="num">${escape(exactMoney(line.unitPrice))}</td><td class="num">${escape(exactMoney(format(line.amount)))}</td>
+    <td class="num">${escape(exactMoney(line.unitPrice))}</td>
+    ${line.discount !== null ? `<td class="num">${escape(exactMoney(line.discount))}</td>` : ''}
+    <td class="num">${escape(exactMoney(format(line.amount)))}</td>
   </tr>`).join('')
+  const subtotalColumns = quoteTerms?.reviewed ? 4 : 3
+  const freight = quoteTerms?.freight === undefined ? '' : `<tr><th scope="row" colspan="${subtotalColumns}">Freight</th><td class="num">${escape(exactMoney(quoteTerms.freight))}</td></tr>`
   const [styleHash, scriptHash] = await Promise.all([cspHash(css), cspHash(printScript)])
 
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -93,8 +101,8 @@ export async function commercialDocument(s: State, kind: DocumentKind, record: R
     ${profile?.legalName && profile.legalName !== company ? `<p>${escape(profile.legalName)}</p>` : ''}
     ${profile?.billingAddress ? `<address>${escape(addressText(profile.billingAddress))}</address>` : `<p class="setup-hint">Company name and address can be set in ${owner ? '<a href="/app#settings">US business settings</a>' : 'US business settings'}.</p>`}
     </header><dl class="facts">${details}</dl>
-    <table aria-label="Document line items"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Unit price</th><th scope="col" class="num">Amount</th></tr></thead>
-    <tbody>${body}</tbody><tfoot><tr><th scope="row" colspan="3">Total (${escape(currency)})</th><td class="num">${escape(exactMoney(total))}</td></tr></tfoot></table>
+    <table aria-label="Document line items"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Unit price</th>${quoteTerms?.reviewed ? '<th scope="col" class="num">Discount</th>' : ''}<th scope="col" class="num">Amount</th></tr></thead>
+    <tbody>${body}</tbody><tfoot>${freight}<tr><th scope="row" colspan="${subtotalColumns}">Total (${escape(currency)})</th><td class="num">${escape(exactMoney(total))}</td></tr></tfoot></table>
     </main><script>${printScript}</script></body></html>`, { headers: {
     'content-type': 'text/html; charset=utf-8',
     'cache-control': 'no-store, no-transform',

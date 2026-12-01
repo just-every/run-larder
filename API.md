@@ -618,6 +618,11 @@ Unrestricted sales staff can send open quotes and unrestricted buyers can send
 approved open POs. Sending leaves order, stock and supplier confirmation status
 unchanged. A changed document or recipient requires a fresh review.
 
+When a costed review is active, the printable quote and email use its
+customer currency, prices, discounts, freight, validity and payment terms.
+The delivery date remains a request until a sales commitment is recorded.
+An expired costed quote needs a fresh review before sending.
+
 Use `party.email {partyId, version, email}` to correct the saved address in
 Settings → Items, contacts and locations. Owners and managers can update any
 active contact. Sales staff and buyers can update their respective contacts.

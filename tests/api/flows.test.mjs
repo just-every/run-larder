@@ -2953,6 +2953,9 @@ test('DEMAND-001 sales books the reviewed full-batch ship date once and stale st
   const now = '2026-11-23T00:00:00.000Z'
   const h = await installation({ now }); t.after(() => h.close())
   const sales = await h.person('booking-sales@example.test', 'sales')
+  const limitedSales = await h.person('booking-limited-sales@example.test', 'sales')
+  const limited = await h.command('role.custom', { name: 'Sales without work release', base: 'sales', removedDoors: ['wo.release'] })
+  await h.command('role.assign', { operatorId: limitedSales.id, customRoleId: limited.id })
   const operator = await h.person('booking-operator@example.test', 'operator')
   const raw = await h.command('item.save', { sku: 'QUOTE-RAW', name: 'Unfinished blank', kind: 'buy', baseUnit: 'each' })
   const made = await h.command('item.save', { sku: 'QUOTE-MADE', name: 'Milled blank', kind: 'make', baseUnit: 'each' })
@@ -2979,6 +2982,9 @@ test('DEMAND-001 sales books the reviewed full-batch ship date once and stale st
   const selected = later(prepared)
   assert.equal(selected.bookingBlock, null)
   await operator.run('so.confirm', confirm(prepared, selected), { error: 'FORBIDDEN' })
+  const beforeRestricted = await snapshot()
+  await limitedSales.run('so.confirm', confirm(prepared, selected), { error: 'FORBIDDEN' })
+  assert.deepEqual(await snapshot(), beforeRestricted)
   await sales.run('so.confirm', { ...confirm(prepared, selected), shipDate: '2026-11-23' }, { error: 'INPUT' })
   await sales.run('so.confirm', confirm(prepared, { id: 'immediate' }), { error: 'QUOTE_BOOKING' })
 

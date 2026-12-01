@@ -166,6 +166,8 @@ const checkKatanaCSVPreviewPreservesInventoryPublishesCent = ['MOVE-001 Katana C
   assert.equal(report.files.length, files.length)
   assert.deepEqual(Object.fromEntries(report.files.map(f => [f.name, f.sha256])), Object.fromEntries(files.map(f => [f.name, createHash('sha256').update(f.content).digest('hex')])))
   assert.ok(report.files.every(f => !('content' in f)))
+  const agentBatch = (await h.state(agent.cookie)).imports.find(b => b.id === preview.id)
+  assert.deepEqual(agentBatch.files, report.files)
   assert.deepEqual([report.valuation.source.totalUsd, report.valuation.larder.totalUsd, report.valuation.differenceUsd, report.valuation.matched], ['74.08', '74.08', '0.00', true])
   assert.equal(report.valuation.lots.length, 4)
   const untouched = await h.state()
