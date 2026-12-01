@@ -50,7 +50,7 @@ export function tools(env: Bindings): ToolDefinition[] {
     { name:'larder.quality.investigate',title:'Investigate a failed lot inspection',
       description:'Draft affected lots and customer shipments with measured samples, lot certificate citations and repeated defects. Find inspection IDs in the manufacturing snapshot.',
       scope:'manufacturing:read',readOnly:true,inputSchema:object({inspectionId:string},['inspectionId']),outputSchema:output,
-      classes:['standard'],clauses:['AGENT-008','SURFACE-006'],classify:standard,untrusted:true,
+      classes:['standard'],clauses:['AGENT-008'],classify:standard,untrusted:true,
       async run(args,ctx) {
         const actor = await nativeActor(env, ctx.person)
         try {

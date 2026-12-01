@@ -206,8 +206,7 @@
         "standard"
       ],
       "clauses": [
-        "AGENT-008",
-        "SURFACE-006"
+        "AGENT-008"
       ]
     },
     {

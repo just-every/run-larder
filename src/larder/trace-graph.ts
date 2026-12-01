@@ -32,7 +32,12 @@ export function traceGraph(s: State) {
       })
     }
   }
+  // Partial backfills still need the job-level fallback for unallocated
+  // outputs. A batch with exact evidence must never also inherit every issue.
+  const allocatedOutputs = new Set(s.workOrders.flatMap(w => (w.outputs ?? [])
+    .filter((o: Row) => o.allocations && o.movementId).map((o: Row) => o.movementId)))
   for (const m of s.movements.filter(m => !m.reversesId)) {
+    if (m.kind === 'output' && allocatedOutputs.has(m.id)) continue
     const data = { ...measure(m.itemId, format(m.quantity < 0n ? -m.quantity : m.quantity)), netQuantity: format(effective(m) < 0n ? -effective(m) : effective(m)), date: m.createdAt, movementId: m.id, ...document(m.documentKind, m.documentId) }
     if (m.documentKind === 'workOrders' && s.workOrders.find(w => w.id === m.documentId)?.traceAllocationVersion && ['issue', 'output'].includes(m.kind)) continue
     if ((m.documentKind === 'workOrders' && ['issue', 'output'].includes(m.kind)) || m.documentKind === 'reworkOrders') {

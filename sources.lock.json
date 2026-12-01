@@ -185,7 +185,7 @@
       "executable": false
     },
     "agent-surface.json": {
-      "sha256": "037ee1f5d79af39edf8708ceba174c5fa2758d16f1c7c7c6e704095f9f609add",
+      "sha256": "1b43ba45e79b6bbbbf25f2a12f9b12c0a12073d7242b192773fc629596d83b8c",
       "executable": false
     },
     "AGENTS.consumer.md": {
@@ -293,7 +293,7 @@
       "executable": false
     },
     "docs/verify.md": {
-      "sha256": "fdaf294ccdfe8ffa0c5c9b3fd252a09116df6e2e0d1c52d23469207283adf7d6",
+      "sha256": "d0f93c33935a86ed0eff9bb5c92146b4560c54dc38d7a18e3f79d7fe9c2971c4",
       "executable": false
     },
     "edition.json": {
@@ -1597,7 +1597,7 @@
       "executable": false
     },
     "src/agent-door/tools.ts": {
-      "sha256": "1e0abf6c2ab736e74b5aa223d4d9a4def7257e3f012244dcd05292e26ccd854b",
+      "sha256": "3188af73a3efde58e3c4a7526b9c2391716708fefb2eeda65af145a73983d164",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -2405,7 +2405,7 @@
       "executable": false
     },
     "src/larder/trace-graph.ts": {
-      "sha256": "3b22db0256eb72cbcb700bee84d07afe554d863ae26d19730edb89b0cadae75a",
+      "sha256": "bfcaa2a2ad3208f07f93f1018a3d1a59152570037c475e02f861c52653e63e45",
       "executable": false
     },
     "src/larder/trace.ts": {
@@ -5269,7 +5269,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "bc7537bc4f1473f6130163868a3520102835e131e5337531be265a964aef39ba",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5313,7 +5313,7 @@
       "executable": false
     },
     "tests/api/quality-investigation.test.mjs": {
-      "sha256": "1979e66bc110c52c6bb0b7fa0cf808d73c7808fcca328b9429b26aa424a3ff30",
+      "sha256": "6eabf206b58f2e769d0c246acea834a3d9e6e284176c97ccd4240da7b643befb",
       "executable": false
     },
     "tests/api/quality.test.mjs": {

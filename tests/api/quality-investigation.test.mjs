@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { installation } from './harness.mjs'
 import { failedIngredient } from './quality-investigation-fixture.mjs'
+
+const path = id => `/api/larder/quality/inspections/${id}/investigation`
 
 test('AGENT-008 a failed ingredient investigation cites both affected shipments and leaves stock and shipments unchanged', async t => {
   const h = await installation(); t.after(() => h.close())
@@ -11,7 +14,6 @@ test('AGENT-008 a failed ingredient investigation cites both affected shipments 
   const viewer = await h.person('viewer@example.test', 'viewer')
   await h.command('member.scope', { operatorId: scoped.id, locations: [f.inputBin.id], reason: 'Incoming quality only' })
   const before = await h.invariant()
-  const path = id => `/api/larder/quality/inspections/${id}/investigation`
   const response = await h.request(path(f.failed.id), { as: quality.cookie })
   assert.equal(response.status, 200)
   const draft = await response.json()
@@ -42,4 +44,37 @@ test('AGENT-008 a failed ingredient investigation cites both affected shipments 
   assert.equal((await h.request(path(f.failed.id), { as: '' })).status, 401)
   assert.equal((await (await h.request(path(f.passing.id), { as: quality.cookie })).json()).error.code, 'INPUT')
   assert.deepEqual(await h.invariant(), before)
+
+  const separate = await installation(); t.after(() => separate.close())
+  assert.equal((await separate.request(path(f.failed.id), { as: quality.cookie })).status, 401)
+  assert.equal((await (await separate.request(path(f.failed.id))).json()).error.code, 'NOT_FOUND')
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await separate.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restored.status, 200, await restored.text())
+  assert.deepEqual(await (await separate.request(path(f.failed.id))).json(), { ...draft, asOfVersion: (await separate.state()).version })
+  const file = draft.inspection.evidence[0]
+  assert.equal(await (await separate.request(`/api/larder/attachments/${file.id}`)).text(), 'failed-samples.txt')
+})
+
+test('AGENT-008 partially backfilled work keeps unrelated exact batches out of a legacy investigation', async t => {
+  const source = await installation(); t.after(() => source.close())
+  const f = await failedIngredient(source.command, source.state)
+  const archive = await (await source.request('/api/larder/archive')).json()
+  const work = archive.records.workOrders.find(w => w.id === f.affected.documentId)
+  const historical = work.outputs.find(batch => batch.lotId === f.affected.id)
+  delete historical.allocations
+  delete work.traceAllocationVersion
+  const { exportedAt, checksum, ledger, ...content } = archive
+  const canonical = v => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v
+  archive.checksum = createHash('sha256').update(JSON.stringify(canonical(content))).digest('hex')
+
+  const restored = await installation(); t.after(() => restored.close())
+  const restore = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restore.status, 200, await restore.text())
+  const result = await restored.request(path(f.failed.id))
+  assert.equal(result.status, 200)
+  const draft = await result.json()
+  assert.deepEqual(draft.lots.map(lot => lot.id).sort(), [f.sourceId, f.affected.id].sort())
+  assert.deepEqual(draft.shipments.map(shipment => shipment.id).sort(), f.shipments.map(shipment => shipment.id).sort())
+  assert.ok(draft.genealogy.some(link => link.kind === 'output' && link.allocationBasis === 'job'))
 })
