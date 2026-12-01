@@ -383,6 +383,11 @@ The state API returns `forecasts`, retained `productionPlans` and the current `m
 
 ## Catalog bulk edits (ENG-007)
 
+`item.save` accepts optional `category` text up to 200 characters. The normal
+item form and list use this field, and the app's top-bar search matches it from
+the items visible to the current user. The active catalog CSV exports the same
+value in `category`, regardless of the label the installation displays.
+
 Owner/manager/buyer/production/engineer download `GET /api/larder/catalog.csv`, and prepare `catalog.bulkPreview` with `{file:{name,content}}`. The CSV contains stable `larder_id`, `location_id` and every editable item field, including variants, units/conversions, prices, category, price-list membership, barcode, tracking, preferred supplier terms and per-location reorder/safety/min/max/bin/lead settings. Supplier prices remain per their stated `purchase_unit`. Locations serve as bins. Archived items are excluded from the active export; a retained ID can still be edited explicitly.
 
 Blank cells leave stored values unchanged. `#CLEAR` removes an optional text, JSON or location setting; a leading backslash escapes literal `#CLEAR` (add one backslash before an existing run). Required identifiers and numeric values need explicit values; `0` and `false` are edits. Every nonempty exported text cell carries one reversible leading apostrophe for safe spreadsheet handling, including leading-zero and formula-like identifiers. Import removes exactly that one prefix. Keep it when editing downloaded files; double an intended literal leading apostrophe. Rows without Larder IDs create one item grouped by SKU, with one row per location. Unknown supplied IDs never create records. Global values on repeated location rows must agree, and each invalid row excludes the entire item group.

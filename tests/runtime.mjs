@@ -36,7 +36,16 @@ try {
   const document = await fetch(origin)
   assert.equal(document.status, 200)
   const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url)))
-  assert.ok((await document.text()).includes(branding.name))
+  const lobby = await document.text()
+  assert.ok(lobby.includes(branding.name))
+  assert.ok(lobby.includes('href="/installation-theme.css"'))
+  const theme = await fetch(`${origin}/installation-theme.css`)
+  assert.equal(theme.status, 200)
+  assert.match(theme.headers.get('content-type'), /^text\/css/)
+  assert.ok((await theme.text()).includes(`--rer-accent:${branding.primaryColor}`))
+  const themeHead = await fetch(`${origin}/installation-theme.css`, { method: 'HEAD' })
+  assert.equal(themeHead.status, 200)
+  assert.equal(await themeHead.text(), '')
   for (const path of ['/missing', '/health/extra', '/api', '/api/missing']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path)
   }

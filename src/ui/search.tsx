@@ -1,5 +1,6 @@
-// Find a record by order, SKU or lot from the top bar: the loaded records only, no server search.
+// Search only the records already loaded for the current user.
 import { useId, useState } from 'react'
+import { installationBrand } from '../installation-brand'
 import { itemName, partyName, rows, type LarderState } from './api'
 import { Icon } from './icons'
 import { contactCategoryLabel, customization } from '../larder/customization'
@@ -16,7 +17,10 @@ function hits(s: LarderState, query: string): Hit[] {
     ...rows(s, 'salesOrders').filter(o => has(o.reference, o.customerReference, partyName(s, o.customerId))).map(o => ({ href: `#orders/${o.id}`, label: o.reference, detail: `Sales order · ${partyName(s, o.customerId)}` })),
     ...rows(s, 'workOrders').filter(w => has(w.reference, itemName(s, w.itemId))).map(w => ({ href: `#make/wo/${w.id}`, label: w.reference, detail: `Work order · ${itemName(s, w.itemId)}` })),
     ...rows(s, 'purchaseOrders').filter(p => has(p.reference, p.supplierReference, partyName(s, p.supplierId))).map(p => ({ href: `#make/po/${p.id}`, label: p.reference, detail: `Purchase order · ${partyName(s, p.supplierId)}` })),
-    ...rows(s, 'items').filter(i => has(i.sku, i.name)).map(i => ({ href: '#stock', label: i.sku, detail: `Item · ${itemName(s, i.id)}` })),
+    ...rows(s, 'items').filter(i => has(i.sku, i.name, i.category)).map(i => ({
+      href: has(i.category) ? '#settings/setup' : '#stock', label: i.sku,
+      detail: ['Item', i.name, i.category].filter(Boolean).join(' · '),
+    })),
     ...rows(s, 'lots').filter(l => has(l.code)).map(l => ({ href: '#stock', label: l.code, detail: `Lot · ${itemName(s, l.itemId)}` })),
     ...categorizedContacts.map(p => ({ href: '#settings/setup', label: p.name, detail: `${customization.contactCategory?.label ?? 'Contact category'} · ${contactCategoryLabel(p.contactCategory)}` })),
   ].slice(0, 8)
@@ -27,6 +31,7 @@ export function Search({ s }: { s: LarderState }) {
   const categoryLabel = customization.contactCategory?.label
   const label = categoryLabel ? `Search order, SKU, lot, ${categoryLabel.toLowerCase()}` : 'Search order, SKU, lot'
   const open = (href: string) => { window.location.hash = href.slice(1); setQuery('') }
+  const label = `Search order, SKU, ${installationBrand.categoryLabel.toLowerCase()}, lot`
   return <div className="search" role="search">
     <label><Icon name="search" /><input type="search" value={query} placeholder={`${label}…`} aria-label={label} aria-controls={list} aria-expanded={found.length > 0}
       onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && found[0]) open(found[0].href); if (e.key === 'Escape') setQuery('') }} /></label>

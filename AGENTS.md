@@ -31,6 +31,11 @@ rer dev
 Without `rer` on PATH, install it once with `npx -y @runeditrun/rer cli install`
 or the installer script: `curl -fsSL https://runeditrun.com/install.sh | sh`.
 For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installing.
+If automatic Node or pnpm acquisition fails, use the exact pins on PATH as
+shown in [RUN-LOCALLY.md](RUN-LOCALLY.md#when-pinned-tool-downloads-fail), then
+retry `rer dev` from the same checkout.
+If Linux container setup claims the owner but fails at cleanup, see the
+[process reaping workaround](RUN-LOCALLY.md#linux-containers-without-a-reaping-init).
 
 ## Run it locally
 
@@ -111,6 +116,7 @@ flags, private state, deployment inputs and remote limitations.
 Start with [ADAPT.md](ADAPT.md) for the installed brand, contact category and
 purchase receiving default. Larder's product domain is in `src/larder/` and
 the installed app is in `src/ui/`.
+Use [ADAPTING.md](ADAPTING.md) for catalog fields, owner settings and the Brightpath Physio example.
 
 When adding private HTTP routes or Start functions, reuse native sessions and
 enforce authorization in every server function handler, including direct
@@ -152,6 +158,11 @@ Lander-Regenerate: node src/base/contract-docs.mjs write
 Lander-Regenerate: node scripts/edition-authoring/cli.mjs lock
 
 Run `node src/base/contract-docs.mjs check` before locking.
+
+For an intentional edit to a file listed in `base-copies.json`, run
+`node scripts/edition-authoring/cli.mjs adapt-base <file>` and stage the
+updated record. `node scripts/edition-authoring/cli.mjs verify-base --offline`
+checks local bytes and modes against the record without contacting Base.
 
 After the final source, test or documentation edit, stage the intended files, run
 `node scripts/edition-authoring/cli.mjs lock`, stage sources.lock.json and run

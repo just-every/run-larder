@@ -1,7 +1,6 @@
-# Foundation setup adapter
+# Larder setup adapter
 
-For Larder's Odoo move-in, sign in as the owner and open **Settings → Move in
-from Odoo** on the destination app:
+For Larder's move-in workflows, sign in as the owner and open **Settings → Move in** on the destination app:
 
 ```text
 /app#settings/move-in
@@ -23,7 +22,7 @@ It is not a separate first-party setup command.
 
 ## Edition-owned inputs
 
-The foundation edition owns:
+The Larder edition owns:
 
 - `rer-setup.json`, the single source of setup fields, groups, defaults,
   managed secrets and ordered setup steps;
@@ -31,14 +30,17 @@ The foundation edition owns:
   migration, start, health, owner, sign-in, deployment and portability behavior;
 - `scripts/installer/ui/seed.mjs` and its background artwork, which describe
   the product presentation for setup surfaces;
-- `src/branding.json`, which stores the app's name, color and optional Today
-  heading. See [ADAPT.md](ADAPT.md) for the installed surfaces and an example.
+- `src/branding.json`, which stores the installed name, accent color and optional
+  Today heading, Stock introduction and catalog category label.
 
-The current manifest collects `APP_NAME`, `PRIMARY_COLOR`, `OWNER_EMAIL`,
-`SESSION_SECRET` and `SETUP_TOKEN`. The owner email is required; the local CLI
-may prompt for it or accept the documented owner-email flag. Managed secrets
-are kept private. The branding hook writes application values before the real
-build; the owner-claim step uses the declared owner and setup-token fields.
+The Larder setup manifest declares the exact fields and their defaults. The
+local CLI may prompt for the required owner email or accept the documented
+owner-email flag. Managed secrets are kept private. The branding hook applies
+`APP_NAME` and `PRIMARY_COLOR` before the real build, preserving checkout
+wording. The owner-claim step uses the declared owner and setup-token fields.
+When changing `rer-setup.json` itself, update `setup.sha256` in
+`rer-project.json` from `sha256sum rer-setup.json`, then run
+`pnpm exec rer check --profile first-party`.
 Keep setup defaults factual and do not infer owner identity or credentials.
 
 The adapter exports `install` and `commandAdapter`. The command adapter points

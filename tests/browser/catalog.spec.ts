@@ -19,6 +19,42 @@ async function shots(page: Page, stage: string, region: ReturnType<Page['locator
   for (const width of [1440, 390]) { await page.setViewportSize({ width, height: 1000 }); await region.screenshot({ path: join(process.env.LARDER_SCREENSHOTS, `${width}-ENG-007-${stage}.png`) }) }
 }
 
+test('item category survives create, list, search and catalog export', async ({ page }) => {
+  if (!process.env.LARDER_OPEN) throw new Error('Private local owner entry required.')
+  await page.goto(process.env.LARDER_OPEN)
+  await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+  if (new URL(page.url()).pathname === '/setup') {
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
+    await page.waitForURL(u => u.pathname === '/app')
+  }
+  await page.goto(origin + '/app#settings/setup')
+  await settled(page)
+
+  const sku = `TAPE-${crypto.randomUUID().slice(0, 6)}`
+  const category = `Consumables ${sku.slice(5)}`
+  const items = page.getByRole('heading', { name: 'Items', exact: true }).locator('../..')
+  await items.getByLabel('SKU', { exact: true }).fill(sku)
+  await items.getByLabel('Name', { exact: true }).fill('Packing tape')
+  await items.getByLabel('Category', { exact: true }).fill(category)
+  await items.getByLabel('Made or bought').selectOption('buy')
+  await items.getByLabel('Base unit').fill('roll')
+  await items.getByRole('button', { name: 'Add item', exact: true }).click()
+  await expect(items.getByRole('row').filter({ hasText: sku })).toContainText(category)
+
+  await page.goto(origin + '/app#stock')
+  await page.getByRole('searchbox').fill(category.toLowerCase())
+  const hit = page.getByRole('link', { name: new RegExp(sku) })
+  await expect(hit).toContainText(category)
+  await hit.click()
+  await expect(items.getByRole('row').filter({ hasText: sku })).toContainText(category)
+
+  const download = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Download active catalog CSV' }).click()
+  const [header, ...records] = readCsv(await readFile((await (await download).path())!, 'utf8'))
+  expect(records.find(record => record[header.indexOf('sku')] === sku)?.[header.indexOf('category')]).toBe(category)
+})
+
 test('ENG-007 real catalog export/edit/preview/approve/re-export with two locations, errors, preserved history and stale refusal at 1440/390', async ({ page }) => {
   if (!process.env.LARDER_OPEN) throw new Error('Private local owner entry required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))

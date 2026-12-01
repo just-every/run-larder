@@ -9,6 +9,60 @@ the exact pnpm version declared in `package.json` when it is missing, using
 `$HOME/.rer/pnpm`; no global pnpm installation or sudo is needed.
 Package-mode seeds pin an exact `@runeditrun/rer` devDependency. The checkout's `OPERATIONS.json` argv and `package.json` aliases select the version that `rer VERB` runs.
 
+## When pinned tool downloads fail
+
+A shell that can reach the npm registry may still be unable to reach the
+Node or pnpm download service used by `rer`. If `rer dev` reports a fetch
+failure, install the versions in `package.json` into user-owned directories and
+put them on PATH before retrying. These commands use the current Larder pins:
+
+```sh
+npm install --prefix "$HOME/.rer/node/manual-22.20.0" --no-save node@22.20.0
+npm install --prefix "$HOME/.rer/pnpm/manual-10.12.4" --no-save pnpm@10.12.4
+export PATH="$HOME/.local/bin:$HOME/.rer/node/manual-22.20.0/node_modules/.bin:$HOME/.rer/pnpm/manual-10.12.4/node_modules/.bin:$PATH"
+node --version
+pnpm --version
+rer dev
+```
+
+The PATH applies to child processes too, including the setup that `rer dev`
+starts. Use it in the shell that runs the tests and verification.
+
+## Linux containers without a reaping init
+
+If first launch reaches owner claim and then reports `Your application is
+running locally failed (Error).`, a container init that leaves exited Worker
+children as zombies can prevent the temporary setup server from cleaning up.
+Check `ps -eo ppid,stat,comm` for exited `workerd` or `esbuild` processes with
+parent 1 and a `Z` status. Retry the same checkout under the bundled Linux
+subreaper. The saved owner and data are reused.
+
+```sh
+python3 scripts/reap-command.py rer dev --foreground
+```
+
+Stop with Ctrl-C or `rer dev --stop` in a second shell. If setup inside the
+browser runner or `rer verify` encounters the same cleanup failure, wrap that
+command with `python3 scripts/reap-command.py` too.
+
+## Browser verification
+
+After stopping `rer dev`, run the relevant browser spec through the real local
+setup harness. Keep screenshots and evidence outside the checkout.
+
+```sh
+pnpm exec playwright install chromium
+node tests/browser/run.mjs catalog.spec.ts
+```
+
+With a compatible Chromium already installed, set `LARDER_CHROMIUM_PATH` to its
+executable path for `tests/browser/run.mjs` instead. For example, on a Linux
+machine with Chromium in `/usr/bin`:
+
+```sh
+LARDER_CHROMIUM_PATH=/usr/bin/chromium node tests/browser/run.mjs catalog.spec.ts
+```
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs

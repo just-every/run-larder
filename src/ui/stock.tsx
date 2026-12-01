@@ -1,5 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { WarehouseLogistics } from './warehouse-logistics'
+import { installationBrand } from '../installation-brand'
 import { LotTrace } from './lot-trace'
 import { SerialNumbers } from './serials'
 import { ScanPanel } from './scan'
@@ -28,7 +29,7 @@ export function Stock({ larder }: { larder: Larder }) {
   const lots = rows(s, 'lots').filter(l => Object.hasOwn(s.printDocuments?.lot ?? {}, l.id))
   const [labelLotId, setLabelLotId] = useState('')
   return <div className="page">
-    <header className="page-head"><p className="eyebrow">Stock</p><h1>Stock on hand</h1><p className="meta">Every quantity is the sum of its recorded movements. Reserved stock cannot be moved or sold twice.</p></header>
+    <header className="page-head"><p className="eyebrow">Stock</p><h1>Stock on hand</h1><p className="meta">{installationBrand.stockIntro}</p></header>
     <WarehouseLogistics larder={larder} />
     <LotTrace larder={larder} />
     <SerialNumbers larder={larder} />

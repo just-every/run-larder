@@ -3,7 +3,12 @@ import { ink } from './base/theme-frame'
 import branding from './branding.json'
 import { identity } from './identity'
 
-export const installationBrand: { name: string; primaryColor: string; todayHeading?: string } = branding
+const config: { name: string; primaryColor: string; todayHeading?: string; stockIntro?: string; categoryLabel?: string } = branding
+export const installationBrand = {
+  ...config,
+  stockIntro: config.stockIntro ?? 'Every quantity is the sum of its recorded movements. Reserved stock cannot be moved or sold twice.',
+  categoryLabel: config.categoryLabel ?? 'Category',
+}
 export const installationTheme = '/installation-theme.css'
 
 export const installedIdentity: EditionIdentity = {
