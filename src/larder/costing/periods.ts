@@ -82,7 +82,7 @@ function reviewPeriod(s: State, { month, from, through }: ReturnType<typeof mont
       landed.inventory += stock
       landed.wip += wip
       if (postedOn >= from) landed.cogs += signed(line.cogs)
-      const posted = receiptCosts.get(line.movementId) ?? { poId: po.id, reference: po.reference, amount: 0n, stock: 0n, wip: 0n, amounts: [] }
+      const posted = receiptCosts.get(line.movementId) ?? { poId: po.id, reference: po.reference, amount: 0n, stock: 0n, wip: 0n, amounts: new Array<bigint>() }
       posted.amount += amount
       posted.stock += stock
       posted.wip += wip

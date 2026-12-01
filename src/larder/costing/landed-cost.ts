@@ -16,7 +16,7 @@ export function receiptCostDestinations(s: State, receipt: Movement, through: st
       if (!work || work.closedAt?.slice(0, 10) <= through ||
         work.outputs?.some((o: { at: string }) => o.at.slice(0, 10) <= through) ||
         s.workTransfers.some(t => t.createdAt.slice(0, 10) <= through &&
-          t.sourceVersions.some((source: { id: string }) => source.id === work.id))) return null
+          t.sourceVersions?.some((source: { id: string }) => source.id === work.id))) return null
       wip -= m.quantity
     } else return null
   }

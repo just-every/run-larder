@@ -1913,7 +1913,7 @@
       "executable": false
     },
     "src/larder/costing/landed-cost.ts": {
-      "sha256": "75a2a8b7354716d9ed1698d86537a7acde908d33298ba4c283001361fdcad4be",
+      "sha256": "f9af64b4daf0b542ebe3ec46b50a305bfb0ed3c5f37cd5b0e7491fc769f6067f",
       "executable": false
     },
     "src/larder/costing/margins.ts": {
@@ -1929,7 +1929,7 @@
       "executable": false
     },
     "src/larder/costing/periods.ts": {
-      "sha256": "c5906abf3940c68c129e3d76b9f05b19f10ddffbf54bf2a897ea294a71d65a81",
+      "sha256": "8d707663709100d8b66b675528fccf287af398ca7af26976b42130c2d455cefe",
       "executable": false
     },
     "src/larder/costing/valuation.ts": {
