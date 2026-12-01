@@ -19,7 +19,7 @@ export const actions: Record<string, string> = {
   'wo.reserve': 'Reserved materials', 'wo.issue': 'Issued materials', 'wo.output': 'Recorded output', 'wo.close': 'Closed a work order',
   'handoff.prepare': 'Prepared a handoff batch', 'handoff.acknowledge': 'Recorded the accountant’s acknowledgement', 'exception.resolve': 'Resolved an exception',
   'proposal.prepare': 'Prepared a proposal', 'proposal.approve': 'Approved a proposal', 'proposal.reject': 'Declined a proposal', 'role.set': 'Set a role',
-  'import.preview': 'Previewed an Odoo move-in', 'import.commit': 'Committed an Odoo move-in', 'import.undo': 'Undid an Odoo move-in',
+  'import.preview': 'Previewed a move-in', 'import.commit': 'Committed a move-in', 'import.undo': 'Undid a move-in',
 }
 
 export function Activity({ larder }: { larder: Larder }) {

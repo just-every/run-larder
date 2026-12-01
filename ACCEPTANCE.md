@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1469,15 +1469,15 @@ Core · target · **missing** · Cites BASE-OPS-003, BASE-OPS-004, BASE-ROLE-001
 
 #### MOVE-001 — Katana move-in
 
-Core · target · **missing** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-1
+Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2, D-3, D-4, D-6, D-8 · Register R-1
 
 **Requirement.** Import Katana downloaded CSV/XLSX product/material/variant, recipe/BOM, stock and order tables plus authorized JSON API captures for locations, batches, manufacturing operations and open orders not covered by exports. Preserve source IDs, costs, BOM versions, lots, committed quantities and attachments; take recipe units from item cards, include archived records explicitly and reconcile recipes omitted by export eligibility rules. Unsupported fields are explicit exceptions.
 
 **Acceptance.**
 1. Preview real Katana XLSX/API captures, reconcile items/BOMs/lot balances and open sales/PO/MO quantities, approve cutover and run one migrated job to shipment; rerun without duplicating stock.
 
-**Evidence.** None.
-**Gap.** Katana move-in workflow and its acceptance journey are not implemented.
+**Evidence.** `tests/api/katana-move-in.test.mjs` — “MOVE-001 Katana CSV preview reconciles a costed opening, ships an open order and reimports without duplicates”; `tests/browser/katana-move-in.spec.ts` — “MOVE-001 owner reviews Katana row errors and stock value before committing”
+**Gap.** Local Katana CSV tables cover variant items, recipes, lot stock and open sales orders. Real XLSX/API captures, BOM versions, archived record import, open PO/MO state and a real-owner cutover remain open.
 
 #### MOVE-002 — MRPeasy move-in
 

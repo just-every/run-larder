@@ -180,7 +180,7 @@ provides no overtime, purchasing or customer-commitment authority.
 | `exception.escalate` | `{key, version, note, evidence?: [file]}` — records in-app escalation to the case's current escalation owner; never sends mail/chat | manager |
 | `proposal.prepare` | `{kind, summary, evidence: [string], assumptions?, plan}` — see below | any role but viewer |
 | `proposal.approve` / `proposal.reject` | `{proposalId, version, note?}` | by kind; never the preparer (the owner may), never an agent |
-| `import.preview` | `{label, files: [{name, model?, content}], opening?: {countedOn, valuationBasis, countedBy}}` | manager, agent |
+| `import.preview` | `{kit?: 'odoo' or 'katana', label, files: [{name, model?, content}], opening?: {countedOn, valuationBasis, countedBy}}`. The default is Odoo. See [MOVE-IN.md](MOVE-IN.md) for the Katana CSV shape. | manager, agent |
 | `import.commit` | `{importId, version, acceptRejected?: <number of rejected rows>}` | manager |
 | `import.undo` | `{importId, version, reason}` | manager |
 | `role.set` | `{operatorId, role: manager\|sales\|planner\|buyer\|engineer\|production\|operator\|warehouse\|quality\|accounts\|agent\|viewer}` | owner |

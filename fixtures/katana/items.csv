@@ -1,0 +1,4 @@
+Variant ID,SKU,Name,Unit of measure,Type,Average cost,Sales price,Archived,Category
+101,KAT-TRAY,Maple desk tray,pcs,Make,12.345,32.50,false,Desktop
+102,KAT-MAPLE,Maple blank,kg,Buy,4.20,,false,Lumber
+103,KAT-OLD,Retired tray,pcs,Make,9.2,25,true,Desktop

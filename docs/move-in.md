@@ -1,4 +1,4 @@
-# Move in from Odoo
+# Move in
 
 Preview your Odoo export, see every rejected row, commit what is right, and undo before you go live.
 
@@ -19,7 +19,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-On **More → Move in from Odoo**, give the move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
+On **Settings → Move in**, give the move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 
@@ -32,6 +32,25 @@ Confirmed sales orders arrive confirmed but unreserved, so reserve them when you
 ## 4. Undo before you go live
 
 **Undo move-in** removes everything the batch created. It is refused once live work depends on the batch: a reservation, a later stock movement, a changed record, or a handoff batch that already gave the moved-in stock to your accountant. Then correct with reversals and counts instead; see [Stock and counts](stock.md).
+
+## Katana CSV
+
+In **Settings → Move in**, choose **Katana**. Save the relevant Katana tables as UTF-8 CSV and use the names and column headings below. Combine product and material variants in the items table. The synthetic examples are in `fixtures/katana/` in the Larder source.
+
+| File | Required columns | Optional columns |
+| --- | --- | --- |
+| `items.csv` | Variant ID, SKU, Name, Unit of measure, Type, Average cost | Sales price, Archived |
+| `recipes.csv` | Recipe ID, Product variant ID, Ingredient variant ID, Quantity | |
+| `stock.csv` | Stock ID, Variant ID, Location ID, Location, Batch number, In stock, Unit cost | |
+| `sales-orders.csv` | Order ID, Order number, Customer ID, Customer, Delivery deadline, Status, Variant ID, Quantity, Delivered quantity, Price per unit | Customer reference |
+
+Use the same stable source IDs wherever rows refer to each other. A batch can refer to variants from an earlier Katana move-in. Use `Make` or `Buy` for Type and `true` or `false` for Archived. Repeat the recipe or order ID on every line of the same recipe or order. Recipes use the ingredient's item-card unit and quantity per one finished unit. Stock quantities and order prices use each variant's item-card unit. For stock rows, use a distinct stable Stock ID for each variant/location/batch and enter the source unit cost for that row.
+
+Use YYYY-MM-DD delivery deadlines and decimals with up to six significant fractional places. Use `Open`, `Not shipped`, `Partially shipped` or `Partially delivered` for open orders, with `0` delivered for untouched lines. Archived variants, delivered or cancelled orders, and zero on-hand rows appear under skipped rows. Open sales orders arrive confirmed with only their remaining quantities, ready for reservation in Larder.
+
+For stock, supply the count date, counter and valuation basis. Review rejected rows, unread columns and the stock-value difference before committing. The preview leaves business records and stock untouched. Commit posts accepted balances as opening movements and retains the source files and digests. Repeating the same files creates no duplicate items, recipes, stock or orders.
+
+This adapter covers the four CSV tables above. XLSX, provider API access, open purchase or manufacturing orders, and existing source reservations require separate migration work.
 
 ## Try it beside what you have
 
