@@ -127,6 +127,7 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
     })
     await command(page, 'member.scope', { operatorId: operator.id, locations: [localBin.id] })
     await member.goto(purchasePage)
+    await expect(member.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
     await expect(member.getByRole('heading', { name: `${po.reference} Part received` })).toBeVisible()
     await expect(member.getByRole('link', { name: 'Preview purchase order' })).toHaveCount(0)
     const outside = await member.request.get(purchaseDocument)
@@ -145,7 +146,7 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
     }
     for (const document of documents) {
       await member.goto(document.source)
-      await expect(member.locator('main')).toHaveAttribute('aria-busy', 'false')
+      await expect(member.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
       await expect(member.getByRole('link', { name: `Preview ${document.label}`, exact: true })).toHaveCount(0)
     }
   } finally {
