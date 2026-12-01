@@ -44,6 +44,12 @@ export async function monthEndWork(h) {
   await h.command('time.stop', { entryId: first.id })
   const januaryApproval = await approve(first, '2026-01-31T11:15:00.000Z')
 
+  const otherLocation = await h.command('location.save', { name: 'Separate location' })
+  await h.command('member.scope', { operatorId: accounts.id, locations: [otherLocation.id] })
+  const scopedReport = await (await h.request('/api/larder/costing/wip?' + january, { as: accounts.cookie })).json()
+  const scopedCsv = await (await h.request('/api/larder/costing/wip.csv?' + january, { as: accounts.cookie })).text()
+  await h.command('member.scope', { operatorId: accounts.id, locations: null })
+
   await h.advanceClock('2026-02-10T10:00:00.000Z')
   await h.command('capacity.rate', { laborId: calendar.id, version: rate.version, hourlyRate: '30', burdenRate: '8', reason: 'February rate' })
   const second = await h.command('time.start', { workOrderId: work.id, sequence: 1, phase: 'run' })
@@ -55,7 +61,7 @@ export async function monthEndWork(h) {
   })
   const pendingReport = await (await h.request('/api/larder/costing/wip?' + february, { as: accounts.cookie })).json()
   const februaryApproval = await approve(second, '2026-02-10T12:00:00.000Z')
-  return { accounts, work, issue, rate, januaryApproval, februaryApproval, approve, pendingReport }
+  return { accounts, work, issue, rate, januaryApproval, februaryApproval, approve, pendingReport, scopedReport, scopedCsv }
 }
 
 export function wipCsvSection(csv, section) {

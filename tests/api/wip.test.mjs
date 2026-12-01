@@ -209,13 +209,16 @@ test('WIP partial batches conserve the source movement micro-dollar rounding res
 
 test('COST-002 accounts reconciles a partial job across month-end with approved retained-rate labor and matching CSV', async t => {
   const h = await installation({ now: wipStart }); t.after(() => h.close())
-  const { accounts, work, issue, rate, januaryApproval, februaryApproval, approve, pendingReport } = await monthEndWork(h)
+  const { accounts, work, issue, rate, januaryApproval, februaryApproval, approve, pendingReport, scopedReport, scopedCsv } = await monthEndWork(h)
   const report = async query => {
     const res = await h.request('/api/larder/costing/wip?' + query + '&workOrderId=' + work.id, { as: accounts.cookie })
     assert.equal(res.status, 200)
     return res.json()
   }
   const jan = await report(january), feb = await report(february)
+  assert.equal(scopedReport.totals.additionsCost, 'restricted (includes other locations)')
+  assert.deepEqual(scopedReport.transactions, [])
+  assert.deepEqual(wipCsvSection(scopedCsv, 'transactions'), [])
   assert.equal(jan.totals.closingCost, '45')
   assert.equal(feb.totals.openingCost, jan.totals.closingCost)
   assert.equal(pendingReport.totals.additionsCost, '0')

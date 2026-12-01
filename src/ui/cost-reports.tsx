@@ -2,7 +2,7 @@ import './styles/costing.css'
 import { VarianceExplanations } from './variance-explanations'
 // Uses Larder's existing cards, forms and responsive table; monetary reports
 // stay behind their own live API permission check, never computed in a browser.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { byId, can, itemName, locationName, personName, rows, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Choose, Details, Empty, Field, Form, fileBase64, options, text, Table } from './controls'
@@ -91,7 +91,8 @@ function WipTransactions({ transactions, s }: { transactions: Rec[]; s: LarderSt
 function WorkInProgress({ data, s }: { data: Rec; s: LarderState }) {
   const head = wipColumns.map(([, label]) => label)
   return <>
-    <Card title="WIP roll-forward">
+    <Card title="WIP roll-forward" className="wip-roll-forward">
+      <p>{day(data.filters.from)} through {day(data.filters.to)} (UTC)</p>
       <Table head={head} numeric={[0, 1, 2, 3, 4]}>
         <tr>{wipColumns.map(([key]) => <td className="num" key={key}>{wipMoney(data.totals[key])}</td>)}</tr>
       </Table>
@@ -100,7 +101,7 @@ function WorkInProgress({ data, s }: { data: Rec; s: LarderState }) {
     </Card>
     <Card title="Work in progress by job">
       {data.rows.length ? <Table head={['Job', ...head, 'Aging', 'Source transactions']} numeric={[1, 2, 3, 4, 5]}>
-        {data.rows.map((r: Rec) => r.restricted ? <tr key={r.documentId}><td colSpan={8}>{r.restricted}</td></tr> : <tr key={r.documentId}>
+        {data.rows.map((r: Rec, i: number) => r.restricted ? <tr key={r.documentId ?? i}><td colSpan={8}>{r.restricted}</td></tr> : <tr key={r.documentId}>
             <td>{r.documentKind === 'workOrders' ? <a href={`#make/wo/${r.documentId}`}>{r.reference}</a> : r.reference}</td>
             {wipColumns.map(([key]) => <td className="num" key={key}>{wipMoney(r[key])}</td>)}
             <td>{r.agingBucket === 'settled' ? 'Settled' : <>{r.ageDays} days<small>{r.agingBucket}</small></>}</td>
@@ -130,30 +131,26 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
   const s = larder.state!,
     [period] = useState(wipPeriod),
     [query, setQuery] = useState(() => report === 'wip' ? '?' + new URLSearchParams(period) : ''),
-    [data, setData] = useState<any>(null),
-    [error, setError] = useState(''),
-    selectionRef = useRef('')
-  const permitted = can(s, ['manager', 'accounts']),
-    restricted = (s.actor as any).scope?.costs === true
+    [result, setResult] = useState<{ selection: string; data?: any; error?: string } | null>(null)
+  const permitted = can(s, ['manager', 'accounts'])
+  const scope = (s.actor as any).scope
+  const restricted = scope?.costs === true
+  const selection = JSON.stringify([report, query, s.actor.id, scope, permitted])
+  const { data, error } = result?.selection === selection ? result : {}
   useEffect(() => {
+    if (!permitted) return
     let active = true
-    const selection = JSON.stringify([report, query, (s.actor as any).scope, permitted])
-    if (selectionRef.current !== selection) { setData(null); selectionRef.current = selection }
-    setError('')
-    if (permitted)
-      fetch(`/api/larder/costing/${report}${query}`, { cache: 'no-store' })
-        .then(async (r) => {
-          const b: any = await r.json()
-          if (!r.ok) throw Error(b.error?.message || 'Report unavailable')
-          if (active) setData(b)
-        })
-        .catch((e) => {
-          if (active) setError(e.message)
-        })
-    return () => {
-      active = false
-    }
-  }, [report, query, s.version, permitted])
+    fetch(`/api/larder/costing/${report}${query}`, { cache: 'no-store' })
+      .then(async (r) => {
+        const b: any = await r.json()
+        if (!r.ok) throw Error(b.error?.message || 'Report unavailable')
+        if (active) setResult({ selection, data: b })
+      })
+      .catch(e => {
+        if (active) setResult({ selection, error: e.message })
+      })
+    return () => { active = false }
+  }, [report, query, s.version, permitted, selection])
   return (
     <div className="page cost-reports">
       <header className="page-head">

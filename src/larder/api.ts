@@ -327,7 +327,18 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     }
     if (/^\/costing\/(margins|variances|performance|wip)(\.csv)?$/.test(path)) {
       if (!costingReaders.includes(actor.role)) forbidden('Only accounts or managers may read cost reports.')
-      const report = await read(s => path.startsWith('/costing/wip') ? wipReport(s, url.searchParams) : path.startsWith('/costing/margins') ? marginReport(s, url.searchParams) : path.startsWith('/costing/performance') ? performanceReport(s,url.searchParams) : varianceReport(s, url.searchParams))
+      let report
+      if (path.startsWith('/costing/wip')) {
+        const wip = await read(s => wipReport(s, url.searchParams))
+        if (scope.locations !== null) {
+          // A transaction can survive the location projection while its job's
+          // roll-forward is restricted. Keep source drills within visible jobs.
+          const visibleJobs = new Set(wip.rows.filter(row => row.reference).map(row => row.documentId))
+          wip.transactions = wip.transactions.filter(transaction => visibleJobs.has(transaction.documentId))
+          wip.openingTransactions = wip.openingTransactions.filter(transaction => visibleJobs.has(transaction.documentId))
+        }
+        report = wip
+      } else report = await read(s => path.startsWith('/costing/margins') ? marginReport(s, url.searchParams) : path.startsWith('/costing/performance') ? performanceReport(s, url.searchParams) : varianceReport(s, url.searchParams))
       return path.endsWith('.csv') ? new Response(reportCsv(report), { headers: { ...headers, 'content-type':'text/csv; charset=utf-8', 'content-disposition':'attachment; filename="larder-costs.csv"' } }) : json(report)
     }
     if (path === '/scheduling/labor-costs') {
