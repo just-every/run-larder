@@ -89,7 +89,9 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
     lines: shippedOrder.lines.map(l => ({ lineId: l.id, itemId: l.itemId, quantity: '3', unitPrice: '99', schedules: [{ quantity: '1', date: '2026-11-05' }] })) })
   const amendmentPayload = { previewId: amendment.id, version: amendment.version }, amendmentCommand = 'synthetic-larder-retained-commercial'
   const amendedOrder = await h.command('so.changeApprove', amendmentPayload, { commandId: amendmentCommand })
+  const materialRun = await h.command('plan.run.start', {})
   const before = await h.invariant(), archive = await businessArchive(h)
+  assert.equal(archive.materialRun.id, materialRun.id)
   assert.deepEqual(archive.changeEvents, eventJournal.events)
   assert.ok(before.positions.some(p => p.locationId === w.store.id && p.status === 'quarantine' && p.quantity === '1'))
   assert.ok(before.positions.some(p => p.locationId === w.store.id && p.status === 'available' && p.quantity === '2'))
@@ -138,9 +140,15 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   await run('import', '--input', 'exports/installation.rer', '--yes')
   // Preserve the original all-table comparison before a fresh sign-in adds its
   // authentication audit. All business comparisons below use HTTP.
-  for (const name of names) assert.deepEqual(await rows(h.db, name), persisted[name], name)
+  assert.equal(persisted.larder_material_run_session.length, 1, 'Source had a live run')
+  for (const name of names) {
+    const expected = name === 'larder_material_run_session' ? [] : persisted[name]
+    assert.deepEqual(await rows(h.db, name), expected, name)
+  }
   assert.equal((await h.request('/api/larder/state')).status, 401, 'Old sessions are not restored')
   await h.signInOwner()
+  const runView = await (await h.request('/api/larder/planning/material-runs')).json()
+  assert.deepEqual([runView.id, runView.status], [materialRun.id, 'restored'])
   const after = await h.invariant(), restored = await businessArchive(h)
   assert.deepEqual(restored, archive, 'All persisted collections, commands, links and attachment digests round trip')
   assert.deepEqual(await journal(h), eventJournal, 'Public installation backup preserves journal identities and cursors without re-emission')

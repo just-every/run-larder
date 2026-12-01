@@ -7,6 +7,7 @@ import type { Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { Problem, fail, forbidden } from './problem'
 import { positions } from './stock'
+import { restoreMaterialRun } from './material-run'
 import { authority, load } from './storage'
 import { movementView } from './view'
 import { collections, type Actor } from './model'
@@ -30,7 +31,7 @@ const base64 = (bytes: ArrayBuffer | Uint8Array) => { let s = ''; for (const b o
 export async function archive(env: Bindings, actor: Actor) {
   if (!['owner', 'manager'].includes(actor.role)) forbidden('Only the owner or a manager can export the business archive.')
   const s = await load(env.DB)
-  const [commands, attachments, people, historicalPeople, historicalRoles, currencyMigration, commandAgents] = await env.DB.batch<any>([
+  const [commands, attachments, people, historicalPeople, historicalRoles, currencyMigration, commandAgents, materialRuns] = await env.DB.batch<any>([
     env.DB.prepare('SELECT * FROM larder_commands ORDER BY created_at,id'),
     env.DB.prepare('SELECT * FROM larder_attachments ORDER BY created_at,id'),
     env.DB.prepare('SELECT id,display_name AS name FROM oa_operators ORDER BY id'),
@@ -38,7 +39,9 @@ export async function archive(env: Bindings, actor: Actor) {
     env.DB.prepare("SELECT data FROM larder_records WHERE kind='archiveRoleHistory' AND id='archive'"),
     env.DB.prepare("SELECT data FROM larder_records WHERE kind='archiveCurrencyMigration' AND id='archive'"),
     env.DB.prepare('SELECT * FROM larder_command_agents ORDER BY command_id'),
+    env.DB.prepare('SELECT id,version,requested_by AS requestedBy,progress,shortages FROM larder_material_run WHERE slot=1'),
   ])
+  const run = materialRuns.results[0]
   checkFunctionalMoney(s)
   const content = {
     format: FORMAT, version: s.version, currency: 'USD', precision: 6,
@@ -48,6 +51,7 @@ export async function archive(env: Bindings, actor: Actor) {
     movements: s.movements.map(m => ({ ...m, quantity: m.quantity.toString(), unitCost: m.unitCost.toString() })),
     reservations: s.reservations.map(r => ({ ...r, quantity: r.quantity.toString() })),
     changeEvents: await retainedChangeEvents(env.DB),
+    ...(run ? { materialRun: { ...run, progress: JSON.parse(run.progress), shortages: JSON.parse(run.shortages) } } : {}),
     commandAgents: commandAgents.results,
     commands: commands.results, people: [...new Map([...historicalPeople.results.flatMap((r: any) => JSON.parse(r.data)), ...people.results].map((p: any) => [p.id, p])).values()].map((p: any) => s.contactErasures.some(e => e.subjectKind === 'operator' && e.subjectId === p.id) ? { ...p, name: '[erased]' } : p),
     unmappedRoles: historicalRoles.results.flatMap((r: any) => JSON.parse(r.data)),
@@ -86,6 +90,7 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
     const { seq, ...event } = e
     statements.push(db.prepare(changeEventRestoreInsert).bind(seq, ...changeEventParams(event)))
   }
+  if (content.materialRun !== undefined) statements.push(restoreMaterialRun(db, content.materialRun))
   for (const c of content.commands) statements.push(db.prepare('INSERT INTO larder_commands VALUES(?,?,?,?,?,?)').bind(c.id, c.actor_id, c.type, c.digest, c.result, c.created_at))
   for (const a of content.commandAgents ?? []) statements.push(db.prepare('INSERT INTO larder_command_agents VALUES(?,?,?,?,?,?,?)').bind(a.command_id,a.agent_id,a.agent_name,a.sponsor_id,a.sponsor_name,a.operation_id,a.approvers))
   for (const f of content.attachments) {

@@ -1821,8 +1821,9 @@ Core · target · **partial** · Cites BASE-OPS-004, BASE-ROLE-001, BASE-DATA-00
 
 **Acceptance.**
 1. Generate the reference dataset into an empty installation; run MRP, finite scheduling, one day's Shopify/QBO catch-up and a full export within the stated budgets while 30 simulated users read and command; stop the worker mid-MRP and mid-sync and verify each resumes from its checkpoint with no duplicate posting or partial plan adoption; cancel a report; exhaust a configured USD budget; compare the measured-limits report with the budgets stated here.
+2. Export the latest dated MRP checkpoint and completed shortage results through the business archive and installation backup. Restore and compare the retained evidence. An unfinished restored run requires a fresh authorized start.
 
-**Evidence.** `tests/api/mrp-feasibility.test.mjs` — “OPS-001 Worker restart resumes dated netting, cancellation preserves stock and orders, and changed inputs flag results”; `tests/browser/material-run.spec.ts` — “OPS-001 Make & Buy shows dated shortages, progress, cancellation and stale results”
+**Evidence.** `tests/api/mrp-feasibility.test.mjs` — “OPS-001 Worker restart resumes dated netting, cancellation preserves stock and orders, and changed inputs flag results” and “OPS-001 dated results and unfinished checkpoints round-trip without granting another installation authority”; `tests/api/backup.test.mjs` — “LARDER-020 an installation backup restores into a reset installation”; `tests/browser/material-run.spec.ts` — “OPS-001 Make & Buy shows dated shortages, progress, cancellation and stale results”
 **Gap.** Dated material planning checkpoints between netting passes and shows progress, cancellation and stale results in Make & Buy. The reference dataset, measured limits and budgets, and durable jobs for the other workflows remain open.
 
 ### Neighboring products
