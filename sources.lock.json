@@ -5485,7 +5485,7 @@
       "executable": false
     },
     "tests/browser/trace.spec.ts": {
-      "sha256": "a37b3c9b60bb3fe469018dde6e6d43e2c4d285fdb735131c4237db0d0b103d06",
+      "sha256": "aec0ad503ed415b62539833030ad36d3b9de9b1f95c64d6f5f20bd146d8f3565",
       "executable": false
     },
     "tests/browser/wip.spec.ts": {
