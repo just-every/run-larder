@@ -305,7 +305,7 @@
       "executable": false
     },
     "examples/juniper-legal/branding.patch": {
-      "sha256": "c953c1c218c98f65e8f4622bcedce0b6dc7c6e86d41c38c52f47fd2c8909c04a",
+      "sha256": "43c507c97b96bba3bd81a198673abb6ec52bb49c277115c8bad81896667d878c",
       "executable": false
     },
     "examples/juniper-legal/catalog-item.json": {
