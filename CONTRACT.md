@@ -1971,8 +1971,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2088,7 +2088,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `AUTO-002` | Scheduled alerts and action policies | target | missing |  | Scheduled alerts and action policies workflow and its acceptance journey are not implemented. |
 | `AUTO-003` | Integration repair queue | target | missing |  | Integration repair queue workflow and its acceptance journey are not implemented. |
 | `MOVE-001` | Katana move-in | target | missing |  | Katana move-in workflow and its acceptance journey are not implemented. |
-| `MOVE-002` | MRPeasy move-in | target | missing |  | MRPeasy move-in workflow and its acceptance journey are not implemented. |
+| `MOVE-002` | MRPeasy move-in | target | partial | `tests/api/mrpeasy-move-in.test.mjs` — “MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and skips repeat imports per installation” | Stock → Items CSV brings in the catalogue. Remaining CSV tables, REST captures, source history, the partly finished manufacturing-order journey and live-source evidence remain open. |
 | `MOVE-003` | Fishbowl Manufacturing move-in | target | missing |  | Fishbowl Manufacturing move-in workflow and its acceptance journey are not implemented. |
 | `MOVE-004` | Complete Odoo Manufacturing move-in | target | partial | `src/larder/odoo/map.ts`; `src/larder/odoo/imports.ts`; `MOVE-IN.md`; `tests/api/move-in.test.mjs` | Basic Odoo CSV kit is tested; manufacturing state, work centers, QC, expiry, actual time and full WIP migration are absent. |
 | `MOVE-005` | Fulcrum move-in | target | missing |  | Fulcrum move-in workflow and its acceptance journey are not implemented. |

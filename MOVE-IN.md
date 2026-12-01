@@ -27,6 +27,14 @@ Opening stock comes from `stock.quant.csv` at the product's Odoo standard cost; 
 
 The files in `fixtures/odoo/` were written from Odoo's published import/export guide, not exported from a live database. Acceptance against a real owner's export is still open.
 
+## Move in an MRPeasy catalogue
+
+In MRPeasy, clear the filters in **Stock → Items** and click **CSV**. Export the English column labels **Part No.** and **Part description**. Include the unit, procurement flag, inventory flag and product group when available. In Larder, open **Settings → Move in → Preview an MRPeasy Items export**, upload the UTF-8 CSV and choose the fallback base unit and item type for blank or omitted values (initially **each** and **Buy**). Split mixed units or procurement types into separate exports if you need different fallbacks.
+
+If Larder reports that the staged batch is too large, use MRPeasy filters to export smaller, nonoverlapping groups and preview each CSV separately. Cutover labels these batches **Catalogue only** because they carry no stock valuation.
+
+Review the new catalogue items, rejected rows, skipped rows and unread columns. The owner or a manager can commit the preview. Existing SKUs are skipped and repeated part numbers within the file are flagged. The business archive retains the original CSV, including stock balances, costs, dates and other unmapped columns. The importer accepts both regional CSV separators, comma and semicolon. The fixture in `fixtures/mrpeasy/` uses the documented English Items grid with invented workshop data and the `mm/dd/yy` date setting. [MRPeasy export instructions](https://www.mrpeasy.com/usage-tips/) · [MRPeasy Items grid](https://www.mrpeasy.com/wp-content/uploads/2024/06/MRPeasy-Features-Deck-2024.pdf#page=12) · [MRPeasy item fields](https://www.mrpeasy.com/resources/user-manual/stock/items/details/) · [MRPeasy regional settings](https://www.mrpeasy.com/resources/user-manual/settings/system/regional/)
+
 ## Valuation, rehearsal and cutover (MOVE-007)
 
 Every preview with a `stock.quant.csv` shows two stock-value totals and their exact USD difference. The **source total** values every on-hand row at an internal location at the product's Odoo `standard_price`; the **Larder total** is what the proposed opening would post. Rows that did not move across (rejected products, unreadable quantities) or that round differently are listed as exceptions with a **review count**; locations that hold no company stock are listed as excluded. The preview says **Matched to the cent** only when the difference is zero.
@@ -37,7 +45,7 @@ A source that is not in USD names its currency code and the rate to USD with the
 
 ## Source history (MOVE-008)
 
-In More → Move in from Odoo, **Import source history** accepts a source-history
+In Settings → Move in, **Import source history** accepts a source-history
 JSON file and up to five original evidence files (each at most 1 MiB). A manager
 or agent previews it; the owner or manager commits the exact preview version.
 Preview retains the original files and proposed records; only commit publishes
@@ -111,7 +119,7 @@ Only an empty installation accepts restore, in one authority- and emptiness-guar
 transaction, with file-digest and stock reconciliation checks. Original role
 records whose people do not exist in the destination are retained in
 `unmappedRoles` as inert historical evidence; they grant no authority. Original
-actor names remain available in subsequent exports. Committed Odoo imports become
+actor names remain available in subsequent exports. Committed move-ins become
 `restored` (undo requires the original installation's import journal).
 
 Future record kinds, business settings, provider outcomes and import doors inherit

@@ -185,6 +185,8 @@ provides no overtime, purchasing or customer-commitment authority.
 | `import.undo` | `{importId, version, reason}` | manager |
 | `role.set` | `{operatorId, role: manager\|sales\|planner\|buyer\|engineer\|production\|operator\|warehouse\|quality\|accounts\|agent\|viewer}` | owner |
 
+For an MRPeasy catalogue preview, supply `kit: "mrpeasy"`, a label, one Stock → Items CSV in `files`, and optional `defaults: {baseUnit, kind}` for missing unit or procurement fields. The defaults are `each` and `buy`. Commit and undo use the same commands as other move-in batches. [Move-in guide](MOVE-IN.md#move-in-an-mrpeasy-catalogue)
+
 ## Agent proposals
 
 The agent prepares; nothing changes until a person approves the exact version.
