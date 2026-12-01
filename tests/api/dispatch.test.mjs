@@ -102,6 +102,12 @@ test('MOB-002 recorded time checks the job version, reporting person, period and
   const draft = await h.command('wo.draft', { itemId: part.id, quantity: '4', requiredBy: '2026-12-10', reason: 'Offline report test' })
   const released = await h.command('wo.release', { workOrderId: draft.id, version: draft.version })
   const work = await h.command('wo.operation.assign', { workOrderId: draft.id, version: released.version, sequence: 1, operatorId: operator.id })
+  // The employer first recorded a rate at 16:00, after the work in this report.
+  const calendar = await h.command('capacity.labor', {
+    name: 'Sanding crew', timeZone: 'UTC', effectiveFrom: '2026-01-01', effectiveTo: '2027-12-31',
+    shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 0, end: 1440 }], operatorIds: [operator.id], skills: [], capacity: 1, reason: 'Register crew'
+  })
+  await h.command('capacity.rate', { laborId: calendar.id, hourlyRate: '30', burdenRate: '0', reason: 'First retained rate' })
   const payload = { workOrderId: work.id, version: work.version, sequence: 1, phase: 'setup', startedAt: '2026-12-10T15:00:00Z', stoppedAt: '2026-12-10T15:20:00Z', reason: 'Fixture setup during outage' }
   const input = { commandId: crypto.randomUUID(), type: 'time.record', expectedActorId: operator.id, payload }
   const post = as => h.request('/api/larder/commands', { method: 'POST', as, body: input })
@@ -120,6 +126,29 @@ test('MOB-002 recorded time checks the job version, reporting person, period and
   await operator.run('time.record', payload, { error: 'OVERLAP' })
   await h.command('order.rank', { kind: 'work', orderId: work.id, version: work.version, rank: 3 })
   assert.deepEqual((await (await post(operator.cookie)).json()).result, result)
+  assert.deepEqual((await h.state()).timeEntries, [result])
+  const costs = await (await h.request('/api/larder/scheduling/labor-costs')).json()
+  assert.equal(costs.entries.find(e => e.entryId === result.id).laborCost, null, 'Sync time cannot supply a missing historical rate')
+
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await installation(); t.after(() => restored.close())
+  const restore = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal((await restore.json()).ok, true)
+  const roundTrip = await (await restored.request('/api/larder/archive')).json()
+  assert.deepEqual(roundTrip.records.timeEntries, [result])
+  const recorded = archive.commands.find(c => c.id === input.commandId)
+  assert.ok(recorded)
+  assert.deepEqual(roundTrip.commands.find(c => c.id === input.commandId), recorded)
+
+  await h.command('location.save', { name: 'Bench' })
+  const shipping = await h.command('location.save', { name: 'Shipping' })
+  await h.command('member.scope', { operatorId: operator.id, locations: [shipping.id], reason: 'Move operator to shipping' })
+  assert.ok(!(await h.state(operator.cookie)).workOrders.some(w => w.id === work.id))
+  const denied = await post(operator.cookie)
+  assert.equal(denied.status, 403, 'A cached report cannot reveal a job outside the current scope')
+  const currentWork = (await h.state()).workOrders.find(w => w.id === work.id)
+  await operator.run('time.record', { ...payload, version: currentWork.version, startedAt: '2026-12-10T15:20:00Z', stoppedAt: '2026-12-10T15:30:00Z' }, { error: 'FORBIDDEN' })
+  await operator.run('wo.operation.report', { workOrderId: work.id, version: work.version, sequence: 1, good: '1', reason: 'Restricted job' }, { error: 'FORBIDDEN' })
   assert.deepEqual((await h.state()).timeEntries, [result])
 })
 

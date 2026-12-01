@@ -276,7 +276,12 @@ test('MOB-002 tablet Dispatch keeps offline time and quantities pending, resolve
     await card.getByLabel('Step 1 scrap units', { exact: true }).fill('1')
     await card.getByLabel('Step 1 scrap reason', { exact: true }).fill('Torn edge')
     await card.getByLabel('Step 1 quantity reason', { exact: true }).fill('Counted at sanding bench')
-    await card.getByRole('button', { name: 'Record step 1 quantities', exact: true }).click()
+    // A busy tablet may deliver a second submit before its first storage write completes.
+    await card.getByRole('button', { name: 'Record step 1 quantities', exact: true }).evaluate(button => {
+      const form = (button as HTMLButtonElement).form!
+      form.requestSubmit()
+      form.requestSubmit()
+    })
     await expect(time).toContainText('Pending')
     await expect(quantities).toContainText('Pending')
     await expect(quantities).toContainText('3 good · 1 scrap')

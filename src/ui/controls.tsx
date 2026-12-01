@@ -15,7 +15,18 @@ export const options = (list: Rec[], label: (r: Rec) => string) => list.map(r =>
 export const text = (data: FormData, key: string) => String(data.get(key) ?? '').trim()
 
 export function Form({ title, submit, onSubmit, busy, children, note, quiet }: { title?: string; submit: string; onSubmit: (data: FormData, form: HTMLFormElement) => unknown; busy?: boolean; children: ReactNode; note?: ReactNode; quiet?: boolean }) {
-  function handle(e: FormEvent<HTMLFormElement>) { e.preventDefault(); if (!busy) { const form = e.currentTarget; void Promise.resolve(onSubmit(new FormData(form), form)).then(ok => { if (ok) form.reset() }) } }
+  const submitting = useRef(false)
+  async function handle(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    if (busy || submitting.current) return
+    const form = e.currentTarget
+    submitting.current = true
+    try {
+      if (await onSubmit(new FormData(form), form)) form.reset()
+    } finally {
+      submitting.current = false
+    }
+  }
   return <form className="form" onSubmit={handle}>{title && <h3>{title}</h3>}{note && <p className="muted">{note}</p>}<div className="form-grid">{children}</div><div className="form-actions"><button type="submit" className={quiet ? 'button' : 'button primary'} disabled={busy}>{submit}</button></div></form>
 }
 

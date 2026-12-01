@@ -153,7 +153,7 @@ export function DispatchReports({ larder, reports }: { larder: Larder; reports: 
       const task = work?.operationStates?.find((step: any) => step.sequence === payload.sequence)
       const assigned = task?.assignment?.operatorId === s.actor.id
       const canResend = work?.status === 'released' && work.version > payload.version &&
-        (entry.type === 'time.record' ? assigned && task.status !== 'done' : task?.status === 'running' && (assigned || can(s, ['manager'])))
+        (entry.type === 'time.record' ? assigned && task.status !== 'done' : task?.status === 'running' && (can(s, ['manager']) || assigned && task.startedBy === s.actor.id))
       return <li key={commandId}>
         <p><Chip tone="warn">Pending</Chip>{problem && <> <Chip tone="bad">{stale ? 'Conflict' : 'Needs attention'}</Chip></>} {entry.reference} · Step {payload.sequence} · {entry.type === 'time.record'
           ? `${words(entry.payload.phase)} time, ${when(entry.payload.startedAt)} to ${when(entry.payload.stoppedAt)}`
@@ -183,8 +183,10 @@ export function ReportWorkedTime({ target, reference, queue }: { target: Target;
         setError('Enter a completed time span of up to sixteen hours, with the stop after the start.')
         return false
       }
+      const reason = text(data, 'reason')
+      if (!reason) { setError('Enter a reason for the time report.'); return false }
       setError('')
-      return queue({ reference, type: 'time.record', payload: { ...target, phase: text(data, 'phase'), startedAt: start.toISOString(), stoppedAt: stop.toISOString(), reason: text(data, 'reason') } })
+      return queue({ reference, type: 'time.record', payload: { ...target, phase: text(data, 'phase'), startedAt: start.toISOString(), stoppedAt: stop.toISOString(), reason } })
     }}>
       <Choose label={`Step ${sequence} worked phase`} name="phase" defaultValue="run" options={['setup', 'run', 'cleanup'].map(value => ({ value, label: words(value) }))} />
       <Field label={`Step ${sequence} worked start`} name="startedAt" type="datetime-local" />

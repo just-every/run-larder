@@ -101,7 +101,7 @@ import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from 
 import { commit, load, roleSql, saved, authority } from './storage'
 import { stateView } from './view'
 import { readsWages, withoutWages } from './wage-view'
-import { get, type Actor, type Context, type Row } from './model'
+import { get, type Actor, type Context, type Row, type State } from './model'
 
 const headers = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers })
@@ -177,15 +177,24 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
-  const recover = async () => {
+  const dispatchReport = type === 'time.record' || type === 'wo.operation.report'
+  if (dispatchReport && !['owner', 'manager', 'production', 'operator'].includes(actor.role)) forbidden()
+  const scope = scopeOf(actor)
+  const recover = async (snapshot?: State) => {
     const previous = await saved(env.DB, commandId, digest, actor)
     if (!previous) return null
     // A recorded outcome that names a location the member has since lost stays closed to them.
-    if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
+    if (scope.locations !== null) {
+      const state = snapshot ?? await load(env.DB)
+      if (dispatchReport) refuseHidden(previous.result, visibleState(state, scope).hidden)
+      else if (names(previous.result, hiddenLocations(state, scope))) forbidden('This outcome involves a location outside your location scope.')
+    }
     return respond(previous)
   }
-  const previous = await recover()
-  if (previous) return previous
+  if (!dispatchReport) {
+    const previous = await recover()
+    if (previous) return previous
+  }
   if (actor.role === 'owner' && ['erasure.audit','erasure.contact','erasure.operator'].includes(type)) {
     const custody=await env.DB.prepare(`SELECT CASE WHEN ${agentCustodyEmptySql} THEN 1 ELSE 0 END AS empty`).first<{empty:number}>()
     if(custody?.empty!==1)fail('AGENT_CUSTODY','Retained agent decisions, approvals or outcomes require a client-scoped custody/redaction mapping before erasure can complete.')
@@ -214,10 +223,11 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   // A command that loses a concurrent write is recomputed against the new state.
   for (let attempt = 0; attempt < 8; attempt++) {
     const before = await load(env.DB), s = structuredClone(before)
-    // A timed-out request can commit between the first replay lookup and this snapshot.
-    // Recover that report before its own work version or time interval can appear to conflict.
-    if (type === 'time.record' || type === 'wo.operation.report') {
-      const replay = await recover()
+    // Look for a committed report after taking the snapshot. A lost response must
+    // replay before its own work version or time interval can appear to conflict.
+    if (dispatchReport) {
+      if (scope.locations !== null) refuseHidden(payload.workOrderId, visibleState(before, scope).hidden)
+      const replay = await recover(before)
       if (replay) return replay
     }
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
@@ -257,8 +267,8 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       return respond(recorded)
     }
     catch (error) {
-      const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return respond(replay)
+      const replay = await recover()
+      if (replay) return replay
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
       // Native membership changes do not bump the domain version. Recompute
       // the event as a review proposal if its delegated authorizer was revoked.

@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "441e4b82805e839ce2ef01b3910d0c07e8b444ed571fd87bb98dcfcfea4fcda7",
+      "sha256": "76e33b72588b21832dc144f8addd9ea474da29b75e92dfa09d2d936aa3c301c8",
       "executable": false
     },
     "base-copies.json": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "970d8a0e3229451cb4aade4db9ebeb6c0a12c8eef0ed4842eecd549b33b93c8b",
+      "sha256": "dd7bd530c1563aaefd2cad67a84775949f34b40abc0d38e86ef1eb1bc5b6f51b",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2393,7 +2393,7 @@
       "executable": false
     },
     "src/larder/time-entries.ts": {
-      "sha256": "ef686cf9f3fb03ca2c82f71526ff4e379571f63760b6269abb03f78becb8fbe3",
+      "sha256": "e19321cb7e74ae57ea8cdb4acc44b5fe52624c7e3928acc7d3b9106d4fed1d59",
       "executable": false
     },
     "src/larder/timestamp.ts": {
@@ -4881,7 +4881,7 @@
       "executable": false
     },
     "src/ui/controls.tsx": {
-      "sha256": "f38a25deb406fc02e57017174b456677fb8c47f4197cc39cb5765e76116e9896",
+      "sha256": "48e621cfad52b16d4e6bfc9c6502f743cd9446a51737f7164e43304d03042702",
       "executable": false
     },
     "src/ui/cost-reports.tsx": {
@@ -4897,7 +4897,7 @@
       "executable": false
     },
     "src/ui/dispatch-reports.tsx": {
-      "sha256": "0d9126436b9262a6bfd028613c14adcd01fefe078f8999bafb31a2c4dcdf8fbf",
+      "sha256": "4562b3115481b25513d884411b2535e94d35f8e92cae504c9426053f6aa72bb9",
       "executable": false
     },
     "src/ui/dispatch.tsx": {
@@ -5237,7 +5237,7 @@
       "executable": false
     },
     "tests/api/dispatch.test.mjs": {
-      "sha256": "fa14667e88b351acf6c3f47cce43fb819906c8c6e62e31631829eb1410defe52",
+      "sha256": "ef7fa63be7428ba68924b97cfb1792af5fe379578a08b3ec0ad8b436b627ef34",
       "executable": false
     },
     "tests/api/downtime.test.mjs": {
@@ -5269,7 +5269,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "171da674eab9531ffbf21dd5e2d63be26e26c16d985d47e88cce6dc0b29f2b94",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
@@ -5393,7 +5393,7 @@
       "executable": false
     },
     "tests/browser/dispatch.spec.ts": {
-      "sha256": "78a895f64038713c0e8279d121d10b171de9371770fe068a227d2e23823a2e74",
+      "sha256": "3f9adf6bafcd78c87543eb3e952a2826da2a8b1c4661dd75fb348850dc80852f",
       "executable": false
     },
     "tests/browser/downtime.spec.ts": {
