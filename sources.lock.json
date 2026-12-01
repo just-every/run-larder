@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "2e5bb1d06f10fce2a5ead1b324482dd66490294bb086262344b99f4857e7bc79",
+      "sha256": "ff18e5cee4c04f5be72a29bde62980addcdb85a9b278ad284a423e30d308bd0a",
       "executable": false
     },
     "base-copies.json": {
@@ -2397,7 +2397,7 @@
       "executable": false
     },
     "src/larder/time-entries.ts": {
-      "sha256": "4db94d5e9b25baef1f09941268b8d5306f97c150205a9db1d0329f9b6a8626a0",
+      "sha256": "d53260e3327f48bb2b5190008e31ab1095c622e4d51dfb75b9394a2f2f765bce",
       "executable": false
     },
     "src/larder/timestamp.ts": {
@@ -2413,7 +2413,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "833f9f52d8838bdeb1b795e0d329f5c51334652a67ae8898102984e3fd96a893",
+      "sha256": "d327422a6713c02413ddff2a7b025c007f368e788d0bc8e94fa93265b4ed8819",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -5157,7 +5157,7 @@
       "executable": false
     },
     "src/ui/time-clock.tsx": {
-      "sha256": "4944156387965e833b7ea0cbaad8021cfa96ead3c00ba026d29fc35ff006a3f1",
+      "sha256": "30f0ceee2a02a88252bae1322645faf67332b6e97bcd9469430048b5c0a4e5d3",
       "executable": false
     },
     "src/ui/today.tsx": {
@@ -5241,7 +5241,7 @@
       "executable": false
     },
     "tests/api/downtime.test.mjs": {
-      "sha256": "97f8b0f455048e0309bfda6889dbb7b54723ea2360f8f2e2322c007054d7f297",
+      "sha256": "2933b78c0c4a2eb8612f8fdaf4fddcf0e1dfa3bfed93c3d95575dd7a661ad35d",
       "executable": false
     },
     "tests/api/engineering.test.mjs": {
@@ -5401,7 +5401,7 @@
       "executable": false
     },
     "tests/browser/downtime.spec.ts": {
-      "sha256": "319bc6517088249e78384693811ce8aede1caba396e9a72387ae72025ae2f51b",
+      "sha256": "aeea75310224c6f820b3acebe2b1eff897f2c57390e1e43f79d9b25af55fc515",
       "executable": false
     },
     "tests/browser/drawing.ts": {

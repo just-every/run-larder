@@ -167,19 +167,16 @@ test('FLOOR-002 clock a setup and run, pause for a breakdown, correct a missed s
   }
 })
 
-test('FLOOR-002 recover a refused stop, review exact segments and clock again at 1440/390', async ({ page }) => {
-  if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
-  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
-  if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
-
+async function recoverClock(page: Page, width: number) {
   let closeClock: (() => Promise<void>) | undefined
   try {
-    const { h, operator, manager, accounts, work, original, now, segments, span } = await overlongClock(fn => { closeClock = fn })
+    const { h, operator, manager, accounts, work, original, prior, segments, span } = await overlongClock(fn => { closeClock = fn })
     // The actual app page talks to a real Worker with native sessions and a fixed command clock.
     // Forward only the Larder API so the original clock can be more than sixteen hours old.
     let session = operator.cookie
-    await page.clock.setFixedTime(new Date(now))
-    await page.setViewportSize({ width: 390, height: 1000 })
+    // The device still thinks the clock is under sixteen hours old.
+    await page.clock.setFixedTime(new Date(span(11, 22, 23).startedAt))
+    await page.setViewportSize({ width, height: 1000 })
     await page.route('**/api/larder/**', async route => {
       const req = route.request(), url = new URL(req.url())
       const response = await h.request(url.pathname + url.search, { as: session, method: req.method(), raw: req.postData() ?? undefined })
@@ -193,11 +190,9 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     await expect(form).toBeVisible()
     await expect(clock).toContainText('Correction Pending')
     await expect(clock).toContainText('Pause (Breakdown)')
+    await expect(clock).toContainText('Replace drill bit')
     await expect(clock).toContainText('no resume recorded')
-    for (const width of [1440, 390]) {
-      await page.setViewportSize({ width, height: 1000 })
-      expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
-    }
+    expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
     const add = form.getByRole('button', { name: 'Add worked segment', exact: true })
     await add.click(); await add.click()
     const fill = async (i: number, interval: { startedAt: string; stoppedAt: string }) => {
@@ -210,6 +205,8 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     await fill(0, span(11, 9, 10))
     await submit.click()
     await expect(page.getByRole('alert')).toContainText('Worked segments cannot overlap')
+    await expect(form.getByLabel('Recovery reason', { exact: true })).toHaveValue('Checked the drill station logs')
+    await expect(form.getByLabel('Segment 3 stop (UTC)', { exact: true })).toHaveValue(segments[2].stoppedAt.slice(0, 16))
     await fill(0, segments[0])
     const lock = await accounts.run('time.lock', { through: '2026-10-10', reason: 'Close prior day' })
     await submit.click()
@@ -225,7 +222,6 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     expect((await costs()).entries.filter((entry: any) => entry.phase === 'run')).toHaveLength(0)
 
     session = manager.cookie
-    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.reload()
     await openTimeClock(page, work.reference)
     await expect(clock).toContainText('Checked the drill station logs')
@@ -237,12 +233,27 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
     const decision = clock.locator('form').filter({ has: page.getByRole('button', { name: /^Decide recovery/ }) })
     await decision.getByLabel(/^Decision reason/).fill('Verified the actual intervals')
     await decision.getByLabel(/^Decision [0-9a-f]{4}$/).selectOption('approve')
-    await decision.getByRole('button', { name: /^Decide recovery/ }).click()
+    const approve = decision.getByRole('button', { name: /^Decide recovery/ })
+    const approvalLock = await accounts.run('time.lock', { through: '2026-10-10', reason: 'Close prior day during review' })
+    await approve.click()
+    await expect(page.getByRole('alert')).toContainText('accounts must reopen it first')
+    await accounts.run('time.reopen', { lockId: approvalLock.id, version: approvalLock.version, reason: 'Review station logs' })
+
+    const changePriorStop = async (stoppedAt: string) => {
+      const changed = await operator.run('time.correct', { entryId: prior.id, stoppedAt, reason: 'Check earlier setup time' })
+      await manager.run('time.decide', { entryId: prior.id, correctionId: changed.corrections.at(-1).id, decision: 'approve', reason: 'Verified earlier setup time' })
+    }
+    await changePriorStop(span(10, 7, 14).stoppedAt)
+    await approve.click()
+    await expect(page.getByRole('alert')).toContainText('This person has other recorded time in that span')
+    await expect(clock).toContainText('Recovery Pending')
+    expect((await costs()).entries.filter((entry: any) => entry.phase === 'run')).toHaveLength(0)
+    await changePriorStop(segments[0].startedAt)
+    await approve.click()
     await settled(page)
     await expect(clock).toContainText('Recovery Approved')
 
     session = operator.cookie
-    await page.setViewportSize({ width: 390, height: 1000 })
     await page.reload()
     await openTimeClock(page, work.reference)
     await expect(clock).toContainText('original clock recovered')
@@ -256,6 +267,14 @@ test('FLOOR-002 recover a refused stop, review exact segments and clock again at
       [original.id, '4', '160'], [original.id, '4', '160'], [original.id, '10', '600'],
     ])
   } finally {
+    await page.unroute('**/api/larder/**')
     await closeClock?.()
   }
+}
+
+test('FLOOR-002 recover a refused stop, review exact segments and clock again at 1440/390', async ({ page }) => {
+  if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
+  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
+  if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
+  for (const width of [1440, 390]) await test.step(`Recover on a ${width}px screen`, () => recoverClock(page, width))
 })

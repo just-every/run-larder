@@ -20,6 +20,7 @@ import { format } from './decimal'
 import { exceptionRows } from './exceptions'
 import { followUpView } from './follow-up-state'
 import { commandTime } from './clock'
+import { isOverlongClock } from './time-entries'
 import { shortages } from './planning'
 import { positions } from './stock'
 import { fefoPlans, lotStatuses } from './lot-dates'
@@ -56,7 +57,7 @@ export function stateView(s: State, actor: Actor, extra: Record<string, unknown>
 function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const blind = blindView(s, actor, extra)
   if (blind) return blind
-  const today = commandTime().slice(0, 10), followUpCases = followUpView(s, today)
+  const now = commandTime(), today = now.slice(0, 10), followUpCases = followUpView(s, today)
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
@@ -69,6 +70,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   records.handoffs = records.handoffs.map(h => names(h, wages.movements) ? redactCosts(h) : h)
   return {
     version: s.version, actor, ...records, salesMoney: saleTotals(s), supplierPerformance: supplierPerformance(s),
+    overlongClockIds: s.timeEntries.filter(entry => isOverlongClock(entry, now)).map(entry => entry.id),
     workMaterialPools: Object.fromEntries(s.workOrders.filter(w => w.status === 'released' || (w.outputs ?? []).some((b: any) => !b.allocations)).map(w => [w.id, job(w, materialPoolView(s, w))])),
     workTransferCosts: Object.fromEntries(s.workOrders.map(w => [w.id, wages.jobs.has(w.id) ? restricted : format(materialCost(s, w))])),
     operationLedgers: Object.fromEntries(s.workOrders.filter(w => w.status === 'released' && w.routing?.length).map(w => [w.id, job(w, operationLedger(w, materialCost(s, w), lineId => reservedQuantity(s, w.id, lineId)))])),

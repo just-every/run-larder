@@ -1,6 +1,6 @@
 // FLOOR-002: clock time, recover refused stops and review corrections against the operation.
 import { useState } from 'react'
-import { maxClockSpan, maxRecoverySegments } from '../larder/time-clock-limits'
+import { maxRecoverySegments } from '../larder/time-clock-limits'
 import { can, personName, rows, type Rec } from './api'
 import type { Larder } from './app'
 import { Chip, Choose, Field, Form, text } from './controls'
@@ -8,7 +8,7 @@ import { day, when, words } from './format'
 
 const phases = ['setup', 'run', 'cleanup']
 const reasons = ['breakdown', 'waiting-material', 'changeover', 'quality', 'break', 'other']
-const hours = (e: Rec) => { const end = e.stoppedAt ? Date.parse(e.stoppedAt) : Date.now(), paused = (e.pauses ?? []).reduce((n: number, p: Rec) => n + Math.max(0, (p.stoppedAt ? Date.parse(p.stoppedAt) : end) - Date.parse(p.startedAt)), 0); return ((end - Date.parse(e.startedAt) - paused) / 3600000).toFixed(2) }
+const hours = (e: Rec) => { const end = e.stoppedAt ? Date.parse(e.stoppedAt) : Date.now(), paused = (e.pauses ?? []).reduce((n: number, p: Rec) => n + Math.max(0, (p.stoppedAt ? Date.parse(p.stoppedAt) : end) - Date.parse(p.startedAt)), 0); return (Math.max(0, end - Date.parse(e.startedAt) - paused) / 3600000).toFixed(2) }
 const iso = (local: string) => new Date(local).toISOString()
 
 function RecoverClock({ larder, entry, sequence }: { larder: Larder; entry: Rec; sequence: number }) {
@@ -42,7 +42,8 @@ export function TimeClock({ larder, w, sequence }: { larder: Larder; w: Rec; seq
   const mine = all.find(e => e.operatorId === s.actor.id && live(e)), here = mine && mine.workOrderId === w.id && mine.sequence === sequence
   const operate = can(s, ['manager', 'production', 'operator']), supervisor = can(s, ['manager'])
   const refused = (larder.details as { recoverEntryId?: string } | null)?.recoverEntryId
-  const overlong = (e: Rec) => live(e) && (e.id === refused || Date.now() - Date.parse(e.startedAt) > maxClockSpan)
+  const overlongIds: string[] = s.overlongClockIds ?? []
+  const overlong = (e: Rec) => live(e) && (e.id === refused || overlongIds.includes(e.id))
   const pending = (e: Rec) => e.corrections?.some((c: Rec) => c.status === 'pending')
   const pendingRecovery = mine?.corrections?.some((c: Rec) => c.segments && c.status === 'pending')
   const correctable = entries.filter(e => (e.operatorId === s.actor.id || supervisor) && e.status !== 'withdrawn' && !overlong(e) && !pending(e))
@@ -61,7 +62,7 @@ export function TimeClock({ larder, w, sequence }: { larder: Larder; w: Rec; seq
         {personName(s, e.operatorId)} · {words(e.phase)} · <ClockMoment value={e.startedAt} utc={utc} />
         {e.recoveryId ? ' · original clock recovered' : needsRecovery ? ' · overlong clock awaiting recovery' : <> to {e.stoppedAt ? <ClockMoment value={e.stoppedAt} utc={utc} /> : 'now'} · {hours(e)} h</>}
         {e.corrected && (e.recoveredFromEntryId ? ' · approved worked segment' : ' · corrected')}
-        {(e.pauses ?? []).map((p: Rec) => <small key={p.id}>Pause ({words(p.reason)}) · <ClockMoment value={p.startedAt} utc={utc} />{p.stoppedAt ? <> to <ClockMoment value={p.stoppedAt} utc={utc} /></> : ' · no resume recorded'}</small>)}
+        {(e.pauses ?? []).map((p: Rec) => <small key={p.id}>Pause ({words(p.reason)}) · <ClockMoment value={p.startedAt} utc={utc} />{p.stoppedAt ? <> to <ClockMoment value={p.stoppedAt} utc={utc} /></> : ' · no resume recorded'}{p.note && ` · ${p.note}`}</small>)}
         {(e.corrections ?? []).map((c: Rec) => <div key={c.id}>
           <small>{c.segments ? 'Recovery' : 'Correction'} {words(c.status)}{!c.segments && <>{' · '}<ClockMoment value={c.startedAt} /> to <ClockMoment value={c.stoppedAt} /></>} · {c.reason}{c.decisionReason && ` · ${c.decisionReason}`}</small>
           {c.segments && <ul>{c.segments.map((segment: Rec) => <li key={segment.startedAt}><ClockMoment value={segment.startedAt} utc /> to <ClockMoment value={segment.stoppedAt} utc /></li>)}</ul>}

@@ -21,7 +21,7 @@ const ms = (v: string) => Date.parse(v)
 // The intervals an entry actually worked: its span minus pauses.
 const worked = (e: Row, stop = e.stoppedAt) => Math.max(0, ms(stop) - ms(e.startedAt) - (e.pauses ?? []).reduce((n: number, p: any) => n + Math.max(0, Math.min(ms(p.stoppedAt ?? stop), ms(stop)) - Math.max(ms(p.startedAt), ms(e.startedAt))), 0))
 const live = (e: Row) => e.status === 'open' || e.status === 'paused'
-const overlong = (e: Row, now: string) => live(e) && ms(now) - ms(e.startedAt) > maxClockSpan
+export const isOverlongClock = (e: Row, now: string) => live(e) && ms(now) - ms(e.startedAt) > maxClockSpan
 
 // Is this instant inside a locked period?
 export const locked = (s: State, at: string) => s.timeLocks.find(l => l.status === 'locked' && at.slice(0, 10) <= l.through)
@@ -50,7 +50,7 @@ function checkPauses(entry: Row, { startedAt, stoppedAt }: Segment, now: string)
 }
 
 function recoverySegments(c: Context, entry: Row, input: unknown): Segment[] {
-  if (!overlong(entry, c.now)) fail('STATE', 'Only an open clock entry over sixteen hours can be recovered in segments.')
+  if (!isOverlongClock(entry, c.now)) fail('STATE', 'Only an open clock entry over sixteen hours can be recovered in segments.')
   const segments = list(input, 'worked segments', maxRecoverySegments).map(value => ({
     startedAt: timestamp(value?.startedAt, 'segment start'),
     stoppedAt: timestamp(value?.stoppedAt, 'segment stop'),
@@ -69,7 +69,7 @@ function checkCorrection(c: Context, entry: Row, span: Segment) {
 }
 
 function requireRecovery(entry: Row, now: string) {
-  if (overlong(entry, now))
+  if (isOverlongClock(entry, now))
     fail('IMPOSSIBLE', 'This entry has run longer than sixteen hours. Submit the actual worked segments for supervisor approval.', { recoverEntryId: entry.id })
 }
 
@@ -161,7 +161,7 @@ export function timeEntries(c: Context, type: string, p: any): Row | undefined {
   // time.correct: a missed or wrong stop (or start) is asked for with a reason and decided by a supervisor.
   if (entry.operatorId !== c.actor.id && !['owner', 'manager'].includes(c.actor.role)) fail('FORBIDDEN', 'Ask for corrections only to your own time; a supervisor may correct anyone\'s.')
   if (entry.status === 'withdrawn') fail('STATE', 'This original clock has already been recovered.')
-  const replacePending = pending && pending.segments === undefined && p.segments !== undefined && overlong(entry, c.now)
+  const replacePending = pending && pending.segments === undefined && p.segments !== undefined && isOverlongClock(entry, c.now)
   if (pending && !replacePending) fail('STATE', 'Decide the pending correction first.')
   let corrected: Segment | { segments: Segment[] }
   if (p.segments !== undefined) {

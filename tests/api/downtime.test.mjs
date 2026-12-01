@@ -164,6 +164,7 @@ test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and
   const { h, operator, manager, accounts, work, start, prior, original, segments, span } = await overlongClock(fn => t.after(fn))
   const entryId = original.id
   const earlier = original.corrections[0]
+  assert.deepEqual((await h.state(operator.cookie)).overlongClockIds, [entryId])
   const refused = await operator.run('time.stop', { entryId }, { error: 'IMPOSSIBLE' })
   assert.equal(refused.error.details.recoverEntryId, entryId)
   assert.deepEqual((await h.state()).timeEntries.find(e => e.id === entryId), original)
@@ -214,6 +215,7 @@ test('FLOOR-002 recover a refused stop with nonoverlapping approved segments and
 
   const options = { commandId: crypto.randomUUID() }
   const approved = await manager.run('time.decide', decide, options)
+  assert.deepEqual((await h.state(operator.cookie)).overlongClockIds, [])
   assert.deepEqual([approved.status, approved.startedAt, approved.stoppedAt, approved.pauses], ['withdrawn', original.startedAt, original.stoppedAt, original.pauses])
   assert.equal(approved.recoveryId, correction.id)
   assert.deepEqual([approved.corrections[1].status, approved.corrections[1].decidedBy], ['approved', manager.id])
@@ -266,7 +268,9 @@ test('FLOOR-002 clock recovery and its replays follow current location scope and
   await narrow(manager.id)
   await manager.run('time.decide', decide, { error: 'FORBIDDEN' })
   await narrow(operator.id)
-  assert.ok((await h.state(operator.cookie)).timeEntries.every(e => e.id !== entryId))
+  const scoped = await h.state(operator.cookie)
+  assert.ok(scoped.timeEntries.every(e => e.id !== entryId))
+  assert.deepEqual(scoped.overlongClockIds, [])
   await operator.run('time.correct', request, { ...options, error: 'FORBIDDEN' })
   await operator.run('time.resume', { entryId }, { error: 'FORBIDDEN' })
   await operator.run('time.stop', { entryId }, { error: 'FORBIDDEN' })
