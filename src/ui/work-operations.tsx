@@ -32,7 +32,7 @@ export function operationReadiness(s: LarderState, w: Rec, step: any) {
 export function WorkOperations({ larder, w, sequence: onlySequence }: { larder: Larder; w: Rec; sequence?: number }) {
   const s = larder.state!, actor = s.actor, operate = can(s, ['manager', 'production', 'operator']), released = w.status === 'released'
   const states: any[] = w.operationStates ?? []
-  const traveler = w.bomId && operate ? <PrintDocument larder={larder} kind="traveler" record={w} /> : null
+  const traveler = Object.hasOwn(s.printDocuments?.traveler ?? {}, w.id) ? <PrintDocument larder={larder} kind="traveler" record={w} /> : null
   if (!w.routing?.length) return traveler
   return <section aria-label="Pinned operation tasks">
     <h3>Operation tasks · BOM revision {w.bomRevision}</h3>

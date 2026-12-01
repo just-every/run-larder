@@ -98,11 +98,47 @@ test('FLOOR-009 issued Zebra labels and pinned PDF travelers reprint with attrib
   }
   const after = await h.state()
   for (const key of ['movements', 'reservations', 'positions', 'shipments']) assert.deepEqual(after[key], before[key], key)
+
+  const destination = await installation()
+  t.after(() => destination.close())
+  assert.equal((await destination.request(path(lotCopy))).status, 404)
+  const foreignScan = await destination.request('/api/larder/scan?' + new URLSearchParams({ code }))
+  assert.equal(foreignScan.status, 409)
+  assert.equal((await foreignScan.json()).error.code, 'SCAN_UNKNOWN')
+  const archive = async instance => {
+    const response = await instance.request('/api/larder/archive')
+    assert.equal(response.status, 200)
+    const { exportedAt, ...content } = await response.json()
+    return content
+  }
+  const exported = await archive(h)
+  const restored = await destination.request('/api/larder/archive/restore', { method: 'POST', body: exported })
+  assert.equal(restored.status, 200, await restored.text())
+  const readback = await archive(destination)
+  for (const key of ['attachments', 'printAudit', 'printAuditErasures', 'movements', 'reservations', 'reconciliation'])
+    assert.deepEqual(readback[key], exported[key], key)
+  assert.deepEqual(readback.records.printRuns, exported.records.printRuns)
+  const retained = await (await destination.request('/api/larder/audit?type=print.document&ref=' + lot.id)).json()
+  assert.equal(retained.entries.find(e => e.subjectId === lotCopy.id).reason, 'Original label tore')
+  assert.equal((await destination.request(path(lotCopy))).status, 403, 'Restored identity is historical evidence, not live download authority')
+  assert.equal((await destination.request('/api/larder/scan?' + new URLSearchParams({ code }))).status, 200)
+
+  // Local stock can still be visible after a transfer. A portable print or
+  // encoded identity cannot expose the lot to someone with only partial reach.
+  await h.command('transfer.create', { itemId: raw.id, lotId: lot.id, fromLocationId: rack.id, toLocationId: other.id, quantity: '1', reason: 'Move stock to another station' })
+  const restricted = await h.state(station.cookie)
+  assert.ok(restricted.lots.some(l => l.id === lot.id))
+  assert.equal(Object.hasOwn(restricted.printDocuments.lot, lot.id), false)
+  await station.run('print.document', lotArgs, { error: 'FORBIDDEN' })
+  assert.equal((await scan(station.cookie)).status, 403)
+  await h.command('member.scope', { operatorId: warehouse.id, locations: [rack.id], reason: 'Raw stock station only' })
+  assert.equal((await h.request(path(lotCopy), { as: warehouse.cookie })).status, 403)
+  await warehouse.run('print.document', lotCopyArgs, { ...retry, error: 'FORBIDDEN' })
   await h.command('member.scope', { operatorId: warehouse.id, locations: [other.id], reason: 'Moved off the raw stock station' })
   assert.equal((await h.request(path(lotCopy), { as: warehouse.cookie })).status, 403)
   await warehouse.run('print.document', lotCopyArgs, { ...retry, error: 'FORBIDDEN' })
 
   await station.run('wo.issue', { workOrderId: work.id, lines: [{ itemId: found.item.id, lotId: found.lot.id, locationId: rack.id, quantity: '1' }] })
-  const posted = (await h.state()).movements.slice(before.movements.length)
+  const posted = (await h.state()).movements.slice(-1)
   assert.deepEqual(posted.map(m => [m.kind, m.lotId, m.quantity]), [['issue', lot.id, '-1']])
 })

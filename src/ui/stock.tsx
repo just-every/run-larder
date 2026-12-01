@@ -25,7 +25,7 @@ export function Stock({ larder }: { larder: Larder }) {
   const locs = options(rows(s, 'locations').filter(l => !l.archived), r => r.name), items = options(rows(s, 'items').filter(i => !i.archived), r => `${r.name} · ${r.sku}`)
   const quarantine = s.positions.filter((p: any) => p.status === 'quarantine')
   const lot = (id: string) => rows(s, 'lots').find(l => l.id === id)?.code
-  const lots = rows(s, 'lots').filter(l => !l.serial)
+  const lots = rows(s, 'lots').filter(l => Object.hasOwn(s.printDocuments?.lot ?? {}, l.id))
   const [labelLotId, setLabelLotId] = useState('')
   return <div className="page">
     <header className="page-head"><p className="eyebrow">Stock</p><h1>Stock on hand</h1><p className="meta">Every quantity is the sum of its recorded movements. Reserved stock cannot be moved or sold twice.</p></header>
@@ -41,7 +41,7 @@ export function Stock({ larder }: { larder: Larder }) {
     <Card title="By location">{s.positions.length === 0 ? <Empty>No stock recorded yet. Record an opening count below.</Empty> :
       <Table head={['Location', 'Item', 'Lot', 'Status', 'Quantity']} numeric={[4]}>{s.positions.map((p: any, i: number) => <tr key={i}><td>{locationName(s, p.locationId)}</td><td>{itemName(s, p.itemId)}</td><td>{lot(p.lotId) ?? '—'}</td><td><Chip tone={p.status === 'quarantine' ? 'warn' : 'good'}>{words(p.status)}</Chip></td><td className="num">{qty(p.quantity)}</td></tr>)}</Table>}
     </Card>
-    {!s.blindCounting && lots.length > 0 && can(s, ['manager', 'warehouse', 'production', 'operator']) && <Card title="Lot labels">
+    {lots.length > 0 && <Card title="Lot labels">
       <p className="muted">Zebra ZPL · 4 × 2 in · 203 dpi</p>
       <PrintDocument larder={larder} kind="lot" record={lots.find(l => l.id === labelLotId)}>
         <Choose label="Lot to label" name="lotId" value={labelLotId} onChange={(e: ChangeEvent<HTMLSelectElement>) => setLabelLotId(e.currentTarget.value)}

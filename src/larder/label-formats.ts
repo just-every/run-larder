@@ -13,7 +13,7 @@ export function zebraLot(lot: Row, item: Row, code: string) {
   return new TextEncoder().encode([
     '^XA', '^CI28', '^PW812', '^LL406',
     ...fields.map((line, i) => `^FO32,${36 + i * 116}^A0N,28,23^FB522,4,1,L,0^FH_^FD${zplText(line)}^FS`),
-    `^FO584,100^BQN,2,6^FDQA,${code}^FS`,
+    `^FO576,100^BQN,2,5^FDQA,${code}^FS`,
     '^XZ',
   ].join('\n') + '\n')
 }
@@ -39,7 +39,7 @@ export async function jobTraveler(work: Row, item: Row, code: string) {
   function line(value: string, size = 11, maxWidth = width - 2 * margin) {
     // Wrap even unbroken text such as an imported operation name.
     let part = ''
-    for (const word of printable(value).split(/\s+/)) {
+    for (const word of printable(value.replace(/\s+/g, ' ')).split(' ')) {
       const next = part ? `${part} ${word}` : word
       if (font.widthOfTextAtSize(next, size) <= maxWidth) { part = next; continue }
       if (part) write(part)

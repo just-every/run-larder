@@ -11,7 +11,8 @@ export function readZebra(zpl) {
   assert.ok(size && qr, 'ZPL includes the label dimensions and a Model 2 QR field')
   const [, width, height] = size.map(Number)
   const [, left, top, scale] = qr.map(Number)
-  const { modules } = QRCode.create(qr[5], { errorCorrectionLevel: qr[4] })
+  // Byte mode covers printers that do not split the payload into segments.
+  const { modules } = QRCode.create([{ data: qr[5], mode: 'byte' }], { errorCorrectionLevel: qr[4] })
   const pixels = new Uint8ClampedArray(width * height).fill(255)
   const quiet = scale * 4
   assert.ok(left >= quiet && top >= quiet && left + modules.size * scale + quiet <= width && top + modules.size * scale + quiet <= height)

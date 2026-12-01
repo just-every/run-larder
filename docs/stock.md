@@ -34,6 +34,8 @@ On a released work order, choose **Download PDF traveler** under **Job traveler*
 
 Enter a reason for each reprint. Managers and owners can look up who requested each copy and why under **Audit trail**. Downloading or scanning a document leaves stock unchanged.
 
+Printing and scanning these codes require access to every location in the lot or job's history.
+
 ## Correcting a mistake
 
 **Correct a recorded movement** reverses a receipt, transfer, opening count, count adjustment or return by posting its exact opposite, pointing back to the original. The original stays in the record. If later work already uses that stock (it was shipped, issued or reserved), the reversal is refused: reverse the later work first, newest first.

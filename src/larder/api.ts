@@ -77,7 +77,7 @@ import { lotTrace, traceCsv } from './trace'
 import { serials, serialSearch } from './serials'
 import { resolveScan } from './scan'
 import { printedCode } from './print-codes'
-import { printDocument, printFileAllowed, requirePrintRole } from './labels'
+import { hiddenPrintDocuments, printDocument, printFileAllowed, requirePrintRole } from './labels'
 import { subcontract } from './subcontract'
 import { rework } from './rework'
 import { production } from './production'
@@ -165,7 +165,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (blindSessions(initial, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
   if (type === 'print.document') {
     requirePrintRole(actor, payload.kind)
-    refuseHidden(payload.documentId, visibleState(initial, scopeOf(actor)).hidden)
+    refuseHidden(payload.documentId, hiddenPrintDocuments(initial, scopeOf(actor)))
   }
   if (type === 'count.schedule') {
     const counter = await env.DB.prepare(`SELECT ${roleSql} AS role FROM oa_operators o WHERE o.id=? AND o.status='active'`).bind(payload.counterId).first<{ role: string }>()
@@ -182,8 +182,18 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type.startsWith('reports.') && actor.role !== 'owner') forbidden('Only the owner manages report schedules.')
   const reportAuthority = type === 'reports.run' ? await liveReportOwner(env.DB, payload.scheduleId, automaticReport) : undefined
   const digest = sha256(canonicalJson({ type, payload }))
+  const replayPrint = async (outcome: any) => {
+    const fence = authority(actor)
+    const active = await env.DB.prepare(`SELECT CASE WHEN (${fence.sql}) THEN 1 ELSE 0 END AS ok`).bind(...fence.params).first<{ ok: number }>()
+    if (active?.ok !== 1) throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
+    const current = await load(env.DB)
+    if (blindSessions(current, actor).length || !printFileAllowed(current, actor, outcome.result))
+      forbidden('This print outcome is unavailable under your current authority.')
+    return respond(outcome)
+  }
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
+    if (type === 'print.document') return replayPrint(previous)
     // A recorded outcome that names a location the member has since lost stays closed to them.
     if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     return respond(previous)
@@ -255,7 +265,7 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     }
     catch (error) {
       const replay = await saved(env.DB, commandId, digest, actor)
-      if (replay) return respond(replay)
+      if (replay) return type === 'print.document' ? replayPrint(replay) : respond(replay)
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
       // Native membership changes do not bump the domain version. Recompute
       // the event as a review proposal if its delegated authorizer was revoked.
@@ -357,8 +367,8 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       const resolve = (s: import('./model').State) => resolveScan(s, code, use, id, new Date().toISOString().slice(0, 10))
       const printed = printedCode(code)
       if (!printed) return json(await read(resolve))
-      const visible = visibleState(await load(env.DB), scope)
-      refuseHidden([printed.id, id], visible.hidden)
+      const s = await load(env.DB), visible = visibleState(s, scope)
+      refuseHidden([printed.id, use && id], hiddenPrintDocuments(s, scope, visible.hidden))
       return json(resolve(visible.state))
     }
     // TRACE-002 serial search: a scoped member never sees a serial or record outside their locations.

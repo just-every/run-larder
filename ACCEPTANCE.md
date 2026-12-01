@@ -947,7 +947,7 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-AUDIT-001 · Rules D-
 1. Generate/read back a Zebra lot label and PDF traveler, reprint with reason and scan the rendered label on another station fixture; verify no stock change until its authorized movement.
 
 **Evidence.** `tests/api/labels.test.mjs` — “FLOOR-009 issued Zebra labels and pinned PDF travelers reprint with attribution and scan within scope without posting stock”; `tests/browser/labels.spec.ts` — “FLOOR-009 download and reprint the stock label and job traveler, then scan the label at a second station at 1440/390”
-**Gap.** Stock issues fixed-format Zebra lot labels and Work issues Letter PDF job travelers with pinned operations. Each reprint records its actor and reason. Buyer templates and labels for bins, items, serials and packages remain open. Physical printer and scanner proof stays in R-9.
+**Gap.** Stock issues fixed-format Zebra lot labels and Work issues Letter PDF job travelers with pinned operations. Each reprint records its actor and reason, and the business archive preserves issued files and their audit. Buyer templates and labels for bins, items, serials and packages remain open. Physical printer and scanner proof stays in R-9.
 
 #### FLOOR-010 — Standard-cost and variance allocation
 

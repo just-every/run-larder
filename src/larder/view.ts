@@ -26,24 +26,28 @@ import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
 import { signatureStatus } from './approval-policy'
 import { collections, type Actor, type Row, type State } from './model'
-import { isScoped, names, scopeOf } from './scope'
+import { names, scopeOf } from './scope'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
 import { reconcile, visibleState } from './scope-view'
+import { printDocumentView } from './labels'
 
 export const movementView = (m: State['movements'][number]) => ({ ...m, quantity: format(m.quantity), unitCost: format(m.unitCost) })
 
 // A scoped member reads only what their scope covers (GOV-001): see scope-view.ts.
 export function stateView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const scope = scopeOf(actor)
-  if (!isScoped(actor)) return fullView(s, actor, extra)
   let out: Record<string, any>
-  if (scope.locations === null) out = fullView(s, actor, extra) as Record<string, any>
+  if (scope.locations === null) {
+    out = fullView(s, actor, extra)
+    if (!out.blindCounting) out.printDocuments = printDocumentView(s, actor)
+  }
   else {
     const visible = visibleState(s, scope)
     const full = fullView(s, actor, extra) as Record<string, any>, seen = fullView(visible.state, actor, extra) as Record<string, any>
     const records = new Set<string>([...collections, 'actor', 'version', 'movements', 'reservations'])
     out = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, records.has(k) || k in extra ? v : reconcile(full[k], v)]))
+    if (!seen.blindCounting) out.printDocuments = printDocumentView(s, actor, visible.hidden)
     // Cancelling hidden entries can leave the same numeric total. These balances
     // still depend on hidden sources, so equality alone cannot authorize them.
     out.ownershipBalances = seen.ownershipBalances.map((r: any) => [...s.movements, ...s.transfers, ...s.custodyLedger].some(source => source.itemId === r.itemId && names(source, visible.hidden)) ? { itemId: r.itemId, restricted: 'restricted (includes other locations)' } : r)
@@ -58,9 +62,7 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   if (blind) return blind
   const today = commandTime().slice(0, 10), followUpCases = followUpView(s, today)
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
-  // The print controls need only know whether a document has been issued.
-  records.printRuns = [...new Map(s.printRuns.map(({ documentId, documentVersion, kind }) =>
-    [documentId, { id: documentId, version: documentVersion, kind }])).values()]
+  records.printRuns = []
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))

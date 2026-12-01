@@ -411,8 +411,8 @@ Every subsequent command takes `orderId, version`. `subcontract.dispatch` takes 
 Send `print.document` through the command door with `kind` (`lot` or
 `traveler`), `documentId`, the current `version` and a reason for each
 reprint. Owners, managers, production staff and operators can print both
-formats. Warehouse staff can print lot labels. The document must be within
-the person's location scope. A traveler uses the job's pinned BOM and
+formats. Warehouse staff can print lot labels. All source locations must
+be within the person's current scope. A traveler uses the job's pinned BOM and
 operations after release.
 
 The result names the issued file in `attachmentId`. The issuing person
@@ -421,6 +421,8 @@ authority. Each new issuance retains its actor, time, source version and
 reason. Owners and unscoped managers can find the entries with
 `GET /api/larder/audit?type=print.document&ref=<document-id>`. Retrying the
 same command returns the same file identity and audit entry.
+The business archive retains issued files and the searchable print audit.
+Restoring an archive preserves attribution without transferring download authority.
 
 Stock downloads 4 × 2 inch, 203 dpi Zebra ZPL. Work downloads a US Letter PDF
 traveler with the pinned operation list and room for paper sign-off. Both

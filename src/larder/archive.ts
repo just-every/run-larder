@@ -30,7 +30,7 @@ const base64 = (bytes: ArrayBuffer | Uint8Array) => { let s = ''; for (const b o
 export async function archive(env: Bindings, actor: Actor) {
   if (!['owner', 'manager'].includes(actor.role)) forbidden('Only the owner or a manager can export the business archive.')
   const s = await load(env.DB)
-  const [commands, attachments, people, historicalPeople, historicalRoles, currencyMigration, commandAgents] = await env.DB.batch<any>([
+  const [commands, attachments, people, historicalPeople, historicalRoles, currencyMigration, commandAgents, printAudit, printAuditErasures] = await env.DB.batch<any>([
     env.DB.prepare('SELECT * FROM larder_commands ORDER BY created_at,id'),
     env.DB.prepare('SELECT * FROM larder_attachments ORDER BY created_at,id'),
     env.DB.prepare('SELECT id,display_name AS name FROM oa_operators ORDER BY id'),
@@ -38,6 +38,8 @@ export async function archive(env: Bindings, actor: Actor) {
     env.DB.prepare("SELECT data FROM larder_records WHERE kind='archiveRoleHistory' AND id='archive'"),
     env.DB.prepare("SELECT data FROM larder_records WHERE kind='archiveCurrencyMigration' AND id='archive'"),
     env.DB.prepare('SELECT * FROM larder_command_agents ORDER BY command_id'),
+    env.DB.prepare("SELECT * FROM larder_audit WHERE command_type='print.document' ORDER BY seq"),
+    env.DB.prepare("SELECT * FROM larder_audit_erasures e WHERE EXISTS (SELECT 1 FROM larder_audit a WHERE a.erasure_id=e.id AND a.command_type='print.document') ORDER BY e.at,e.id"),
   ])
   checkFunctionalMoney(s)
   const content = {
@@ -49,6 +51,8 @@ export async function archive(env: Bindings, actor: Actor) {
     reservations: s.reservations.map(r => ({ ...r, quantity: r.quantity.toString() })),
     changeEvents: await retainedChangeEvents(env.DB),
     commandAgents: commandAgents.results,
+    printAudit: printAudit.results,
+    printAuditErasures: printAuditErasures.results,
     commands: commands.results, people: [...new Map([...historicalPeople.results.flatMap((r: any) => JSON.parse(r.data)), ...people.results].map((p: any) => [p.id, p])).values()].map((p: any) => s.contactErasures.some(e => e.subjectKind === 'operator' && e.subjectId === p.id) ? { ...p, name: '[erased]' } : p),
     unmappedRoles: historicalRoles.results.flatMap((r: any) => JSON.parse(r.data)),
     attachments: attachments.results.map((a: any) => ({ ...a, bytes: base64(a.bytes) })),
@@ -88,6 +92,15 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   }
   for (const c of content.commands) statements.push(db.prepare('INSERT INTO larder_commands VALUES(?,?,?,?,?,?)').bind(c.id, c.actor_id, c.type, c.digest, c.result, c.created_at))
   for (const a of content.commandAgents ?? []) statements.push(db.prepare('INSERT INTO larder_command_agents VALUES(?,?,?,?,?,?,?)').bind(a.command_id,a.agent_id,a.agent_name,a.sponsor_id,a.sponsor_name,a.operation_id,a.approvers))
+  for (const e of content.printAuditErasures ?? []) {
+    statements.push(db.prepare('INSERT INTO larder_audit_erasures(id,at,actor_id,subject_kind,subject_id,entries,scope) VALUES(?,?,?,?,?,?,?)')
+      .bind(e.id, e.at, e.actor_id, e.subject_kind, e.subject_id, e.entries, e.scope))
+  }
+  for (const e of content.printAudit ?? []) {
+    if (e.command_type !== 'print.document' || e.subject_kind !== 'printRuns') fail('ARCHIVE', 'The print audit contains an unrelated entry.')
+    statements.push(db.prepare('INSERT INTO larder_audit(seq,id,at,actor_id,actor_name,actor_role,source,command_id,command_type,domain,subject_kind,subject_id,subject_version,op,before,after,reason,evidence,refs,erasure_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .bind(e.seq, e.id, e.at, e.actor_id, e.actor_name, e.actor_role, e.source, e.command_id, e.command_type, e.domain, e.subject_kind, e.subject_id, e.subject_version, e.op, e.before, e.after, e.reason, e.evidence, e.refs, e.erasure_id))
+  }
   for (const f of content.attachments) {
     const bytes = Uint8Array.from(atob(f.bytes), ch => ch.charCodeAt(0))
     if (sha256(bytes) !== f.sha256) fail('CHECKSUM', `Attachment ${f.name} does not match its digest.`)

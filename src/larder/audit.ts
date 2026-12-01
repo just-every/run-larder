@@ -86,7 +86,7 @@ const bulkAbove = 40
 export function auditEntries(c: Context, before: State, type: string, payload: any, imported = false): AuditEntry[] {
   const source = c.actor.agentDoor || c.actor.role === 'agent' ? 'agent' : imported ? 'import' : 'person'
   const evidence = c.attachments.map(a => ({ id: a.id, name: scrubText(a.name).slice(0, 120), sha256: a.sha256, size: a.size }))
-  const recordedReason = type === 'print.document' ? c.s.printRuns.at(-1)!.reason : reasonOf(payload)
+  const recordedReason = type === 'print.document' ? reasonOf({ reason: payload.reason }) || 'Initial print' : reasonOf(payload)
   const reason = c.erasure ? scrubPersonalValues(recordedReason, c.erasure.values) : recordedReason
   const out: AuditEntry[] = []
   const add = (kind: string, subjectId: string, subjectVersion: number, op: AuditEntry['op'], was: unknown, now: unknown, full: unknown = now) => {

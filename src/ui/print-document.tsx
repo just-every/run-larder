@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import type { PrintKind } from '../larder/print-codes'
-import { rows, type Rec } from './api'
+import type { Rec } from './api'
 import type { Larder } from './app'
 import { Field, Form, text } from './controls'
 
 export function PrintDocument({ larder, kind, record, children }: { larder: Larder; kind: PrintKind; record?: Rec; children?: ReactNode }) {
   const s = larder.state!
-  const reprint = rows(s, 'printRuns').some(run => run.kind === kind && run.id === record?.id)
+  const reprint = record && s.printDocuments?.[kind]?.[record.id] === true
   const name = kind === 'lot' ? 'Zebra label' : 'PDF traveler'
   return <Form title={kind === 'traveler' ? 'Job traveler' : undefined} busy={larder.busy}
     submit={reprint ? `Reprint ${name}` : `Download ${name}`} onSubmit={async (data, form) => {
@@ -23,7 +23,7 @@ export function PrintDocument({ larder, kind, record, children }: { larder: Lard
       reason.value = ''
     }}>
     {children}
-    <Field label="Reprint reason" name="reason" maxLength={240} required={reprint}
+    <Field key={record?.id} label="Reprint reason" name="reason" maxLength={240} required={reprint}
       hint={reprint ? undefined : 'Required after the first download.'} />
   </Form>
 }
