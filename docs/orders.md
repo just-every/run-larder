@@ -35,9 +35,9 @@ If the terms changed, open the existing order and prepare an amendment.
 New orders reserve available stock immediately. When the company's margin
 policy requires approval, the imported order stays a quote until confirmed.
 Use **Sales channel** to see Shopify, Amazon merchant-fulfilled or wholesale
-orders in the same list. The list shows each order's promise date, material and
-production readiness, and remaining quantities by SKU. Tracking entered at
-dispatch is stored in Larder.
+orders in the same list. Each row shows the customer or channel reference,
+promise date, material and production readiness, and remaining quantities by
+SKU. Tracking entered at dispatch is stored in Larder.
 
 ## 2. Confirm and reserve
 

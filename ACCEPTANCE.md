@@ -501,8 +501,8 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 2. Replay channel events and verify exactly one demand record per order, one physical stock consumption per shipped quantity and the remaining commitments.
 3. Read provider-confirmed tracking on each connected order and distinguish an FBA replenishment transfer from a customer shipment.
 
-**Evidence.** `tests/api/channel-orders.test.mjs` and `tests/browser/channel-orders.spec.ts` at `1a4cff441fa3087a1cb57d2e1653e2b174da5970`
-**Gap.** Local Shopify and Amazon merchant-fulfilled imports join wholesale orders in one filterable list with shared inventory and partial shipment. Provider label and tracking sync, provider-confirmed tracking and FBA replenishment transfers remain open.
+**Evidence.** `tests/browser/channel-orders.spec.ts` — “DEMAND-008 import and replay channel orders and partially ship all three channels at 1440/390” (local fixtures for acceptance 1–2 at `1a4cff441fa3087a1cb57d2e1653e2b174da5970`); `tests/api/channel-orders.test.mjs` — “DEMAND-008 channel imports are authorized, atomic and idempotent by channel and source order ID” and “DEMAND-008 channel orders requiring margin approval remain unreserved quotes”
+**Gap.** Connection-backed import and event replay, provider-confirmed label and tracking readback, and separate FBA replenishment bookings remain open.
 
 #### DEMAND-009 — Foreign-currency allocation to the cent: handoff, margin and invoiced amounts agree exactly across partial shipments, reversals, reshipments and partial-return corrections
 

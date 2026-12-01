@@ -181,7 +181,7 @@
       "executable": false
     },
     "ACCEPTANCE.md": {
-      "sha256": "91c579699cb276471cfdaea1a896962ac47f8a38c70b9a3cdfec769245e48dd7",
+      "sha256": "1b2cc4b5957c6a2ed63888ac4ace256fd8a2bd2c0a55b739547d7c7a7e4c7067",
       "executable": false
     },
     "agent-surface.json": {
@@ -209,7 +209,7 @@
       "executable": false
     },
     "CONTRACT.md": {
-      "sha256": "6b7cea64eaf011b9eed9b0b3870c195efcc6462801baf1fef94577958c34f4f7",
+      "sha256": "cedcc5f615c46b66d8fefebcdf5c8aad5f6c85df51ec5d862c0b04a7841e556d",
       "executable": false
     },
     "DEMO.md": {
@@ -277,7 +277,7 @@
       "executable": false
     },
     "docs/orders.md": {
-      "sha256": "b928a766c90105498d5bbf4629c5decf067580fc9f94fd76f284d672d8c4cf8e",
+      "sha256": "2daf7d35209a83b28e38e20461b7c46e12c9498a4a1f7560db72e3546791c284",
       "executable": false
     },
     "docs/people-and-roles.md": {
