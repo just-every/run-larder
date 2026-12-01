@@ -5293,7 +5293,7 @@
       "executable": false
     },
     "tests/api/harness.mjs": {
-      "sha256": "5cae48618a5a618128aa67d1965f9672372bc97bc74be86bb3483bdc3ee4fec3",
+      "sha256": "cf6199de13adae37a34b90ee92376c66ba83fc8fb86b249e1c9d827420f54f94",
       "executable": false
     },
     "tests/api/inventory.test.mjs": {
