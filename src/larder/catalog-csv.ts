@@ -196,6 +196,7 @@ export function parseCatalogCsv(s: State, content: string, file: string): { grou
         try { group.supplier = normalizeCatalogSupplier(s, group.item, supplier) }
         catch (e) { reject(e, true) }
       }
+      if (same(group.supplier, p.beforeSupplier ?? null)) group.supplier = undefined
     }
     for (const field of Object.values(catalogItemColumns)) if (!same(before[field], group.item[field])) group.changes.push({ field, before: before[field], after: group.item[field] })
     const locationIds = new Set([...before.catalogLocations, ...group.locations].map((l: CatalogLocation) => l.locationId))

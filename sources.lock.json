@@ -1873,7 +1873,7 @@
       "executable": false
     },
     "src/larder/catalog-csv.ts": {
-      "sha256": "0d215ef4288742086d58ee239d316a082a0bb54dff5a4742b56eee8aa9eeb65f",
+      "sha256": "c05e6c2bb4ad6eac5d1ca12949f98ae3cc156fd27f21627a98c0093dfbc950c4",
       "executable": false
     },
     "src/larder/catalog-fields.ts": {
@@ -5237,7 +5237,7 @@
       "executable": false
     },
     "tests/api/catalog.test.mjs": {
-      "sha256": "d85fd2eb1cf04e0ed1c8cb284da13468ba36729c10eac3652b0401466d9fa9e4",
+      "sha256": "9fc1cd5fd94ce8e329961a9a8727fec2b7921af3d09c5f941b52f80f0a168f5b",
       "executable": false
     },
     "tests/api/certificates.test.mjs": {
