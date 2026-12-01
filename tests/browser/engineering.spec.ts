@@ -119,7 +119,10 @@ test('ENG-003 configure two sizes and finishes on the quote, compare the resolve
     invalid: [{ when: { Size: 'Small', Finish: 'Lacquer' }, reason: 'Lacquer is only offered on the Large board.' }] })
   for (const width of [1440]) {
     await page.setViewportSize({ width, height: 1000 })
-    await page.goto(origin + '/app#orders'); await page.reload(); await settled(page)
+    await page.reload()
+    await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+    await page.getByRole('navigation', { name: 'Larder' }).getByRole('link', { name: 'Orders', exact: true }).click()
+    await expect(page).toHaveURL(/#orders$/)
     const quote = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Configured quote', exact: true }) })
     await quote.getByLabel('Customer', { exact: true }).selectOption(customer.id)
     await quote.getByLabel('Promise date', { exact: true }).fill('2030-01-10')
