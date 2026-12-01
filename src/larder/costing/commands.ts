@@ -149,13 +149,16 @@ export function costing(c: Context, type: string, p: any): Row | undefined {
       const through = cumulative === totalGood ? goodValue : (goodValue * cumulative + totalGood / 2n) / totalGood
       const targetValue = through - assigned
       assigned = through
-      const previous = valuedRate(c.s, m),
+      // A production revaluation replaces the job-cost basis. Approved
+      // freight remains its own additive financial entry.
+      const base = { landed: false }
+      const previous = valuedRate(c.s, m, base),
         rate = divide(targetValue, m.quantity),
         residual = targetValue - times(m.quantity, rate)
       const lotMovements = c.s.movements.filter((x) => x.itemId === m.itemId && x.lotId === m.lotId)
       const onHand = lotMovements.reduce((n, x) => n + x.quantity, 0n),
-        previousStock = lotMovements.reduce((n, x) => n + valuedAmount(c.s, x), 0n)
-      const change = targetValue - valuedAmount(c.s, m),
+        previousStock = lotMovements.reduce((n, x) => n + valuedAmount(c.s, x, base), 0n)
+      const change = targetValue - valuedAmount(c.s, m, base),
         stockChange = times(onHand, rate) + residualAt(residual, onHand, m.quantity) - previousStock
       return {
         movementId: m.id,

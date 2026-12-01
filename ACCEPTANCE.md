@@ -783,8 +783,8 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 **Acceptance.**
 1. Allocate a late freight bill across partly consumed receipts, review stock, COGS and WIP adjustments and send approved correcting journals to the ledger.
 
-**Evidence.** `src/larder/purchasing.ts`; `src/larder/handoff.ts`; `tests/api/flows.test.mjs`; `tests/browser/receiving.spec.ts`; `tests/api/flows.test.mjs`; `src/ui/purchase-accounting.tsx`; `src/larder/trace-graph.ts`; `tests/browser/receiving.spec.ts`
-**Gap.** Native quantity/value/weight allocations and exact once-only handoff corrections ship. Missing journey: completed-production and return attribution, valuation-subledger correction, all CT decision-input riders and correcting QBO/Xero journals with reconciliation/readback.
+**Evidence.** `tests/api/flows.test.mjs` — “Late landed charges conserve quantity, value and weight allocations across receipts and direct COGS”; `tests/api/flows.test.mjs` — “BUY-005 late freight follows a receipt through a partly shipped batch into stock and COGS once”; `tests/browser/receiving.spec.ts` — “BUY-005 review a late freight bill from receipt to finished stock and shipments, then approve the two corrections”
+**Gap.** Native allocation and once-only handoff corrections include exact receipt-to-batch attribution and local finished-stock and shipped-COGS valuation. Remaining scope includes return and multistage production attribution, raw-stock and open-WIP valuation, complete CT decision-input rider coverage and correcting QBO/Xero journals with reconciliation/readback.
 
 #### BUY-006 — Supplier returns and credits
 

@@ -2402,6 +2402,87 @@ test('Late landed charges conserve quantity, value and weight allocations across
   }
 })
 
+test('BUY-005 late freight follows a receipt through a partly shipped batch into stock and COGS once', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const p = await purchasingFixture(h), source = p.receipt.lines[0]
+  const accounts = await h.person('synthetic-larder-finished-freight@example.test', 'accounts')
+  const made = await h.command('item.save', { sku: 'synthetic-larder-finished-freight', name: 'Finished crate', kind: 'make', baseUnit: 'each' })
+  const customer = await h.command('party.save', { name: 'Freight allocation customer', kind: 'customer' })
+  await h.command('bom.revise', { itemId: made.id, components: [{ itemId: p.item.id, quantity: '2' }] })
+  await zeroCostPolicy(h)
+  const job = await costJob(h, made, p.location, '5', [{ itemId: p.item.id, locationId: p.location.id, quantity: '10', lotId: source.lotId }], '5', '0', 'FREIGHT-FINISHED')
+  const output = job.outputs[0]
+  const base = await h.command('costing.valuation.prepare', { workOrderId: job.id, reason: 'Review the base job cost' })
+  await h.command('costing.valuation.approve', { valuationId: base.id, version: base.version, reason: 'Approve the base job cost' })
+  const quote = () => h.command('so.quote', { customerId: customer.id, promiseDate: '2026-12-01', lines: [{ itemId: made.id, quantity: '5', unitPrice: '20' }] })
+  let so = await quote()
+  assert.equal(so.lines[0].quotedUnitCost, '4')
+  so = await h.command('so.confirm', { orderId: so.id, version: so.version })
+  const ship = async quantity => {
+    let sh = await h.command('shipment.pick', { orderId: so.id, lines: [{ lineId: so.lines[0].id, locationId: p.location.id, quantity }] })
+    sh = await h.command('shipment.pack', { shipmentId: sh.id, version: sh.version, packages: 1 })
+    return h.command('shipment.ship', { shipmentId: sh.id, version: sh.version, carrier: 'Collection' })
+  }
+  const prepare = async () => {
+    const po = await accounts.run('po.landed.prepare', {
+      poId: p.po.id, version: (await p.current()).version, reason: 'Allocate the carrier bill', kind: 'freight',
+      policy: 'quantity', amount: '10.000001', reference: 'FREIGHT-FINISHED-1',
+      sources: [{ movementId: source.movementId }], evidence: evidence('Carrier bill'),
+    })
+    return po.landedCharges.at(-1)
+  }
+  const approvePayload = async charge => ({ poId: p.po.id, version: (await p.current()).version, chargeId: charge.id, reason: 'Reviewed exact lot and shipment allocation' })
+  const costs = async () => (await costReport(h, 'margins', `?orderId=${so.id}`, accounts.cookie)).rows[0].sources.map(x => x.cost)
+
+  const stale = await prepare()
+  const first = await ship('2')
+  await h.command('po.landed.approve', await approvePayload(stale), { error: 'STALE' })
+  assert.deepEqual(await costs(), ['8'])
+  const charge = await prepare()
+  const before = await h.state()
+  const receiptLine = charge.lines[0], finished = receiptLine.finishedGoods[0]
+  assert.equal(receiptLine.movementId, source.movementId)
+  assert.deepEqual([receiptLine.stock, receiptLine.cogs, receiptLine.wip], ['6', '4.000001', '0'])
+  assert.deepEqual([finished.workOrderId, finished.batchId, finished.lotId, finished.movementId], [job.id, output.id, output.lotId, output.movementId])
+  assert.deepEqual([finished.inputQuantity, finished.quantity, finished.stockQuantity, finished.shippedQuantity], ['10', '5', '3', '2'])
+  assert.deepEqual(finished.issues, [{ movementId: output.allocations[0].movementId, quantity: '10' }])
+  assert.deepEqual(finished.shipmentMovementIds, first.lines[0].movementIds)
+  assert.deepEqual(await costs(), ['8'])
+
+  const payload = await approvePayload(charge), commandId = crypto.randomUUID()
+  await accounts.run('po.landed.approve', payload, { error: 'FORBIDDEN' })
+  const approved = await h.command('po.landed.approve', payload, { commandId })
+  assert.equal(approved.landedCharges.at(-1).status, 'approved')
+  assert.deepEqual(await h.command('po.landed.approve', payload, { commandId }), approved)
+  await h.command('po.landed.approve', { ...payload, reason: 'Changed reason' }, { commandId, error: 'IDEMPOTENCY' })
+  const after = await h.invariant()
+  assert.deepEqual(after.movements, before.movements)
+  assert.deepEqual(after.positions, before.positions)
+  assert.deepEqual(await costs(), ['12.000001'])
+  assert.equal((await quote()).lines[0].quotedUnitCost, '6')
+
+  const batch = await accounts.run('handoff.prepare', {})
+  const corrections = batch.lines.filter(l => l.purchasingCorrectionIds?.some(id => id.startsWith(charge.id)))
+  assert.deepEqual(corrections.map(l => [l.type, l.quantity, l.amount]), [
+    ['Landed cost STOCK correction (no stock quantity)', '0', '6'],
+    ['Landed cost COGS correction (no stock quantity)', '0', '4.000001'],
+  ])
+  assert.equal(corrections.reduce((n, l) => n + parse(l.amount), 0n), parse(charge.amount))
+  assert.deepEqual(corrections[0].sourceMovementIds, [source.movementId, finished.issues[0].movementId, output.movementId])
+  assert.deepEqual(corrections[1].sourceMovementIds, [...corrections[0].sourceMovementIds, ...first.lines[0].movementIds])
+  await h.command('po.landed.approve', payload, { commandId })
+  await accounts.run('handoff.prepare', {}, { error: 'NOTHING_TO_HAND_OFF' })
+
+  const revalue = await h.command('costing.valuation.prepare', { workOrderId: job.id, reason: 'Review the production basis again' })
+  assert.deepEqual(revalue.lines.map(l => [l.valueChange, l.stockValueChange]), [['0', '0']])
+  await ship('3')
+  assert.deepEqual(await costs(), ['12.000001', '18'])
+  const final = await h.invariant()
+  assert.deepEqual(final.movements.slice(0, before.movements.length), before.movements)
+  assert.equal(final.movements.at(-1).unitCost, '4')
+  assert.equal(final.positions.some(x => x.lotId === output.lotId), false)
+})
+
 test('Supplier financial state and original evidence obey live cost restrictions', async t => {
   const h = await installation(); t.after(() => h.close())
   const p = await purchasingFixture(h), manager = await h.person('synthetic-larder-819-cost-scope@example.test', 'manager')

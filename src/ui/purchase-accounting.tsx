@@ -1,4 +1,5 @@
-import { can, itemName, personName, rows, type Rec } from './api'
+import type { FinishedLandedValue } from '../larder/costing/valuation'
+import { byId, can, itemName, personName, rows, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Choose, Details, Field, Form, Table, fileBase64, text } from './controls'
 import { day, qty, words } from './format'
@@ -10,6 +11,23 @@ const proof = async (d: FormData) => {
 }
 function DecisionFields() {
   return <><Field label="Decision reason" name="reason" /><Field label="Evidence file" name="evidence" type="file" /></>
+}
+
+function FinishedGoodsAllocation({ s, lotId, outputs }: { s: LarderState; lotId: string; outputs: FinishedLandedValue[] }) {
+  const receiptLot = byId(s, 'lots', lotId)?.code
+  return <section aria-label={`Finished goods from receipt lot ${receiptLot}`}>
+    <h4>Finished goods from receipt lot {receiptLot}</h4>
+    <Table head={['Output lot', 'Work order', 'Receipt units used', 'Units in stock', 'Finished stock', 'Units shipped', 'Shipped COGS', 'Shipments']} numeric={[2, 3, 4, 5, 6]}>
+      {outputs.map(output => <tr key={output.movementId}>
+        <td>{byId(s, 'lots', output.lotId)?.code}<small>{itemName(s, output.itemId)}</small></td>
+        <td><a href={`#make/wo/${output.workOrderId}`}>{byId(s, 'workOrders', output.workOrderId)?.reference ?? 'Work order'}</a></td>
+        <td className="num">{output.inputQuantity}</td><td className="num">{output.stockQuantity}</td><td className="num">{output.stock}</td>
+        <td className="num">{output.shippedQuantity}</td><td className="num">{output.cogs}</td>
+        <td>{[...new Set(output.shipmentIds)].map(id => byId(s, 'shipments', id)).filter(shipment => shipment !== undefined)
+          .map(shipment => <div key={shipment.id}><a href={`#orders/${shipment.orderId}`}>{shipment.reference}</a></div>)}</td>
+      </tr>)}
+    </Table>
+  </section>
 }
 
 // The existing command door supplies live authority, exact versions and replay protection.
@@ -40,13 +58,15 @@ export function PurchaseAccounting({ larder, po }: { larder: Larder; po: Rec }) 
       </section>)}
     </Card>
     <Card title="Landed cost allocations">
-      <p>Review separate stock, direct COGS and open WIP handoff lines. Physical movements and the valuation subledger remain unchanged. Completed production and unsupported returns are refused.</p>
+      <p>Review stock, shipped cost of goods sold (COGS) and open work in progress (WIP). Owner approval applies the finished-goods value adjustments and records corrections for the accountant handoff.</p>
       {accounts && sources.length > 0 && <details><summary>Prepare allocation</summary><Form submit="Prepare allocation" busy={larder.busy} onSubmit={async d => run('po.landed.prepare', d, { kind: text(d, 'kind'), policy: text(d, 'policy'), reference: text(d, 'reference'), amount: text(d, 'amount'), correctsId: text(d, 'correctsId') || undefined, evidence: await proof(d), sources: sources.filter(l => d.get(`source.${l.movementId}`) === 'on').map(l => ({ movementId: l.movementId, weight: text(d, `weight.${l.movementId}`) || undefined })) })}>
         <Choose label="Charge kind" name="kind" options={choices(['freight', 'duty', 'insurance', 'handling'])} /><Choose label="Allocation basis" name="policy" options={choices(['quantity', 'value', 'weight'])} /><Field label="Signed charge amount" name="amount" inputMode="decimal" /><Field label="Charge reference" name="reference" /><Choose label="Corrects approved charge" name="correctsId" required={false} options={(po.landedCharges ?? []).filter((c: any) => c.status === 'approved').map((c: any) => ({ value: c.id, label: c.reference }))} />
         {sources.map(l => <div className="line" key={l.movementId}><label><input type="checkbox" name={`source.${l.movementId}`} /> {label(l)}</label><Field label={`Supplied weight for ${label(l)}`} name={`weight.${l.movementId}`} inputMode="decimal" required={false} /></div>)}<DecisionFields />
       </Form></details>}
-      {(po.landedCharges ?? []).map((charge: any) => <section aria-label={`Allocation ${charge.reference}`} key={charge.id}><h3>{charge.reference} · {charge.status}</h3><p>{charge.kind} · {charge.policy} · {po.currency} {charge.amount}</p><p>Six-decimal cumulative allocation truncates each share; the final share receives the remainder. Review the exact amounts below.</p>
-        <Table head={['Receipt lot', 'Allocated', 'Stock', 'Direct COGS', 'Open WIP']}>{charge.lines.map((l: any) => <tr key={l.movementId}><td>{rows(s, 'lots').find(x => x.id === l.lotId)?.code}</td><td>{l.amount}</td><td>{l.stock}</td><td>{l.cogs}</td><td>{l.wip}</td></tr>)}</Table><Details label="Allocation evidence and decision" value={charge} s={s} />
+      {(po.landedCharges ?? []).map((charge: any) => <section aria-label={`Allocation ${charge.reference}`} key={charge.id}><h3>{charge.reference} · {charge.status}</h3><p>{charge.kind} · {charge.policy} · {po.currency} {charge.amount}</p><p>Cumulative shares are truncated to six decimal places. The last share receives the remainder.</p>
+        <Table head={['Receipt lot', 'Allocated', 'Stock', 'Shipped COGS', 'Open WIP']}>{charge.lines.map((l: any) => <tr key={l.movementId}><td>{byId(s, 'lots', l.lotId)?.code}</td><td>{l.amount}</td><td>{l.stock}</td><td>{l.cogs}</td><td>{l.wip}</td></tr>)}</Table>
+        {charge.lines.filter((l: any) => l.finishedGoods?.length).map((l: any) => <FinishedGoodsAllocation key={l.movementId} s={s} lotId={l.lotId} outputs={l.finishedGoods} />)}
+        <Details label="Allocation evidence and decision" value={charge} s={s} />
         {owner && charge.status === 'draft' && <Form submit="Approve exact allocation" busy={larder.busy} onSubmit={d => run('po.landed.approve', d, { chargeId: charge.id })}><Field label="Approval reason" name="reason" /></Form>}
       </section>)}
     </Card>

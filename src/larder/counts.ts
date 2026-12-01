@@ -20,7 +20,7 @@ export function counts(c: Context, type: string, p: any): Row | undefined {
       const counted = decimal(p.counted, 'counted quantity'), lotId = p.lotId ? get(c.s, 'lots', p.lotId, 'lot').id : ''
       // Without a lot, the count covers everything available at the location.
       const system = balance(c.s, item.id, location.id, 'available', lotId || undefined)
-      return row(c, 'counts', { reference: nextReference(c.s.counts, 'CT'), itemId: item.id, locationId: location.id, lotId, counted: format(counted), system: format(system), variance: format(counted - system), frontier: c.s.movements.at(-1)?.sequence ?? 0, unitCost: format(averageCost(c.s, item.id)), note: optionalText(p.note, 'note', 400), status: counted === system ? 'matched' : 'awaiting approval' })
+      return row(c, 'counts', { reference: nextReference(c.s.counts, 'CT'), itemId: item.id, locationId: location.id, lotId, counted: format(counted), system: format(system), variance: format(counted - system), frontier: c.s.movements.at(-1)?.sequence ?? 0, unitCost: format(averageCost(c.s, item.id, { landed: false })), note: optionalText(p.note, 'note', 400), status: counted === system ? 'matched' : 'awaiting approval' })
     }
     case 'count.approve':
     case 'count.reject': {

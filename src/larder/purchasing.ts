@@ -10,6 +10,7 @@ import { attach } from './attachments'
 import { toBase } from './catalogue'
 import { SCALE, decimal, format, times } from './decimal'
 import { isSerial, newSerials } from './serials'
+import { traceLandedCost } from './costing/landed-trace'
 import { fail } from './problem'
 import { allow, approver } from './roles'
 import { authorize, gate } from './approval-policy'
@@ -327,21 +328,14 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
       const m = c.s.movements.find(m => m.id === x.movementId && m.kind === 'receipt' && m.lotId && c.s.receipts.some(r => r.id === m.documentId && r.poId === po.id)) ?? fail('INPUT', 'Choose an exact lotted receipt on this purchase order.')
       const weight = policy === 'quantity' ? m.quantity : policy === 'value' ? times(m.quantity, m.unitCost) : decimal(x.weight, 'allocation weight', { positive: true })
       if (weight <= 0n) fail('INPUT', 'Allocation bases must be positive.')
-      const movements = c.s.movements.filter(x => x.lotId === m.lotId)
-      // Completed production needs exact downstream value attribution: never guess it from a job-level total.
-      const out = movements.filter(x => x.quantity < 0n && !['transfer', 'release'].includes(x.kind))
-      if (out.some(x => !['issue', 'shipment'].includes(x.kind) || (x.kind === 'issue' && c.s.workOrders.some(w => w.id === x.documentId && (decimal(w.output) > 0n || w.status === 'closed'))))) fail('LANDED_TRACE', 'This receipt needs downstream production or return cost attribution before allocation.')
-      const stock = movements.reduce((n, x) => n + x.quantity, 0n), wip = -out.filter(x => x.kind === 'issue').reduce((n, x) => n + x.quantity, 0n), cogs = -out.filter(x => x.kind === 'shipment').reduce((n, x) => n + x.quantity, 0n)
-      if (stock + wip + cogs !== m.quantity) fail('LANDED_TRACE', 'The receipt quantity does not reconcile to stock, open WIP and direct COGS.')
-      return { movementId: m.id, itemId: m.itemId, lotId: m.lotId, weight, stock, wip, cogs, quantity: m.quantity }
+      return { movement: m, weight }
     })
     const total = sources.reduce((n, x) => n + x.weight, 0n)
     let assigned = 0n, cumulative = 0n
-    const lines = sources.map(x => {
-      cumulative += x.weight
+    const lines = sources.map(({ movement, weight }) => {
+      cumulative += weight
       const through = amount * cumulative / total, allocation = through - assigned; assigned = through
-      const stock = allocation * x.stock / x.quantity, wip = allocation * (x.stock + x.wip) / x.quantity - stock
-      return { movementId: x.movementId, itemId: x.itemId, lotId: x.lotId, weight: format(x.weight), quantity: format(x.quantity), amount: format(allocation), stock: format(stock), wip: format(wip), cogs: format(allocation - stock - wip) }
+      return { movementId: movement.id, itemId: movement.itemId, lotId: movement.lotId, weight: format(weight), quantity: format(movement.quantity), amount: format(allocation), ...traceLandedCost(c.s, movement, allocation) }
     })
     charges.push({ ...stamp(), kind: oneOf(p.kind, ['freight', 'duty', 'insurance', 'handling'] as const, 'charge kind'), policy, amount: format(amount), reference: text(p.reference, 'charge reference', 120), evidence: attach(c, p.evidence), correctsId: p.correctsId ?? '', lines, stateVersion: c.s.version + 1, status: 'draft' })
     return saved()
@@ -352,6 +346,7 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     if (charge.status !== 'draft') fail('STATE', 'Approve a draft charge once.')
     if (c.s.purchaseOrders.some(o => o.supplierId === po.supplierId && (o.landedCharges ?? []).some((x: any) => x.status === 'approved' && x.reference === charge.reference))) fail('DUPLICATE_CHARGE', 'That supplier charge is already approved.')
     if (charge.stateVersion !== c.s.version) fail('STALE', 'Stock or financial records changed; prepare a fresh allocation.')
+    c.preparedBy = charge.by
     Object.assign(charge, { status: 'approved', approval: stamp() })
     return saved()
   }

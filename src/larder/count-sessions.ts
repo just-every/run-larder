@@ -10,7 +10,7 @@ const pending = (s: Row) => s.status !== 'complete'
 const abs = (n: bigint) => n < 0n ? -n : n
 function snapshot(c: Context, line: any, locationId: string) {
   const system = balance(c.s, line.itemId, locationId, 'available', line.lotId)
-  const unitCost = averageCost(c.s, line.itemId)
+  const unitCost = averageCost(c.s, line.itemId, { landed: false })
   return { system: format(system), unitCost: format(unitCost), value: format(times(system, unitCost)), frontier: c.s.movements.at(-1)?.sequence ?? 0 }
 }
 

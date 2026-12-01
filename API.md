@@ -1118,16 +1118,25 @@ default awaiting ct approval; the contract gaps remain partial.
   `handling`), `policy` (`quantity`, `value`, `weight`), signed `amount`, `reference`,
   `evidence`, `sources` containing exact receipt `movementId` and a positive
   `weight` for that policy. Negative corrections also name approved `correctsId`.
-  Allocation conserves the six-place amount across stock, open WIP and direct COGS;
-  completed production or unsupported return attribution refuses with `LANDED_TRACE`.
+  Allocation conserves the six-place amount across stock, open WIP and shipped
+  COGS. For traced production, each receipt line's `finishedGoods` lists the
+  issued receipt quantities, output movement and lot, shipment movements and
+  reviewed stock and COGS amounts. The receipt share follows recorded issue
+  quantities to finished batches, then follows produced units to stock and
+  shipments. Cumulative shares truncate at six places and conserve the bill.
+  Missing batch evidence, ambiguous scrap, further production consumption and
+  unsupported return attribution refuse with `LANDED_TRACE`.
 - `po.landed.approve` (owner) takes `chargeId`, requiring unchanged state since
-  preparation. This prepares correction lines without applying valuation changes.
+  preparation. Approved finished-goods shares add to the lot's financial
+  valuation and shipped cost. The approved charge retains the correction
+  separately from the original movements and production valuation.
 
 Approved credits and landed charges enter the existing accountant handoff once.
 Each line retains `purchasingCorrectionIds` and `sourceMovementIds`; quantities
 are zero. Credits correct payables, while dispatch movements account for physical
-stock. Landed lines label their destination as stock, WIP or COGS. The CSV and
-acknowledgement door retain exact amounts and ledger references.
+stock. Landed lines label their destination as stock, WIP or COGS and link
+the receipt and relevant issue, output and shipment movements. The CSV and
+acknowledgement door retain amounts and accountant ledger references.
 
 
 ## Recorded material WIP

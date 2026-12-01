@@ -2,6 +2,7 @@
 // for the external ledger, acknowledged line by line with ledger references.
 // Larder never posts journals; the accountant's ledger stays the authority.
 import { cents, decimal, format, times } from './decimal'
+import type { FinishedLandedValue } from './costing/valuation'
 import { fail } from './problem'
 import { saleAllocations } from './sales-money'
 import { shipmentPrice } from './sales-terms'
@@ -128,7 +129,12 @@ function purchasingCorrections(s: State) {
         cumulative += decimal(l[k], 'correction', { signed: true })
         const through = decimal(cents(cumulative), 'rounded correction', { signed: true }), amountCents = cents(through - presented)
         presented = through
-        return { ...base, id: newId(), purchasingCorrectionIds: [`${x.id}:${l.movementId}:${k}`], sourceMovementIds: [l.movementId], type: `Landed cost ${k.toUpperCase()} correction (no stock quantity)`, partyReference: x.reference, amount: l[k], amountCents, date: x.approval.at.slice(0, 10), correctsChargeId: x.correctsId, allocationPolicy: x.policy }
+        const outputs: FinishedLandedValue[] = l.finishedGoods ?? []
+        const sources = outputs.filter(v => k === 'stock' ? v.stock !== '0' : k === 'cogs' && v.cogs !== '0')
+        const sourceMovementIds = [...new Set([l.movementId, ...sources.flatMap(v => [
+          ...v.issues.map(issue => issue.movementId), v.movementId, ...(k === 'cogs' ? v.shipmentMovementIds : []),
+        ])])]
+        return { ...base, id: newId(), purchasingCorrectionIds: [`${x.id}:${l.movementId}:${k}`], sourceMovementIds, type: `Landed cost ${k.toUpperCase()} correction (no stock quantity)`, partyReference: x.reference, amount: l[k], amountCents, date: x.approval.at.slice(0, 10), correctsChargeId: x.correctsId, allocationPolicy: x.policy }
       })).filter((l: any) => !done.has(l.purchasingCorrectionIds[0]))
     })
     return [...credits, ...landed]

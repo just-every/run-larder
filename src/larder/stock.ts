@@ -42,11 +42,11 @@ export const reservedQuantity = (s: State, demandId: string, lineId: string) => 
 
 // Weighted average cost of what is on hand (both statuses); the last inbound
 // cost when nothing is on hand.
-export function averageCost(s: State, itemId: string): bigint {
+export function averageCost(s: State, itemId: string, { landed = true } = {}): bigint {
   let quantity = 0n, value = 0n, last = 0n
   for (const m of s.movements) if (m.itemId === itemId) {
-    quantity += m.quantity; value += valuedAmount(s,m)
-    if (m.quantity > 0) last = valuedRate(s, m)
+    quantity += m.quantity; value += valuedAmount(s, m, { landed })
+    if (m.quantity > 0) last = valuedRate(s, m, { landed })
   }
   return quantity > 0n ? (value > 0n ? divide(value, quantity) : 0n) : last
 }
@@ -60,7 +60,7 @@ function recoveryCost(s: State, lotId: string) {
   // A physical close is not authority to change the existing WAC basis.
   if (s.lots.some(l => l.id === lotId && l.source === 'production') && !s.costValuations.some(v => v.status === 'approved' && v.lines.some((line: any) => line.lotId === lotId))) return undefined
   const source = s.movements.find(m => m.lotId === lotId && ['repair-output', 'recovered-component', 'subcontract-output', 'output'].includes(m.kind))
-  return source ? valuedRate(s, source) : undefined
+  return source ? valuedRate(s, source, { landed: false }) : undefined
 }
 
 export function move(c: Context, x: MoveInput): Movement {
@@ -93,7 +93,8 @@ export function move(c: Context, x: MoveInput): Movement {
   }
   const m: Movement = {
     id: newId(), sequence: (c.s.movements.at(-1)?.sequence ?? 0) + 1, itemId: x.itemId, locationId: x.locationId, status: x.status, lotId,
-    quantity: x.quantity, unitCost: x.unitCost ?? (recoveryCost(c.s, lotId) ?? averageCost(c.s, x.itemId)), kind: x.kind, documentKind: x.documentKind, documentId: x.documentId,
+    // Record the movement basis separately so the financial freight layer is applied once.
+    quantity: x.quantity, unitCost: x.unitCost ?? (recoveryCost(c.s, lotId) ?? averageCost(c.s, x.itemId, { landed: false })), kind: x.kind, documentKind: x.documentKind, documentId: x.documentId,
     reversesId: x.reversesId ?? null, actorId: c.actor.id, commandId: c.commandId, importId: x.importId ?? null, reason: x.reason, createdAt: c.now,
   }
   if (m.unitCost < 0n) fail('INPUT', 'Unit cost cannot be negative.')
