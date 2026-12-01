@@ -58,7 +58,7 @@ Set `RER_NODE_AUTO=0` to disable automatic selection. If selection is disabled
 or acquisition fails, the command reports a repair invocation in this form:
 `npm exec --yes --package=node@VERSION -- node SCRIPT VERB --cwd PROJECT`.
 Help, check, describe, doctor and stop do not select or acquire Node.
-See [pinned runtime recovery](RUN-LOCALLY.md#recover-a-pinned-runtime-download)
+See [pinned runtime recovery](RUN-LOCALLY.md#when-pinned-tool-downloads-fail)
 if the downloader cannot reach a release host.
 
 After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.

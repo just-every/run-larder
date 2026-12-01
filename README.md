@@ -66,7 +66,7 @@ rer dev
 
 For an agent shell, use [unattended local owner setup](RUN-LOCALLY.md#unattended-local-owner-setup).
 For a container that leaves exited Workers behind, see
-[Run inside a Linux container](RUN-LOCALLY.md#run-inside-a-linux-container).
+[Run inside a Linux container](RUN-LOCALLY.md#linux-containers-without-a-reaping-init).
 
 Commands that run project work select the exact Node version declared by the
 project. They use an exact matching installed runtime or a checksum-verified
