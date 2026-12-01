@@ -237,7 +237,7 @@
       "executable": false
     },
     "docs/company-agents.md": {
-      "sha256": "723f1c59a55973326ea37919842a423138e73573fb9c55c15057334d3979eda0",
+      "sha256": "467f775fad1056756a10494552faeac6af7dd680e61c3c37227807e36b64a010",
       "executable": false
     },
     "docs/contract/COVERAGE.json": {
@@ -2285,7 +2285,7 @@
       "executable": false
     },
     "src/larder/scheduling/booking-guards.ts": {
-      "sha256": "266a5306248420a64d916b597c620652c2fc42b2bb5c91cd9d054e0772bb3810",
+      "sha256": "0edff96f65d4b36c315072745f446b1a8c6a7db645f2851a19c2e931e1aedb70",
       "executable": false
     },
     "src/larder/scheduling/booking.ts": {
@@ -2333,7 +2333,7 @@
       "executable": false
     },
     "src/larder/scheduling/recovery.ts": {
-      "sha256": "614b541b18d1105a859e7e7afc9bac68aef97cfee19e7eea27ec32fbd035d096",
+      "sha256": "c5dc0965b2927951661d2dc57b16a24ed76f5ea5fb34554e866c794f0d406249",
       "executable": false
     },
     "src/larder/scheduling/reschedule.ts": {
@@ -5205,7 +5205,7 @@
       "executable": false
     },
     "tests/api/agent-recovery.test.mjs": {
-      "sha256": "c7a5a2e4cd4194868319f8ca89906d92c63b4311f368605cde9bd508991d54da",
+      "sha256": "d7c41b967635cad903390bb7bc69dc3d09853dc97799ac2d1d738c0450f243ac",
       "executable": false
     },
     "tests/api/audit-retention.test.mjs": {

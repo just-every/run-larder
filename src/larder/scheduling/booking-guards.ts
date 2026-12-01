@@ -15,7 +15,8 @@ export function bookingGuards(db: D1Database, c: Context, before: State): D1Prep
     ...(booking.agentDecision ? [
       db.prepare(`INSERT INTO larder_guard(id,ok) SELECT ?,CASE WHEN clock<=julianday(?) AND date(clock)=? AND
         (SELECT json_group_array(json_object('id',id,'name',name,'role',role)) FROM (${activePeopleSql} ORDER BY o.id))=? THEN 1 ELSE 0 END
-        FROM (SELECT julianday('now') AS clock)`).bind(crypto.randomUUID(), booking.asOf, c.now.slice(0,10), JSON.stringify(c.people?.slice().sort((a,b)=>a.id.localeCompare(b.id)))),
+        FROM (SELECT julianday('now') AS clock)`).bind(crypto.randomUUID(), c.s.schedulePlans.find(plan=>plan.id===booking.planId)?.after.startsAt ?? null,
+          c.now.slice(0,10), JSON.stringify(c.people?.slice().sort((a,b)=>a.id.localeCompare(b.id)))),
     ] : []),
   ])
 }

@@ -125,7 +125,7 @@ export function agentRecoverySelection(c: Context, plan: Row, p: any) {
   const option = plan.recoveryOptions?.find((o: any) => o.id === p.optionId)
   if (plan.kind !== 'reflow' || !plan.event || !option?.feasible || !option.movedOperations?.length ||
       plan.extraWork?.length || plan.overtime?.length || plan.outages?.length ||
-      option.promiseEffects.some((effect: any) => !effect.feasible)) fail('AUTHORITY', 'Choose a retained feasible event recovery option for internal sequencing.')
+      !Array.isArray(option.promiseEffects) || option.promiseEffects.some((effect: any) => !effect.feasible)) fail('AUTHORITY', 'Choose a retained feasible event recovery option for internal sequencing.')
   const { reviewed, classification } = selection(c, plan, option)
   if (requiresPersonSignature(c, scheduleSignatures(plan, reviewed, classification, p))) fail('PERSON_SIGNATURE_REQUIRED', 'This recovery option needs a separate native schedule signature.')
   return { option, classification: classification! }

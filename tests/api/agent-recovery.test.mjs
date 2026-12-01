@@ -13,7 +13,7 @@ async function pairedInstallation(t, held) {
   const owner = { sub: 'recovery-owner', email: 'owner@example.test' }
   const person = { sub: 'recovery-planner', email: 'planner@example.test' }
   const reviewer = { sub: 'recovery-reviewer', email: 'reviewer@example.test' }
-  const h = await installation({ now: '2026-10-25T12:00:00.000Z', agentBindings: origin => ({
+  const h = await installation({ now: '2026-11-25T00:00:00.000Z', agentBindings: origin => ({
     RER_OWNER_CLAIM_ISSUER: signer.issuer, RER_OWNER_CLAIM_INSTALLATION_ID: signer.installationId, RER_OWNER_CLAIM_PUBLIC_KEYS: JSON.stringify(keys),
     RER_BUSINESS_TRUST: JSON.stringify({ v:1, issuer:signer.issuer, audience:origin, subject:signer.installationId, email:owner.email, keys }),
   }) })
@@ -55,7 +55,8 @@ function content(answer) {
 
 for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${held ? 'waits for the named reviewer' : 'books under autonomous policy'}, preserves the ship date, refuses stale inputs and replays once`, async t => {
   const {h,planner,dana,reviewer,context,mcp,adopt:callAdopt,read} = await pairedInstallation(t, held)
-  const {names,order,job,po} = await recoveryFixture(h, await workshop(h), planner)
+  const asOf = '2026-11-25T00:00:01.000Z'
+  const {names,order,job,po} = await recoveryFixture(h, await workshop(h), planner, {asOf})
   await h.command('po.revise', {poId:po.id,version:po.version,expectedDate:'2026-11-26',note:'Supplier reports one day late'})
   const listed = (await mcp('tools/list')).result.tools.find(definition => definition.name === 'larder.schedule.adopt')
   assert.deepEqual(listed._meta['com.runeditrun/classes'], ['standard'])
@@ -112,6 +113,9 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
   assert.deepEqual(await recoveryBusiness(h), signatureBaseline)
   await h.command('approval.policy', {category:'schedule',thresholdMinutes:0,signatures:2,enabled:false,reason:'Return to company planning policy'})
 
+  // The finite scheduler rounds its start up to the next minute. Commit must
+  // use that exact reviewed start even when the requested instant has passed.
+  await h.advanceClock('2026-11-25T00:00:02.000Z')
   let answer = await adopt(args)
   const decision = answer.result._meta[DECISION]
   assert.deepEqual(decision.classes.map(({class:cls,facts})=>[cls,facts.measure,facts.optionDigest,facts.inputDigest]),
@@ -141,6 +145,8 @@ for (const held of [true, false]) test(`AGENT-001 MCP machine-outage recovery ${
   assert.deepEqual([booked.agentDecision.kind,booked.agentDecision.agent.id,booked.agentDecision.for.id], ['agent',context.agentId,planner.id])
   assert.deepEqual(booked.agentDecision.policyApprovers, held ? [{id:dana.id,name:'Dana Reviewer'}] : [])
   assert.deepEqual(after.salesOrders.find(p => p.id === order.id), order)
+  const finite = await (await h.request(`/api/larder/scheduling/finite?asOf=${encodeURIComponent(asOf)}&days=7`)).json()
+  assert.ok(finite.provenance.operations.some(op => op.workOrderId === job.id && op.kind === 'active-booking' && op.booking.id === booking.id))
   const baseline = await recoveryBusiness(h)
   assert.deepEqual(content(await adopt(args)), booked)
   assert.equal(errorCode(await adopt({...args,optionId:plan.recoveryOptions[0].id})), 'idempotency_conflict')
