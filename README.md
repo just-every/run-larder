@@ -109,12 +109,21 @@ rer describe
 `verify` ends by loading each public page of the production build in Chromium to
 prove its sections hydrate as separate units (`src/base/hydration/README.md`); run
 `pnpm exec playwright install chromium` once on a new machine.
+See [browser verification](RUN-LOCALLY.md#browser-verification) for the focused
+journeys and the system Chromium option.
 
 Reset is destructive local cleanup. Import requires an empty destination and
 explicit confirmation. Use `rer describe` to inspect the
 checkout's actual commands and flags. The maintained pins are Node 22.20.0 and
 pnpm 10.12.4. Read `RUN-LOCALLY.md` for data custody, deploy requirements and
 remote-transfer support.
+
+## Adapt Larder for a business
+
+Start with the [adaptation guide](ADAPTING.md) to choose between checkout
+branding, catalog data and owner-controlled workflow settings. The
+[Brightpath Physio example](examples/brightpath-physio/README.md) applies all
+three to a four-clinic supplies operation in Leeds.
 
 ## Built on Base
 

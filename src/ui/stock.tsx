@@ -1,4 +1,5 @@
 import { WarehouseLogistics } from './warehouse-logistics'
+import { branding } from '../branding'
 import { LotTrace } from './lot-trace'
 import { SerialNumbers } from './serials'
 import { ScanPanel } from './scan'
@@ -24,7 +25,7 @@ export function Stock({ larder }: { larder: Larder }) {
   const quarantine = s.positions.filter((p: any) => p.status === 'quarantine')
   const lot = (id: string) => rows(s, 'lots').find(l => l.id === id)?.code
   return <div className="page">
-    <header className="page-head"><p className="eyebrow">Stock</p><h1>Stock on hand</h1><p className="meta">Every quantity is the sum of its recorded movements. Reserved stock cannot be moved or sold twice.</p></header>
+    <header className="page-head"><p className="eyebrow">Stock</p><h1>Stock on hand</h1><p className="meta">{branding.stockIntro}</p></header>
     <WarehouseLogistics larder={larder} />
     <LotTrace larder={larder} />
     <SerialNumbers larder={larder} />

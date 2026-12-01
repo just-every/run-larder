@@ -40,7 +40,7 @@ test('MOVE-008 preview and commit source history, find closed job/lot, download 
   await expect(page.locator('article')).toHaveCount(1)
   const file = await page.request.get(origin + await page.getByRole('link', { name: 'job-closed.txt', exact: true }).getAttribute('href'))
   expect(await file.text()).toBe('Three walnut boards completed ✓')
-  await page.getByLabel('Search order, SKU, lot', { exact: true }).fill('JOB-712')
+  await page.getByRole('searchbox').fill('JOB-712')
   await expect(page.locator('.search-hits')).toContainText('Source history'); await shots('top-search')
   await page.locator('.search-hits a').first().click(); await settled()
   await page.goto(origin + '/app#more/archive'); await settled()

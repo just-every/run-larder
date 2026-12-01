@@ -10,6 +10,7 @@ import { setupStateResponse } from './base/setup-state'
 import { rejectedResponse } from './base/rejected-response'
 import { authResponse, runtimeBindings, type Bindings } from './auth.server'
 import { identity } from './identity'
+import { installationTheme, installationThemePath } from './branding'
 import { larderAgentDoor, larderBusinessSettings } from './agent-door/index.server'
 import { larderResponse, runDueReports } from './larder/api'
 
@@ -34,6 +35,10 @@ export default withDemo({
     if (asset) return asset
     const bindings = runtimeBindings(env)
     const path = new URL(request.url).pathname
+    if (path === installationThemePath) {
+      const theme = installationTheme(request)
+      if (theme) return theme
+    }
     if (['/api/rer/business-settings','/rer-business-logo','/rer-business.css'].includes(path)) {
       const business = await larderBusinessSettings(bindings).handle(request)
       if (business) return rejectedResponse(request,business)
@@ -50,7 +55,7 @@ export default withDemo({
     // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
     const state = await setupStateResponse(request, runtimeBindings(env))
     if (state) return state
-    const lobby = await lobbyResponse(request, runtimeBindings(env), identity)
+    const lobby = await lobbyResponse(request, bindings, { ...identity, theme: installationThemePath })
     if (lobby) return lobby
     return dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request)))
   },

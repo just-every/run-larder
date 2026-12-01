@@ -4,7 +4,7 @@
    action and for exceptions, chartreuse only for work that is still on. */
 .larder {
   --paper: var(--rer-page); --card: var(--rer-surface); --ink: var(--rer-text); --muted: var(--rer-muted); --soft: #7C8087;
-  --rule: var(--rer-rule); --field: #D2D2D2; --red: var(--rer-accent); --red-ink: #C4261D; --red-wash: var(--rer-red-wash);
+  --rule: var(--rer-rule); --field: #D2D2D2; --red: #E03127; --red-ink: #C4261D; --red-wash: var(--rer-red-wash);
   --lime: #C9E84A; --lime-ink: #3F5600; --green: #E8F3E6; --green-ink: #2F7A3A; --amber: #FDF1D8; --amber-ink: #8A5A00;
   --tint: #F0F1F3; --rail: #2D2D2D; --rail-line: #474747; --rail-ink: #ECECEC; --rail-muted: #A4A7AC;
   --rail-w: 170px; --top-h: 70px; --radius: 8px;
@@ -13,7 +13,7 @@
 }
 .larder *, .larder *::before, .larder *::after { box-sizing: border-box; }
 .larder a { color: var(--ink); text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.larder :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.larder :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--rer-focus); outline-offset: 2px; }
 .larder :is(h1, h2, h3, h4) { font-family: var(--rer-font-heading); margin: 0; }
 .larder p { margin: 0; }
 /* Figures line up in their own cells; record IDs and words keep Inter's ordinary hyphen. */
@@ -41,14 +41,14 @@
 .chip.go { background: var(--lime); color: var(--ink); text-transform: uppercase; letter-spacing: .02em; }
 .short { display: inline-grid; place-items: center; min-width: 36px; min-height: 26px; padding: 1px 9px; border-radius: 5px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .short.ok { background: var(--tint); }
-.short.bad { background: var(--red); color: var(--rer-accent-text); }
+.short.bad { background: var(--red); color: #FFF; }
 
 /* Buttons: red for the one action, white with a hairline for the rest. */
 .button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 18px; border: 1px solid var(--field); border-radius: var(--radius); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; text-decoration: none; cursor: pointer; }
 .larder a.button { color: var(--ink); }
 .button:hover { background: var(--tint); }
-.button.primary, .larder a.button.primary { background: var(--red); border-color: var(--red); color: var(--rer-accent-text); }
-.button.primary:hover { background: var(--red-ink); border-color: var(--red-ink); }
+.button.primary, .larder a.button.primary { background: var(--rer-accent); border-color: var(--rer-accent); color: var(--rer-accent-text); }
+.button.primary:hover { background: color-mix(in srgb, var(--rer-accent) 85%, var(--rer-accent-text)); border-color: var(--rer-accent); }
 .button:disabled { opacity: .5; cursor: not-allowed; }
 .button.wide { width: 100%; }
 .link { all: unset; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -82,7 +82,7 @@
 .field.wide, .lines.wide, .wide { grid-column: 1 / -1; }
 .larder :is(input, select, textarea) { width: 100%; min-height: 42px; padding: 9px 12px; border: 1px solid var(--field); border-radius: var(--radius); background: var(--card); color: var(--ink); font: inherit; font-size: 15px; font-weight: 400; }
 .larder :is(input, select, textarea):hover { border-color: var(--rer-border); }
-.larder :is(input, select, textarea):focus-visible { border-color: var(--red); outline: 2px solid color-mix(in srgb, var(--red) 28%, transparent); outline-offset: 1px; }
+.larder :is(input, select, textarea):focus-visible { border-color: var(--rer-focus); outline: 2px solid color-mix(in srgb, var(--rer-focus) 28%, transparent); outline-offset: 1px; }
 /* Single-choice fields share a painted chevron 14 px inside the border; listboxes keep their native appearance. */
 .larder select:not([multiple],[size]:not([size="1"])) {
   --rer-select-ink: var(--rer-muted);
@@ -99,7 +99,7 @@
 }
 .larder select:not([multiple],[size]:not([size="1"])):focus-visible { --rer-select-ink: var(--rer-text); }
 .larder select:not([multiple],[size]:not([size="1"])):disabled { --rer-select-ink: color-mix(in srgb, var(--rer-muted) 55%, transparent); }
-.larder input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; accent-color: var(--red); }
+.larder input[type='checkbox'] { width: 18px; min-height: 18px; height: 18px; accent-color: var(--rer-accent); }
 .larder input[type='file'] { padding: 7px; }
 .larder input[aria-invalid='true'] { border-color: var(--red); }
 .check { display: flex; align-items: center; gap: 10px; font-weight: 500; }

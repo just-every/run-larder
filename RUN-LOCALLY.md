@@ -28,6 +28,41 @@ rer dev
 The PATH applies to child processes too, including the setup that `rer dev`
 starts. Use it in the shell that runs the tests and verification.
 
+## Linux containers without a reaping init
+
+If first launch reaches owner claim and then reports `Your application is
+running locally failed (Error).`, a container init that leaves exited Worker
+children as zombies can prevent the temporary setup server from cleaning up.
+Check `ps -eo ppid,stat,comm` for exited `workerd` or `esbuild` processes with
+parent 1 and a `Z` status. Retry the same checkout under the bundled Linux
+subreaper. The saved owner and data are reused.
+
+```sh
+python3 scripts/reap-command.py rer dev --foreground
+```
+
+Stop with Ctrl-C or `rer dev --stop` in a second shell. If setup inside the
+browser runner or `rer verify` encounters the same cleanup failure, wrap that
+command with `python3 scripts/reap-command.py` too.
+
+## Browser verification
+
+After stopping `rer dev`, run the relevant browser spec through the real local
+setup harness. Keep screenshots and evidence outside the checkout.
+
+```sh
+pnpm exec playwright install chromium
+node tests/browser/run.mjs catalog.spec.ts
+```
+
+With a compatible Chromium already installed, set `LARDER_CHROMIUM_PATH` to its
+executable path for `tests/browser/run.mjs` instead. For example, on a Linux
+machine with Chromium in `/usr/bin`:
+
+```sh
+LARDER_CHROMIUM_PATH=/usr/bin/chromium node tests/browser/run.mjs catalog.spec.ts
+```
+
 ## Launch with one command
 
 From a runnable edition's root, `rer dev` is the whole launch. It installs

@@ -42,7 +42,7 @@
 .checklist li > a:hover .label { text-decoration: underline; }
 .checklist li .icon { width: 18px; height: 18px; color: var(--muted); }
 .checklist li.done .label { color: var(--muted); }
-.disc { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--red); color: var(--rer-accent-text); font-size: 13px; font-weight: 700; }
+.disc { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--rer-accent); color: var(--rer-accent-text); font-size: 13px; font-weight: 700; }
 .checklist li.done .disc { background: var(--tint); color: var(--muted); }
 
 /* Make & buy tabs; More tiles; locations. */

@@ -36,6 +36,8 @@ For the current shell, run `export PATH="$HOME/.local/bin:$PATH"` after installi
 If automatic Node or pnpm acquisition fails, use the exact pins on PATH as
 shown in [RUN-LOCALLY.md](RUN-LOCALLY.md#when-pinned-tool-downloads-fail), then
 retry `rer dev` from the same checkout.
+If Linux container setup claims the owner but fails at cleanup, see the
+[process reaping workaround](RUN-LOCALLY.md#linux-containers-without-a-reaping-init).
 
 ## Run it locally
 
@@ -110,6 +112,9 @@ flags, private state, deployment inputs and remote limitations.
 `rer build` builds the real Worker and assets.
 
 ## Work on this foundation
+
+Use [ADAPTING.md](ADAPTING.md) for checkout branding, existing catalog fields,
+owner settings and the isolated business example.
 
 Choose and verify the edition UX before adding product functionality.
 Larder includes the operational domain in `src/larder/`, native owner/operator
