@@ -148,7 +148,9 @@ test('MOVE-001 staged Katana files and their originals belong to the source inst
   assert.equal(state.imports[0].files[0].content, products.content)
   const line = state.openings[0].lines[0]
   assert.deepEqual([line.unitCost, line.sourceCurrency, line.conversionRate, line.sourceUnitCost, line.sourceStockValue], ['3', 'EUR', '1.25', '2.4', '7.2'])
-  assert.equal((await second.request(`/api/larder/imports/${preview.id}.json`)).status, 404)
+  const foreignReport = await second.request(`/api/larder/imports/${preview.id}.json`)
+  assert.equal(foreignReport.ok, false)
+  assert.equal((await foreignReport.json()).error.code, 'NOT_FOUND')
   await second.command('import.commit', { importId: preview.id, version: preview.version }, { error: 'NOT_FOUND' })
   const other = await second.invariant()
   for (const key of ['imports', 'items', 'openings', 'movements']) assert.deepEqual(other[key], [])
