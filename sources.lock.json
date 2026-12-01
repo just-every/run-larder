@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "2b594829b72a46277884dde95afc34263200ab60966814065e4d6f080ad58914",
+      "sha256": "22947cfc512c1b232e79b9c52c29ca0fa72169718a36f03ac8bb9c3a3459438c",
       "executable": false
     },
     "base-copies.json": {
@@ -1501,7 +1501,7 @@
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "11784e174c1c758d79b4740207fd0fda27c3f5b2ec43008cbadfe41bc24540a0",
+      "sha256": "5e7f375e7ba2d6c6d00e0d35026eb73ec70e1eb28601cd8020a3bd5468915734",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -5221,7 +5221,7 @@
       "executable": false
     },
     "tests/api/backup.test.mjs": {
-      "sha256": "67e50f4cd86998cae7495c9ea47acc62e62b40ba201e69219de6f18be462102b",
+      "sha256": "654c798f69d1375d66712705c8409152416c97376fedddae1b18cd159ba33a12",
       "executable": false
     },
     "tests/api/bom-bulk.test.mjs": {

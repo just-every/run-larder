@@ -202,6 +202,31 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   assert.deepEqual(await h.invariant(), after, 'Restoration persists across a Worker restart')
 })
 
+test('CONN-014 installation backup excludes live receiver custody and restores subscriptions as history', async t => {
+  const receiver = 'http://127.0.0.1:65530'
+  const h = await installation({ publicCommands: true, webhookReceiver: receiver }); t.after(() => h.close())
+  const subscription = await h.command('webhook.subscribe', { name: 'Backup receiver', endpoint: receiver, consent: true })
+  const { signingSecret, ...metadata } = subscription
+  const [custody] = await rows(h.db, 'larder_webhook_receivers')
+  assert.ok(custody.sealed)
+  const run = async (...args) => {
+    const result = await h.rer(...args)
+    assert.equal(result.code, 0, result.stdout + result.stderr)
+  }
+  await run('export', '--output', 'exports/webhooks.rer')
+  const backup = await readFile(join(h.commandRoot, 'exports/webhooks.rer'), 'utf8')
+  const [manifest] = backup.trimEnd().split('\n').map(JSON.parse)
+  assert.ok(manifest.excludedTables.includes('larder_webhook_receivers'))
+  assert.ok(!backup.includes(signingSecret) && !backup.includes(custody.sealed) && !backup.includes(receiver))
+  assert.deepEqual((await h.state()).webhookSubscriptions, [metadata], 'Export leaves the live subscription active')
+
+  await run('reset', '--yes')
+  await run('import', '--input', 'exports/webhooks.rer', '--yes')
+  await h.signInOwner()
+  assert.deepEqual((await h.state()).webhookSubscriptions, [{ ...metadata, status: 'restored', statusBeforeRestore: 'active' }])
+  assert.deepEqual(await rows(h.db, 'larder_webhook_receivers'), [])
+})
+
 // MOVE-008: every existing business collection, source originals and portable
 // table cells go through authenticated HTTP, including restore into a second DB.
 test('MOVE-008 source history searches original IDs and files, exports every record and restores without credentials or remote actions', async t => {

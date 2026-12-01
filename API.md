@@ -1120,7 +1120,8 @@ An HTTP 2xx response closes it. Delivery outcomes and follow-up history export
 with the business archive. Receiver configuration and signing secrets stay in
 the live installation. Restore retains each delivery, including its recorded
 retry time, and marks the subscription inactive while retaining its prior
-status. Restored deliveries stay as history.
+status. Restored deliveries stay as history. The `rer export` installation
+backup applies the same rules and lists receiver custody as an excluded table.
 
 
 
