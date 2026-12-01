@@ -149,11 +149,12 @@ function SupplierReplies({ larder, po, open }: { larder: Larder; po: Rec; open: 
             {reply.impact.map((r: any, i: number) => <tr key={i}>
               <td><a href={`#orders/${r.orderId}`}>{r.reference}</a></td><td>{day(r.promiseDate)}</td>
               <td>{itemName(s, r.itemId)}<small>By {day(r.requiredBy)}</small></td>
-              <td className="num">{qty(r.beforeShort)} {unitOf(s, r.itemId)}</td><td className="num">{qty(r.afterShort)} {unitOf(s, r.itemId)}</td>
+              <td className="num"><span>{qty(r.beforeShort)} {unitOf(s, r.itemId)}</span>{r.beforeLastSupplyOn && <small>Last allocated supply {day(r.beforeLastSupplyOn)}</small>}</td>
+              <td className="num"><span>{qty(r.afterShort)} {unitOf(s, r.itemId)}</span>{r.afterLastSupplyOn && <small>Last allocated supply {day(r.afterLastSupplyOn)}</small>}</td>
             </tr>)}
           </Table>}
         {pending && stale && <p className="warn-text">Planning inputs changed. Refresh the preview before approval.</p>}
-        {pending && open && stale && buyer && <button type="button" className="button" disabled={busy} onClick={() => run('po.reply.refresh', action)}>Refresh reply preview</button>}
+        {pending && open && buyer && <button type="button" className="button" disabled={busy} onClick={() => run('po.reply.refresh', action)}>Refresh reply preview</button>}
         {pending && open && !stale && approve && <button type="button" className="button primary" disabled={busy} onClick={() => run('po.reply.approve', action)}>Approve delivery date</button>}
         {!pending && <p>Approved by {personName(s, reply.approvedBy)} · {when(reply.approvedAt)}</p>}
       </section>

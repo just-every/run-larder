@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { installation } from './harness.mjs'
+import { installation, workshop } from './harness.mjs'
 
 const day = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
 const file = (name, content) => ({ name, contentType: 'text/plain', base64: Buffer.from(content).toString('base64') })
@@ -92,4 +92,37 @@ test('AGENT-002 reviews a late supplier reply against current customer promises 
   const { events } = await (await h.request(`/api/larder/audit/events?commandId=${commandId}`)).json()
   assert.equal(events.length, 1)
   assert.deepEqual([events[0].type, events[0].details.basis, events[0].movements, events[0].evidence[0].id], ['supplier.date-recorded', 'supplier-confirmed', [], preview.evidence.id])
+})
+
+test('AGENT-002 shows later on-time component coverage for a real customer promise and excludes forecast demand', async t => {
+  const h = await installation({ now: '2026-10-01T12:00:00.000Z' }); t.after(() => h.close())
+  const w = await workshop(h)
+  const order = async (item, quantity, promiseDate) => {
+    const quote = await h.command('so.quote', { customerId: w.customer.id, promiseDate, lines: [{ itemId: item.id, quantity, unitPrice: '20' }] })
+    return h.command('so.confirm', { orderId: quote.id, version: quote.version, reserve: false })
+  }
+  await order(w.timber, '6', '2026-10-08')
+  const boards = await order(w.board, '5', '2026-10-13')
+  const buy = async (quantity, expectedDate) => {
+    const draft = await h.command('po.draft', { supplierId: w.supplier.id, expectedDate, reason: 'Cover timber requirements',
+      lines: [{ itemId: w.timber.id, quantity, unitPrice: '9.5' }] })
+    return h.command('po.approve', { poId: draft.id, version: draft.version })
+  }
+  const po = await buy('8', '2026-10-05'), alternate = await buy('1', '2026-10-09')
+  await h.command('forecast.import', { stateVersion: (await h.state()).version, reason: 'Plan workshop demand',
+    file: { name: 'boards.csv', content: `sku,week,quantity,seasonality\n${w.board.sku},2026-10-19,3,1\n` } })
+  const [forecast] = (await h.state()).forecasts
+  const materials = async () => (await (await h.request('/api/larder/planning/materials')).json()).requirements
+  const timberSource = (requirements, documentId) => requirements.find(r => r.documentId === documentId && r.itemId === w.timber.id && r.kind === 'dependent').sources[0]
+  const before = await materials()
+  assert.equal(timberSource(before, forecast.id).documentId, po.id)
+  const review = await h.command('po.reply.preview', { poId: po.id, version: po.version, lineId: po.lines[0].id, expectedDate: '2026-10-20',
+    source: 'portal', reference: 'Timber dispatch update', message: 'Our timber will arrive October 20.' })
+  assert.deepEqual(review.impact.map(r => [r.orderId, r.itemId, r.promiseDate, r.requiredBy, r.beforeShort, r.afterShort, r.beforeLastSupplyOn, r.afterLastSupplyOn]),
+    [[boards.id, w.timber.id, '2026-10-13', '2026-10-12', '0', '0', '2026-10-05', '2026-10-09']])
+  assert.equal(timberSource(await materials(), boards.id).documentId, po.id)
+  await h.command('po.reply.approve', { reviewId: review.id, version: review.version })
+  const after = await materials()
+  assert.equal(timberSource(after, boards.id).documentId, alternate.id)
+  assert.equal(timberSource(after, forecast.id).date, '2026-10-20')
 })

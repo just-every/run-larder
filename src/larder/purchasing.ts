@@ -17,6 +17,7 @@ import { averageCost, balance, move } from './stock'
 import { lotBlock, lotDates } from './lot-dates'
 import { damaged, overAllowance, tolerancePercent } from './receiving'
 import { materialDates } from './material-dates'
+import type { MaterialSource } from './material-demand'
 import { deliveryDate } from './sales-schedules'
 import { bump, date, fresh, get, list, newId, nextReference, oneOf, optionalText, row, text, type Context, type Row } from './model'
 
@@ -49,11 +50,13 @@ function replyPreview(c: Context, po: Row, line: any, expectedDate: string) {
   if (expectedDate === previousDate) fail('STATE', 'The supplier’s date already matches the expected delivery for this line.')
   const asOf = c.now.slice(0, 10)
   const revised = { ...po, lines: po.lines.map((l: any) => l.id === line.id ? { ...l, expectedDate } : l) }
+  const salesOrders = new Set(c.s.salesOrders.map(order => order.id))
   const project = (purchaseOrders: Row[]) => {
     const plan = materialDates({ ...c.s, purchaseOrders }, asOf)
-    const promises = new Map<string, { orderId: string; reference: string; lineId: string; itemId: string; promiseDate: string; requiredBy: string; shortage: bigint; sources: unknown[] }>()
+    const promises = new Map<string, { orderId: string; reference: string; lineId: string; itemId: string; promiseDate: string; requiredBy: string; shortage: bigint; sources: MaterialSource[] }>()
     for (const r of plan.requirements) {
-      if (r.kind !== 'sales' && r.kind !== 'dependent') continue
+      // A dependent BOM requirement can also come from a forecast or work order.
+      if (!salesOrders.has(r.documentId) || (r.kind !== 'sales' && r.kind !== 'dependent')) continue
       const promiseDate = r.path[0]?.timing?.receiptOn ?? r.requiredBy
       const key = JSON.stringify([r.documentId, r.lineId, r.kind, r.itemId, promiseDate, r.requiredBy])
       const existing = promises.get(key)
@@ -68,12 +71,14 @@ function replyPreview(c: Context, po: Row, line: any, expectedDate: string) {
   }
   const current = project(c.s.purchaseOrders)
   const proposed = project(c.s.purchaseOrders.map(p => p.id === po.id ? revised : p))
+  const lastSupplyOn = (sources: MaterialSource[] = []) => sources.map(source => source.date).sort().at(-1) ?? null
   const impact = [...new Set([...current.keys(), ...proposed.keys()])].flatMap(key => {
     const before = current.get(key), after = proposed.get(key)
     const beforeShort = before?.shortage ?? 0n, afterShort = after?.shortage ?? 0n
     if (beforeShort === afterShort && JSON.stringify(before?.sources ?? []) === JSON.stringify(after?.sources ?? [])) return []
     const { shortage, sources, ...promise } = (after ?? before)!
-    return [{ ...promise, beforeShort: format(beforeShort), afterShort: format(afterShort) }]
+    return [{ ...promise, beforeShort: format(beforeShort), afterShort: format(afterShort),
+      beforeLastSupplyOn: lastSupplyOn(before?.sources), afterLastSupplyOn: lastSupplyOn(after?.sources) }]
   })
   return { poVersion: po.version, previousDate, asOf, impact }
 }
