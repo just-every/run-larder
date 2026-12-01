@@ -33,7 +33,7 @@ function RecoveryOptions({larder,review,approver}:{larder:Larder;review:any;appr
 }
 
 export function ScheduleRecovery({larder,plan}:{larder:Larder;plan:any}) {
-  const s=larder.state!, policy=rows(s,'schedulePolicies')[0], plans=[...rows(s,'schedulePlans')].reverse()
+  const s=larder.state!, policy=rows(s,'schedulePolicies')[0], plans=rows(s,'schedulePlans').filter(plan=>plan.kind!=='quote-promise').reverse()
   const protectors=can(s,['manager','planner']), approvers=can(s,['manager','production','planner']), preparers=can(s,['manager','planner','agent'])
   return <>
     <Card title="Frozen work and manual locks">

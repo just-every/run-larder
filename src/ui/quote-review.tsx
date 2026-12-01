@@ -1,19 +1,37 @@
 import { Card, Field, Form, Choose, Table, Details, text } from './controls'
-import { can, itemName, type Rec } from './api'
+import { byId, can, itemName, locationName, type Rec } from './api'
 import type { Larder } from './app'
 import { day, money, qty } from './format'
 
 export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
   const s = larder.state!, review = order.quoteReview
-  if (order.status !== 'quote' || !can(s, ['manager', 'sales'])) return null
-  const scope = (s.actor as { scope?: { locations: string[] | null; costs: boolean } }).scope
+  if (!can(s, ['manager', 'sales'])) return null
+  const scope = (s.actor as { scope?: { locations: string[] | null; costs: boolean; removed?: string[] } }).scope
   const scoped = scope?.locations !== null && scope?.locations !== undefined || scope?.costs
   if (scoped) return null
+  if (order.status !== 'quote') {
+    const promise = order.quotePromise
+    if (!promise) return null
+    const booking = byId(s, 'scheduleBookings', promise.bookingId)
+    return <Card title="Booked quote ship date">
+      <p>{day(promise.shipDate)} · {promise.optionName}</p>
+      <ul>{promise.work.map((entry: any) => {
+        const work = byId(s, 'workOrders', entry.workOrderId)
+        return work && <li key={work.id}><a href={`#make/wo/${work.id}`}>{work.reference}</a> · {itemName(s, work.itemId)} · {qty(work.quantity)}
+          <ul>{entry.materials.map((material: any) => <li key={material.reservationId}>{qty(material.quantity)} {itemName(s, material.itemId)} reserved at {locationName(s, material.locationId)} at confirmation</li>)}</ul>
+        </li>
+      })}</ul>
+      {booking && <Table head={['Operation', 'Machine and qualified person', 'Booked intervals (UTC)']}>{booking.operations.map((op: any) => <tr key={op.key}>
+        <td>{op.reference} · {op.name}</td><td>{op.machine} · {op.person}</td><td>{op.intervals.map((span: any) => <p key={span.startsAt}>{span.startsAt} to {span.endsAt}</p>)}</td>
+      </tr>)}</Table>}
+    </Card>
+  }
   const stale = review && review.inputVersion !== s.version
   return <Card title="Costed quote preparation">
     <p>Compare customer terms, full delivery, partial delivery and assumed overtime before making a commitment. This review books no supply or capacity and sends nothing.</p>
     {review && <section aria-label="Costed quote review">
-      {stale && <p role="status">Business records changed. Prepare fresh options before relying on these dates.</p>}
+      {stale && <p role="status">Business records changed. Larder checks the current stock and calendars when you accept.</p>}
+      {!review.bookingInputDigest && <p>Prepare fresh options to book a ship date.</p>}
       <p><strong>{review.currency} {money(review.totalAmount)}</strong> · USD {money(review.totalUsdAmount)}</p>
       <p>USD {review.usdRate} per {review.currency} · rate recorded {day(review.rateDate)} · {review.rateReference}</p>
       <p>Valid through {day(review.validUntil)} · {review.paymentTerms}</p>
@@ -24,14 +42,16 @@ export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
       <p>{review.reason}</p>
       <p>Declared quote tariffs: labor USD {review.estimate.quoteTariffs.laborCostRate ?? 'Unknown'}, machine USD {review.estimate.quoteTariffs.machineCostRate ?? 'Unknown'}, overhead USD {review.estimate.quoteTariffs.overheadCostRate ?? 'Unknown'} per hour. Additional overtime tariff: USD {review.overtimePremiumRate ?? 'Unknown'} per hour outside original joint calendars.</p>
       <Table head={['Alternative', 'Delivery quantities and dates', 'Estimated cost and margin', 'Material and capacity evidence']}>{review.options.map((option: any) => <tr key={option.id} aria-label={option.name}>
-        <td>{option.name}<p>{option.kind === 'overtime' ? 'Assumption only; separate overtime authorization required.' : option.basis}</p></td>
+        <td>{option.name}<p>{option.kind === 'overtime' ? 'Assumption only; separate overtime authorization required.' : option.basis}</p>
+          {option.kind === 'full-batch' && (option.bookingBlock ? <p>{option.bookingBlock}</p> : review.bookingInputDigest && !scope?.removed?.includes('so.confirm') && <button type="button" className="button primary" disabled={larder.busy} onClick={() => larder.run('so.confirm', { orderId: order.id, version: order.version, optionId: option.id })}>Accept {option.name.toLowerCase()}</button>)}
+        </td>
         <td>{(option.deliveries ?? option.work.map((work: any, i: number) => ({ ...work, workOrderId: String(i), leg: 'full', shipDate: option.shipDate }))).map((delivery: any) => <p key={delivery.workOrderId}>{itemName(s, delivery.itemId)} · {qty(delivery.quantity)} · {delivery.leg} · {day(delivery.shipDate)}</p>)}<p>Complete by {day(option.shipDate)}</p></td>
         <td><p>Cost: {option.estimate?.totalCost == null ? 'Unknown' : `USD ${money(option.estimate?.totalCost)}`}</p><p>Margin: {option.marginUsdAmount == null ? 'Unknown' : `${review.currency} ${money(option.marginAmount)} · USD ${money(option.marginUsdAmount)} · ${qty(option.marginPercent)}%`}</p>{option.estimate && <Details label="Option cost sources" value={option.estimate} s={s} />}</td>
         <td>{option.operations.map((op: any) => <div key={op.key}><p>{op.name} · {op.machine} · {op.person}</p>{op.intervals.map((span: any) => <p key={span.startsAt}>{span.startsAt} to {span.endsAt}</p>)}</div>)}{option.material.map((effect: any) => effect.items?.map((part: any) => <div key={`${effect.workOrderId}-${part.itemId}`}><p>{itemName(s, part.itemId)} · required {qty(part.required)}</p>{part.supplies.map((supply: any, i: number) => <p key={i}>{supply.reference} · {supply.kind} · {qty(supply.quantity)} · {supply.date ? day(supply.date) : 'Current physical stock'}</p>)}</div>))}<Details label="Material sources" value={option.material} s={s} />{option.overtime?.map((window: any, i: number) => <p key={i}>Assumed {window.kind}: {window.name} · {window.startsAt} to {window.endsAt} · {window.reason}</p>)}</td>
       </tr>)}</Table>
       <details><summary>Unavailable comparisons</summary>{review.rejected?.map((item: any, i: number) => <p key={i}>{item.kind} · {item.reason}</p>)}</details>
       <p>{review.rounding}</p>
-      <p>Acceptance, overtime authorization and invoicing are not available from this review. Partial delivery is an estimate only. Confirmation stays closed while it is attached.</p>
+      <p>Accepting an eligible full batch confirms the order, reserves its materials and books the displayed machine and person. Partial delivery and assumed overtime are comparisons.</p>
       <Form submit="Discard preparation" quiet busy={larder.busy} onSubmit={d => larder.run('so.reviewClear', { orderId: order.id, version: order.version, reason: text(d, 'discardReason') })}><Field label="Reason to discard preparation" name="discardReason" hint="Returns to the original USD quote; reviewed prices and dates are not applied." /></Form>
     </section>}
     <Form key={order.version} title={review ? 'Refresh preparation' : 'Customer terms and estimates'} submit="Prepare costed options" busy={larder.busy} onSubmit={d => larder.run('so.review', { orderId: order.id, version: order.version, currency: text(d, 'currency'), usdRate: text(d, 'usdRate'), rateDate: text(d, 'rateDate'), rateReference: text(d, 'rateReference'), validUntil: text(d, 'validUntil'), paymentTerms: text(d, 'paymentTerms'), discountPercent: text(d, 'discountPercent'), freight: text(d, 'freight'), laborCostRate: text(d, 'laborCostRate'), machineCostRate: text(d, 'machineCostRate'), overheadCostRate: text(d, 'overheadCostRate'),

@@ -157,7 +157,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   if (type === 'so.invoice' && !['owner', 'manager', 'accounts'].includes(actor.role)) forbidden('Only accounts or managers may record a local invoice.')
   gateCommand(actor, type, payload)
   refuseCommercialFacts(type, payload)
-  if (['so.review', 'so.reviewClear', 'so.invoice'].includes(type) && isScoped(actor)) forbidden('Costed quote preparation requires unrestricted commercial and location access.')
+  const acceptsQuote = type === 'so.confirm' && payload.optionId !== undefined
+  if (acceptsQuote && (actor.agentDoor || !['owner', 'manager', 'sales'].includes(actor.role))) forbidden('A person with sales authority must accept the reviewed ship date.')
+  if ((acceptsQuote || ['so.review', 'so.reviewClear', 'so.invoice'].includes(type)) && isScoped(actor)) forbidden('Costed quote review requires unrestricted commercial and location access.')
   if ((type.startsWith('costing.') || type.startsWith('reports.')) && !costingReaders.includes(actor.role)) forbidden('Only accounts or managers may use costing.')
   if (blindSessions(await load(env.DB), actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
   if (type === 'count.schedule') {
@@ -209,6 +211,12 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   // A command that loses a concurrent write is recomputed against the new state.
   for (let attempt = 0; attempt < 8; attempt++) {
     const before = await load(env.DB), s = structuredClone(before)
+    if (acceptsQuote) {
+      // An identical acceptance may have committed between the initial replay
+      // lookup and this state read. Return its receipt before version checks.
+      const replay = await saved(env.DB, commandId, digest, actor)
+      if (replay) return respond(replay)
+    }
     if (['erasure.contact', 'erasure.operator'].includes(type)) erasure = await contactOutcomes(env.DB, await erasurePlan(env.DB, before, actor, payload))
     if (blindSessions(s, actor).length && type !== 'count.submit') forbidden('Finish your assigned blind count before using other commands.')
     const c: Context = { s, actor, commandId, type, now: commandTime(), attachments: [], reportAuthority, automaticReport, ...((type === 'proposal.prepare' || type === 'proposal.approve' || type === 'proposal.reject' || type.startsWith('approval.') || ['po.approve', 'count.approve', 'count.reject', 'so.confirm', 'so.changeApprove', 'quality.release', 'quarantine.decide', 'nonconformance.release', 'nonconformance.reject', 'lot.dispose', 'nonconformance.deviation.approve', 'supply.change.approve', 'po.tolerance'].includes(type) || type.startsWith('schedule.') || type === 'nest.import' || type === 'so.review' || type.startsWith('replenishment.') || ['maintenance.create','maintenance.update','maintenance.release','wo.operation.pause','wo.operation.resume','wo.operation.progress','wo.operation.complete','po.revise','po.confirm','order.rank','work.expected'].includes(type)) ? { people: (await people(env, actor)).people as any } : {}) }
@@ -249,9 +257,9 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
       const replay = await saved(env.DB, commandId, digest, actor)
       if (replay) return respond(replay)
       if ((await load(env.DB)).version !== before.version && attempt < 7) continue
-      // Native membership changes do not bump the domain version. Recompute
-      // the event as a review proposal if its delegated authorizer was revoked.
-      if (/CHECK constraint failed/.test(String((error as Error)?.message ?? '')) && newBookings(c,before).some(b=>b.automatic) && attempt < 7) continue
+      // Native membership changes do not bump the domain version. Recheck
+      // live people if a booking fence refused the write.
+      if (/CHECK constraint failed/.test(String((error as Error)?.message ?? '')) && newBookings(c,before).some(b=>b.automatic || b.kind === 'quote-promise') && attempt < 7) continue
       const message = String((error as Error)?.message ?? '')
       if (reportAuthority) await liveReportOwner(env.DB, payload.scheduleId, automaticReport)
       if (/oversold|reserved_stock|negative_stock/.test(message)) fail('DEPENDENCY', 'Stock changed underneath this action. Reload and try again.')

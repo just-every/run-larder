@@ -205,7 +205,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await expect(review).toContainText('CAD $15.12'); await expect(review).toContainText('USD $11.34')
   await expect(review).toContainText('USD 0.75 per CAD'); await expect(review).toContainText('Recorded treasury rate 928')
   await expect(review).toContainText('Estimated cost: USD $5.00'); await expect(review).toContainText('CAD $8.45 · USD $6.34')
-  await expect(review).toContainText('Acceptance, overtime authorization and invoicing are not available')
+  await expect(review).toContainText('Partial delivery and assumed overtime are comparisons')
   await expect(page.getByRole('button', { name: 'Confirm order and reserve stock', exact: true })).toBeDisabled()
   const account = page.getByLabel('Account menu', { exact: true })
   await page.mouse.move(0, 0); await page.keyboard.press('Tab'); await account.focus(); await expect(page.getByRole('tooltip', { name: 'Account menu' })).toBeVisible({ timeout: 100 })
@@ -335,4 +335,48 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await shot(page, 'foreign-currency-handoff')
   await page.setViewportSize({ width: 390, height: 1000 }); await shot(page, 'foreign-currency-handoff')
 
+})
+
+test('DEMAND-001 accept a reviewed ship date and read its booked work and resources at desktop and phone widths', async ({ page }) => {
+  if (!process.env.LARDER_OPEN) throw new Error('A private local owner entry is required.')
+  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(url => ['/app', '/setup'].includes(url.pathname))
+  if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(url => url.pathname === '/app') }
+  const suffix = crypto.randomUUID().slice(0, 6)
+  const raw = await command(page, 'item.save', { sku: `BOOK-RAW-${suffix}`, name: 'Stock for booked quote', kind: 'buy', baseUnit: 'each' })
+  const made = await command(page, 'item.save', { sku: `BOOK-MADE-${suffix}`, name: 'Product for booked quote', kind: 'make', baseUnit: 'each' })
+  const location = await command(page, 'location.save', { name: `Ship date rack ${suffix}` })
+  const customer = await command(page, 'party.save', { name: `Ship date customer ${suffix}`, kind: 'customer' })
+  const machine = `Ship date mill ${suffix}`
+  await command(page, 'bom.revise', { itemId: made.id, components: [{ itemId: raw.id, quantity: '2' }], routing: [{ name: 'Finish quoted batch', workCentre: machine, minutes: 60, requiredSkills: ['quote-milling'] }] })
+  await command(page, 'opening.record', { locationId: location.id, countedOn: date(0), countedBy: 'Olive', valuationBasis: 'standard-cost', evidence: { name: 'count.txt', contentType: 'text/plain', base64: Buffer.from('Counted four units').toString('base64') }, lines: [{ itemId: raw.id, quantity: '4', unitCost: '4' }] })
+  const state = async () => (await page.request.get(origin + '/api/larder/state')).json()
+  const owner = (await state()).people.find((person: any) => person.role === 'owner')
+  const calendar = { timeZone: 'UTC', effectiveFrom: date(0), effectiveTo: date(60), shifts: [{ weekdays: [0, 1, 2, 3, 4, 5, 6], start: 480, end: 720 }], capacity: 1, efficiency: 100, reason: 'Ordinary hours' }
+  await command(page, 'capacity.machine', { ...calendar, name: machine })
+  await command(page, 'capacity.labor', { ...calendar, name: `Ship date operator ${suffix}`, operatorIds: [owner.id], skills: ['quote-milling'] })
+  const quote = await command(page, 'so.quote', { customerId: customer.id, promiseDate: date(10), lines: [{ itemId: made.id, quantity: '2', unitPrice: '100' }] })
+  await open(page, `orders/${quote.id}`)
+  await page.getByLabel('Planning start UTC', { exact: true }).fill(date(2) + 'T00:00')
+  const prepared = await submit(page, 'Prepare costed options', 'so.review')
+  const option = prepared.quoteReview.options.find((option: any) => option.kind === 'full-batch')
+  expect(option.bookingBlock).toBeNull()
+  await page.setViewportSize({ width: 390, height: 1000 })
+  const accepted = await submit(page, 'Accept earliest full batch', 'so.confirm')
+  expect(accepted.promiseDate).toBe(option.shipDate)
+  await page.reload()
+  const booked = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Booked quote ship date', exact: true }) })
+  await expect(booked).toContainText('Earliest full batch')
+  await expect(booked).toContainText(machine)
+  await expect(booked).toContainText(owner.name)
+  await expect(booked).toContainText('Stock for booked quote reserved at')
+  const workId = accepted.quotePromise.work[0].workOrderId
+  await expect(booked.getByRole('link')).toHaveAttribute('href', `#make/wo/${workId}`)
+  const after = await state()
+  expect(after.reservations.filter((r: any) => r.demandId === workId)).toMatchObject([{ quantity: '4', locationId: location.id }])
+  expect(after.scheduleBookings.filter((b: any) => b.orderId === quote.id)).toHaveLength(1)
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 })
+    await expect(booked).toBeVisible()
+    expect(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  }
 })

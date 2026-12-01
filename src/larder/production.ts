@@ -33,6 +33,31 @@ export function draftWork(c: Context, p: any, preparedBy?: string): Row {
 
 const component = (w: Row, itemId: unknown) => w.components.find((l: any) => l.itemId === itemId) ?? fail('NOT_IN_BOM', `That item is not a component of ${w.reference}'s pinned revision ${w.bomRevision}.`)
 
+// Pins the recipe and reserves materials for a work release authorized by the caller.
+export function releaseWork(c: Context, w: Row) {
+  const bom = w.configuration ? configuredBom(c.s, w) : engineeringReleaseBom(c, w) ?? activeBom(c.s, w.itemId, c.now.slice(0, 10)) ?? fail('NO_BOM', 'Give this item a bill of materials before releasing work.')
+  const quantity = decimal(w.quantity)
+  const resolved = resolvedComponents(c.s, bom, quantity, c.now.slice(0, 10), w.engineeringBomIds)
+  const totals = new Map<string, bigint>()
+  for (const l of resolved.components) totals.set(l.itemId, (totals.get(l.itemId) ?? 0n) + decimal(l.quantity))
+  const components = [...totals].map(([itemId, required]) => ({ id: newId(), itemId, perUnit: format(divide(required, quantity)), required: format(required), supplyRequirements: resolved.components.filter(l => l.itemId === itemId).map(l => ({ supply: l.supply, quantity: l.quantity })), issued: '0' }))
+  const standardUnitCost = divide(components.reduce((n: bigint, l: any) => n + times(decimal(l.required), averageCost(c.s, l.itemId)), 0n) + (w.configuration ? times(decimal(w.configuration.cost.extra), quantity) : 0n), quantity)
+  const routing = structuredClone(bom.routing)
+  for (const step of routing) if (w.plannedCentres?.[step.sequence]) {
+    const center = w.plannedCentres[step.sequence], eligible = step.eligibleCentres?.length ? step.eligibleCentres : [step.workCentre]
+    if (!eligible.includes(center)) fail('WORK_CENTER', 'The planned split/merge center is not eligible in the release revision.')
+    step.workCentre = center
+  }
+  bump(w, { traceAllocationVersion: 1, status: 'released', bomId: bom.id, bomRevision: bom.revision, bomRevisions: w.configuration ? [] : resolved.revisions, components, routing, operationStates: bom.routing.map((r: any) => ({ sequence: r.sequence, status: 'pending', acknowledgments: [] })), standardUnitCost: format(standardUnitCost), releasedBy: c.actor.id, releasedAt: c.now })
+  if (w.coProductPlan) for (const output of w.coProductPlan.outputs) output.bomRevision = output.itemId === w.itemId ? bom.revision : activeBom(c.s, output.itemId, c.now.slice(0, 10))?.revision ?? null
+  w.costingStandard = pinCosts(c.s, w)
+  w.shortages = components.map((l: any) => {
+    const got = reserve(c, { demandKind: 'work', demandId: w.id, lineId: l.id, itemId: l.itemId }, decimal(l.required))
+    return { itemId: l.itemId, short: format(decimal(l.required) - got) }
+  }).filter((x: any) => x.short !== '0')
+  return w
+}
+
 export function production(c: Context, type: string, p: any): Row | undefined {
   switch (type) {
     case 'wo.draft': {
@@ -46,27 +71,7 @@ export function production(c: Context, type: string, p: any): Row | undefined {
       const w = get(c.s, 'workOrders', p.workOrderId, 'work order'); fresh(w, p.version)
       approver(c, ['manager', 'production'])
       if (w.status !== 'draft') fail('STATE', 'Only a draft work order can be released.')
-      const bom = w.configuration ? configuredBom(c.s, w) : engineeringReleaseBom(c, w) ?? activeBom(c.s, w.itemId, c.now.slice(0, 10)) ?? fail('NO_BOM', 'Give this item a bill of materials before releasing work.')
-      const quantity = decimal(w.quantity)
-      const resolved = resolvedComponents(c.s, bom, quantity, c.now.slice(0, 10), w.engineeringBomIds)
-      const totals = new Map<string, bigint>()
-      for (const l of resolved.components) totals.set(l.itemId, (totals.get(l.itemId) ?? 0n) + decimal(l.quantity))
-      const components = [...totals].map(([itemId, required]) => ({ id: newId(), itemId, perUnit: format(divide(required, quantity)), required: format(required), supplyRequirements: resolved.components.filter(l => l.itemId === itemId).map(l => ({ supply: l.supply, quantity: l.quantity })), issued: '0' }))
-      const standardUnitCost = divide(components.reduce((n: bigint, l: any) => n + times(decimal(l.required), averageCost(c.s, l.itemId)), 0n) + (w.configuration ? times(decimal(w.configuration.cost.extra), quantity) : 0n), quantity)
-      const routing = structuredClone(bom.routing)
-      for (const step of routing) if (w.plannedCentres?.[step.sequence]) {
-        const center = w.plannedCentres[step.sequence], eligible = step.eligibleCentres?.length ? step.eligibleCentres : [step.workCentre]
-        if (!eligible.includes(center)) fail('WORK_CENTER', 'The planned split/merge center is not eligible in the release revision.')
-        step.workCentre = center
-      }
-      bump(w, { traceAllocationVersion: 1, status: 'released', bomId: bom.id, bomRevision: bom.revision, bomRevisions: w.configuration ? [] : resolved.revisions, components, routing, operationStates: bom.routing.map((r: any) => ({ sequence: r.sequence, status: 'pending', acknowledgments: [] })), standardUnitCost: format(standardUnitCost), releasedBy: c.actor.id, releasedAt: c.now })
-      if (w.coProductPlan) for (const output of w.coProductPlan.outputs) output.bomRevision = output.itemId === w.itemId ? bom.revision : activeBom(c.s, output.itemId, c.now.slice(0, 10))?.revision ?? null
-      w.costingStandard = pinCosts(c.s, w)
-      w.shortages = components.map((l: any) => {
-        const got = reserve(c, { demandKind: 'work', demandId: w.id, lineId: l.id, itemId: l.itemId }, decimal(l.required))
-        return { itemId: l.itemId, short: format(decimal(l.required) - got) }
-      }).filter((x: any) => x.short !== '0')
-      return w
+      return releaseWork(c, w)
     }
     case 'wo.reserve': {
       allow(c, ['manager', 'production', 'warehouse'])

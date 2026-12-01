@@ -41,13 +41,18 @@ export function finitePlan(s: State, people: Person[], at = new Date().toISOStri
   const families = new Map(machines.map(m => [m.id, m.calendar.sequencing?.initialFamily ?? ''])), machineCursor = new Map<string, number>()
   const operations: ScheduledOperation[] = [], unscheduled: any[] = [], jobs: any[] = [], protectionConflicts: string[] = []
   const pins = new Map<string, ScheduledOperation>()
-  const booking = options.releaseBookings ? [] : s.scheduleBookings.filter(b => b.status === 'active').flatMap(b => b.operations)
+  const activeBookings = s.scheduleBookings.filter(b => b.status === 'active' && (!options.releaseBookings || b.kind === 'quote-promise'))
+  const quoteKeys = new Set(activeBookings.filter(b => b.kind === 'quote-promise').flatMap(b => b.operations.map((op: ScheduledOperation) => op.key)))
+  const booking = activeBookings.flatMap(b => b.operations)
   const protectedPins = s.schedulePolicies[0]?.protectedOperations ?? []
   for (const op of [...booking, ...protectedPins] as ScheduledOperation[]) pins.set(op.key, op)
   const fixed = new Map<string, ScheduledOperation>()
   for (const op of pins.values()) {
     const job = s.workOrders.find(w => w.id === op.workOrderId && ['draft','released'].includes(w.status))
     if (!job || job.operationStates?.some((t: any) => t.sequence === op.sequence && t.status === 'done')) continue
+    // Retain the exact promise pin, but don't treat a booking wholly outside
+    // this window as a conflict with the capacity inside it.
+    if (quoteKeys.has(op.key) && (Date.parse(op.endsAt) <= from || Date.parse(op.startsAt) >= until)) continue
     const m = machines.find(m => m.calendar.id === op.machineId && Number(m.id.split(':').at(-1)) === op.machineSlot), l = labor.find(l => l.id === op.operatorId && l.calendar.id === op.laborId)
     const slots = op.intervals.flatMap(span => { const a = (Date.parse(span.startsAt)-from)/60000, b = (Date.parse(span.endsAt)-from)/60000; return Array.from({length: Math.max(0,b-a)},(_,i)=>a+i) })
     const valid = m && l && slots.length && slots.every(i=>Number.isInteger(i) && i>=0 && i<length && m.available[i] && !m.used[i] && l.available[i] && l.used[i]!<l.capacity)
@@ -73,7 +78,7 @@ export function finitePlan(s: State, people: Person[], at = new Date().toISOStri
       if (w.planningMaterialBlock) {blocked.add(step.sequence);unscheduled.push({key,workOrderId:w.id,reference:w.reference,sequence:step.sequence,reason:w.planningMaterialBlock});continue}
       if (pins.has(key)) {
         const pinned=fixed.get(key)
-        const machine=pinned&&machines.find(m=>m.calendar.id===pinned.machineId), person=pinned&&labor.find(l=>l.id===pinned.operatorId)
+        const machine=pinned&&machines.find(m=>m.calendar.id===pinned.machineId), person=pinned&&labor.find(l=>l.id===pinned.operatorId&&l.calendar.id===pinned.laborId)
         const earliest=Math.max(readyDate,operationReady(w,step,new Date(asOf))?.getTime()??from,...previous.map(n=>Date.parse(placed.get(n)?.endsAt??asOf)))+(step.queueMinutes??0)*60000
         const qualified=pinned&&machine&&person&&!previous.some(n=>blocked.has(n))&&Date.parse(pinned.startsAt)>=earliest&&(step.eligibleCentres?.length?step.eligibleCentres:[step.workCentre]).includes(pinned.machine)&&(step.requiredSkills??[]).every((skill:string)=>person.calendar.skills.includes(skill))&&(step.requiredTools??[]).every((tool:string)=>machine.calendar.sequencing?.tools.includes(tool))&&(!w.scheduleChoices?.[step.sequence]||w.scheduleChoices[step.sequence]===pinned.machine)
         if(qualified){const op=structuredClone(pinned);placed.set(step.sequence,op);operations.push(op)}
@@ -140,7 +145,7 @@ export function finitePlan(s: State, people: Person[], at = new Date().toISOStri
     jobs.push({ workOrderId: w.id, reference: w.reference, completionKind: completed ? 'recorded' : 'projected', dueAt, endsAt: incomplete ? null : endsAt, projectedLastAt: endsAt, late: !incomplete && endsAt !== null && endsAt > dueAt, unscheduled: incomplete, provisional: jobOps.some(o => o.provisional), criticalPath: jobOps.filter(o => o.critical).map(o => o.key), pathMinutes, dueSlackMinutes: !incomplete && endsAt ? Math.floor((Date.parse(dueAt) - Date.parse(endsAt)) / 60000) : null })
   }
   const promises = s.salesOrders.filter(o => ['confirmed', 'part shipped'].includes(o.status)).flatMap(order => order.lines.flatMap((line: any) => deliveries(order, line).map(delivery => {
-    const linked = work.filter(w => (w.datedPlan?.requirement.documentId === order.id && w.datedPlan?.requirement.lineId === line.id) || (w.itemId === line.itemId && (w.demandSources ?? []).some((source: any) => source.documentId === order.id)))
+    const linked = work.filter(w => (w.quotePromise?.orderId === order.id && w.quotePromise?.lineId === line.id) || (w.datedPlan?.requirement.documentId === order.id && w.datedPlan?.requirement.lineId === line.id) || (w.itemId === line.itemId && (w.demandSources ?? []).some((source: any) => source.documentId === order.id)))
     return { orderId: order.id, reference: order.reference, lineId: line.id, itemId: line.itemId, promiseDate: delivery.date, quantity: delivery.quantity, workOrderIds: linked.map(w => w.id), operationKeys: operations.filter(o => linked.some(w => w.id === o.workOrderId)).map(o => o.key), basis: linked.length ? 'Recorded MRP demand links; inspect every linked operation and blockers. Capacity projection alone does not prove material, shipping or quantity coverage.' : 'No recorded open work link; this promise has no finite production proof.' }
   })))
   const loads = [...machines, ...labor].map(r => ({ kind: machines.includes(r) ? 'machine' : 'labor', id: r.id, calendarId: r.calendar.id, name: r.name, capacityMinutes: r.available.reduce((n, v) => n + v * r.capacity, 0), bookedMinutes: r.used.reduce((n, v) => n + v, 0) })).map(r => ({ ...r, percent: r.capacityMinutes ? Math.round(r.bookedMinutes / r.capacityMinutes * 1000) / 10 : 0 }))
