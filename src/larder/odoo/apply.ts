@@ -44,7 +44,7 @@ export function applyPlan(c: Context, batch: Row, plan: ImportPlan) {
   for (const o of plan.salesOrders) row(c, 'salesOrders', {
     reference: nextReference(c.s.salesOrders, 'SO'), customerId: party(o.partySource), customerReference: o.partyReference, promiseDate: o.date, note: `Moved in from ${origin} ${o.reference}`,
     lines: o.lines.map(l => ({ id: newId(), itemId: item(l.itemSource).id, quantity: l.quantity, unitPrice: l.unitPrice, shipped: '0', returned: '0', cancelled: '0', ...(katana ? { katanaOrdered: l.ordered, katanaDelivered: l.done } : { odooOrdered: l.ordered, odooDelivered: l.done }), ...(src.sourceCurrency ? { sourceUnitPrice: l.sourceUnitPrice, ...src } : {}) })),
-    status: o.status, preparedBy: c.actor.id, ...(o.status === 'confirmed' ? { confirmedBy: c.actor.id, confirmedAt: c.now } : {}), sourceId: o.sourceId, sourceReference: o.reference, importId, ...identity,
+    status: o.status, preparedBy: c.actor.id, ...(o.status === 'confirmed' ? { confirmedBy: c.actor.id, confirmedAt: c.now } : {}), sourceId: o.sourceId, sourceReference: o.reference, importId, ...identity, ...(o.katanaStatus ? { sourceStatus: o.katanaStatus } : {}),
   })
   for (const o of plan.purchaseOrders) {
     const lines = o.lines.map(l => ({ id: newId(), itemId: item(l.itemSource).id, quantity: l.quantity, unitPrice: l.unitPrice, received: '0', rejected: '0', odooOrdered: l.ordered, odooReceived: l.done, ...(src.sourceCurrency ? { sourceUnitPrice: l.sourceUnitPrice, ...src } : {}) }))

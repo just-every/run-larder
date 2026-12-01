@@ -1,9 +1,10 @@
 // Map local Katana CSVs to the same reviewed plan Larder uses for Odoo.
+import { binRoom } from '../bin-policy'
 import { validateBomGraph } from '../bom-explosion'
 import { unitName } from '../catalogue'
 import { hasCertificateRequirements } from '../certificate-policy'
 import { cents, decimal, format, times } from '../decimal'
-import { date, optionalText, text, type Row, type State } from '../model'
+import { date, optionalText, text, type Context, type Row, type State } from '../model'
 import { fail, Problem } from '../problem'
 import { lotRecalls } from '../recall-policy'
 import { isSerial } from '../serials'
@@ -64,7 +65,7 @@ function check<T>(r: CsvRow, id: string, rejected: Rejection[], read: () => T): 
   }
 }
 
-function calendarDay(value: string, label: string) {
+export function calendarDay(value: unknown, label: string) {
   const on = date(value, label)
   if (new Date(`${on}T00:00:00Z`).toISOString().slice(0, 10) !== on) fail('INPUT', `${label} must be a real calendar date.`)
   return on
@@ -100,13 +101,16 @@ function rejectCycles(s: State, plan: ImportPlan, recipes: Map<string, CsvRow[]>
   }
 }
 
-export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on: string) {
+export function mapKatana(context: Context, files: MoveInFile[], currency: Currency) {
+  const s = context.s, on = context.now.slice(0, 10)
   const plan: ImportPlan = { currency, units: {}, parties: [], items: [], locations: [], boms: [], openings: [], salesOrders: [], purchaseOrders: [], rejected: [], skipped: [], unsupported: [], files: [] }
   const tables = readFiles(files, plan), { rejected, skipped } = plan
   const rate = decimal(currency.rateToUsd, 'rate to USD', { positive: true })
   const usd = (amount: bigint) => times(amount, rate)
   const usdField = (amount: bigint, label: string) => format(decimal(format(usd(amount)), label))
   const recipes = groupBy(tables.get('recipes') ?? [], r => r.cells[productColumn])
+  const importedUnits = new Map(s.imports.filter(b => b.kit === 'katana').map(b =>
+    [b.id, new Map((b.plan as ImportPlan).items.map(i => [i.sourceId, i.baseUnit]))]))
   const itemGroups = groupBy([...(tables.get('products') ?? []), ...(tables.get('materials') ?? [])], r => r.cells[skuColumn].toLowerCase())
   const materialRows = new Set(tables.get('materials'))
   const blockedItems = new Set<string>()
@@ -143,9 +147,19 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
     if (!usable) blockedItems.add(sku)
   }
   const item = (sku: string) => {
-    const found = plan.items.find(i => i.sourceId === sku) ?? existingItem(sku)
+    const planned = plan.items.find(i => i.sourceId === sku)
+    const found = planned ?? existingItem(sku)
     if (!found || blockedItems.has(sku) || ('archived' in found && found.archived)) return fail('ROW', `SKU ${sku || '(blank)'} is missing, archived or rejected. Review its Katana item card.`)
+    if (!planned) {
+      const sourceUnit = importedUnits.get(found.importId)?.get(sku)
+      if (found.sku !== sku || sourceUnit !== found.baseUnit) fail('ROW', `The original Katana item card for ${sku} does not match the SKU or base unit in Larder.`)
+    }
     return found
+  }
+
+  const skipRemainder = (rows: CsvRow[], id: string, reason: string) => {
+    const rejectedLines = new Set(rejected.filter(r => r.file === rows[0].file && r.sourceId === id).map(r => r.line))
+    for (const r of rows) if (!rejectedLines.has(r.line)) skipped.push(diagnostic(r, id, reason))
   }
 
   // A rejected ingredient leaves the entire recipe out.
@@ -168,6 +182,7 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
       return component ? [component] : []
     })
     if (components.length === rows.length) plan.boms.push({ sourceId: sku, itemSource: sku, components, routing: [] })
+    else skipRemainder(rows, sku, 'The recipe contains rejected lines.')
   }
   rejectCycles(s, plan, recipes, on)
 
@@ -217,9 +232,13 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
       if (existingExpiry !== undefined && existingExpiry !== expiry) fail('ROW', 'The same batch has conflicting expiration dates.')
       if (priorLot && !katana(priorLot)) fail('ROW', 'A lot with this code already exists for the item in Larder.')
       if (priorLot && (priorLot.status !== 'released' || priorLot.ownerId || lotRecalls(s, priorLot.id).length)) fail('ROW', 'The existing lot is held or outside company-owned available stock.')
+      let group = plan.openings.find(o => o.locationSource === locId)
+      if (location && priorItem) {
+        const staged = group?.lines.filter(l => l.itemSource === sku).reduce((total, l) => total + decimal(l.quantity), 0n) ?? 0n
+        binRoom(context, priorItem.id, location.id, priorLot?.id ?? '', quantity + staged)
+      }
       lotExpiries.set(lotKey, expiry)
       if (!location && !plan.locations.some(l => l.sourceId === locId)) plan.locations.push({ sourceId: locId, name })
-      let group = plan.openings.find(o => o.locationSource === locId)
       if (!group) plan.openings.push(group = { locationSource: locId, lines: [] })
       const line = { itemSource: sku, lot, quantity: format(quantity), unitCost: proposedCost, sourceUnitCost: format(unitCost), line: r.line, katana: { sourceId, sourceStockValue: format(value), ...(expiry ? { dates: { expiresOn: expiry } } : {}) } }
       group.lines.push(line)
@@ -235,6 +254,7 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
     const inconsistent = rows.filter(r => r.cells.Customer !== cells.Customer || r.cells['Delivery date'] !== cells['Delivery date'] || r.cells.Status !== cells.Status)
     if (inconsistent.length) {
       inconsistent.forEach(r => rejected.push(diagnostic(r, orderNumber, 'Order lines disagree on customer, delivery date or status.')))
+      skipRemainder(rows, orderNumber, 'The sales order contains rejected lines.')
       continue
     }
     const document = check(head, orderNumber, rejected, () => {
@@ -251,7 +271,10 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
       if (existing?.archived || existing?.kind === 'supplier' || (!existing && s.parties.some(p => sameName(p.name, customer)))) fail('ROW', `Customer ${customer} already exists or is archived in Larder.`)
       return { sourceId: reference, reference, partySource, customer, existing, date: calendarDay(cells['Delivery date'], 'delivery date') }
     })
-    if (!document) continue
+    if (!document) {
+      if (rejected.some(r => r.file === head.file && r.line === head.line)) skipRemainder(rows, orderNumber, 'The sales order contains rejected lines.')
+      continue
+    }
     const lines = rows.flatMap(r => {
       const line = check(r, orderNumber, rejected, () => {
         const c = r.cells
@@ -265,12 +288,16 @@ export function mapKatana(s: State, files: MoveInFile[], currency: Currency, on:
       })
       return line === undefined ? [] : [line]
     })
-    if (lines.length !== rows.length) continue
+    if (lines.length !== rows.length) {
+      skipRemainder(rows, orderNumber, 'The sales order contains rejected lines.')
+      continue
+    }
     const open = lines.filter(line => line !== null)
-    if (!open.length) { rows.forEach(r => skipped.push(diagnostic(r, orderNumber, 'Nothing left open on this order'))); continue }
+    rows.forEach((r, i) => { if (lines[i] === null) skipped.push(diagnostic(r, orderNumber, 'Fully delivered line')) })
+    if (!open.length) continue
     const { customer, existing, ...order } = document
     if (!existing && !plan.parties.some(p => p.sourceId === order.partySource)) plan.parties.push({ sourceId: order.partySource, name: customer, kind: 'customer', email: '', abn: '' })
-    plan.salesOrders.push({ ...order, partyReference: '', status: 'confirmed', lines: open })
+    plan.salesOrders.push({ ...order, partyReference: '', status: 'confirmed', katanaStatus: cells.Status, lines: open })
   }
 
   function valuation(asOf: string): Valuation {

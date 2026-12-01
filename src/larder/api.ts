@@ -94,7 +94,7 @@ import { orderChanges } from './order-changes'
 import { warehouse } from './warehouse'
 import { Problem, fail, forbidden } from './problem'
 import { roleCommand } from './roles'
-import { effectiveScope, enforcePayload, enforceScope, hiddenLocations, isScoped, names, scopeOf } from './scope'
+import { canReadKatanaImports, effectiveScope, enforcePayload, enforceScope, hiddenLocations, isKatanaImport, isScoped, names, scopeOf } from './scope'
 import { gateCommand } from './scope-gate'
 import { redactCosts } from './scope-cost'
 import { refuseHidden, scopedRead, scopedState, stubHidden, visibleState } from './scope-view'
@@ -177,6 +177,11 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
   const digest = sha256(canonicalJson({ type, payload }))
   const previous = await saved(env.DB, commandId, digest, actor)
   if (previous) {
+    if (!canReadKatanaImports(actor)) {
+      if (type.startsWith('import.') && previous.result?.kit === 'katana') forbidden()
+      if (type.startsWith('exception.') && previous.result?.source?.kind === 'import' &&
+          isKatanaImport(await load(env.DB), previous.result.source.id)) forbidden()
+    }
     // A recorded outcome that names a location the member has since lost stays closed to them.
     if (scopeOf(actor).locations !== null && names(previous.result, hiddenLocations(await load(env.DB), scopeOf(actor)))) forbidden('This outcome involves a location outside your location scope.')
     return respond(previous)
@@ -397,7 +402,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     const exported = /^\/imports\/([-0-9a-f]{36})\.json$/.exec(path)
     if (exported) {
       const report = exportBatch(await load(env.DB), exported[1])
-      if (report.kit === 'katana' && !['owner', 'manager', 'agent'].includes(actor.role)) forbidden()
+      if (report.kit === 'katana' && !canReadKatanaImports(actor)) forbidden()
       return json(report)
     }
     const file = /^\/attachments\/([-0-9a-f]{36})$/.exec(path)

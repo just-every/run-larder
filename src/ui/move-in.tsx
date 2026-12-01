@@ -12,12 +12,13 @@ export function MoveIn({ larder }: { larder: Larder }) {
   const s = larder.state!, batches = [...rows(s, 'imports')].reverse()
   const [selected, setSelected] = useState<string | undefined>(batches[0]?.id)
   const [kit, setKit] = useState<'katana' | 'odoo'>('odoo')
+  const [fileError, setFileError] = useState('')
   const batch = batches.find(b => b.id === selected)
   const katana = kit === 'katana', source = katana ? 'Katana' : 'Odoo'
   return <>
     <SourceHistory larder={larder} />
     {can(s, ['manager', 'agent']) && <Card title={katana ? 'Preview a Katana export' : 'Preview an Odoo export'}>
-      <label className="field"><span>Source system</span><select value={kit} disabled={larder.busy} onChange={e => setKit(e.target.value === 'katana' ? 'katana' : 'odoo')}><option value="odoo">Odoo</option><option value="katana">Katana</option></select></label>
+      <label className="field"><span>Source system</span><select value={kit} disabled={larder.busy} onChange={e => { setKit(e.target.value === 'katana' ? 'katana' : 'odoo'); setFileError('') }}><option value="odoo">Odoo</option><option value="katana">Katana</option></select></label>
       {katana ? <>
         <p className="muted">Upload Katana item cards, recipes, dated batches and sales orders from the Open tab. Save spreadsheets as CSV. Preview leaves inventory and orders untouched.</p>
         <details><summary>Katana CSV filenames and columns</summary>
@@ -25,9 +26,19 @@ export function MoveIn({ larder }: { larder: Larder }) {
           <p className="muted">Enter dates as YYYY-MM-DD. Include one row per batch at each location and supply both unit cost and extended stock value from the same date. For partially delivered orders, include the delivered quantity on each order line.</p>
         </details>
       </> : <p className="muted">Export each model from Odoo with “I want to update data (import-compatible export)” ticked, as CSV, and name each file after its model (res.partner.csv, uom.uom.csv, product.product.csv, stock.location.csv, mrp.bom.csv, stock.quant.csv, sale.order.csv, purchase.order.csv). The preview changes nothing.</p>}
+      {fileError && <p className="bad" role="alert">{fileError}</p>}
       <Form key={kit} submit="Preview move-in" busy={larder.busy} onSubmit={async d => {
-        const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
-        const files = await Promise.all((d.getAll('files') as File[]).filter(f => f.size).map(async f => ({ name: f.name, content: decoder.decode(await f.arrayBuffer()) })))
+        setFileError('')
+        const decoder = new TextDecoder('utf-8', { ignoreBOM: true, fatal: true })
+        const files = []
+        for (const f of d.getAll('files') as File[]) {
+          try {
+            files.push({ name: f.name, content: decoder.decode(await f.arrayBuffer()) })
+          } catch {
+            setFileError(`Could not read ${f.name}. Save it as a UTF-8 CSV and try again.`)
+            return false
+          }
+        }
         const r = await larder.run('import.preview', { kit, label: text(d, 'label'), files, opening: text(d, 'countedOn') ? { countedOn: text(d, 'countedOn'), valuationBasis: text(d, 'valuationBasis'), countedBy: text(d, 'countedBy') } : undefined, currency: text(d, 'currency') && text(d, 'currency').toUpperCase() !== 'USD' ? { code: text(d, 'currency').toUpperCase(), rateToUsd: text(d, 'rate'), recordedOn: text(d, 'rateDate'), source: text(d, 'rateSource') } : undefined })
         if (r) setSelected(r.id)
         return r

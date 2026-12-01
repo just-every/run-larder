@@ -5,6 +5,7 @@ import { caseStatus } from './follow-up-state'
 import { allow } from './roles'
 import { fail, forbidden } from './problem'
 import { bump, date, fresh, list, row, text, type Context, type Row } from './model'
+import { canReadKatanaImports, isKatanaImport } from './scope'
 
 export const caseHumanRoles = ['owner', 'manager', 'sales', 'planner', 'buyer', 'engineer', 'production', 'operator', 'warehouse', 'quality', 'accounts'] as const
 export const caseHumanRoleSql = caseHumanRoles.map(role => `'${role}'`).join(',')
@@ -17,6 +18,7 @@ const dueDate = (value: unknown) => {
 export function followUps(c: Context, type: string, p: any): Row | undefined {
   if (!['exception.assign', 'exception.followUp', 'exception.escalate'].includes(type)) return
   const key = text(p.key, 'case', 500), today = c.now.slice(0, 10)
+  if (key.startsWith('import:') && !canReadKatanaImports(c.actor) && isKatanaImport(c.s, key.slice('import:'.length))) forbidden()
   const existing = c.s.followUps.find(f => f.key === key)
   const source = existing?.source ?? caseSources(c.s, today).find(x => x.key === key) ?? fail('NOT_FOUND', 'That case is no longer open.')
   if (caseStatus(c.s, source, today) === 'closed') fail('CASE_CLOSED', 'This case is satisfied. Its history remains available.')

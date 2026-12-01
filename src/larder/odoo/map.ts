@@ -63,8 +63,9 @@ export function readFiles(files: OdooFile[]): { tables: Rows[]; unsupported: { f
 }
 
 export type Plan = ReturnType<typeof mapOdoo>
-export type ImportPlan = Omit<Plan, 'files' | 'boms' | 'openings'> & {
+export type ImportPlan = Omit<Plan, 'files' | 'boms' | 'openings' | 'salesOrders'> & {
   files: { name: string; model: string; rows: number }[]
+  salesOrders: (Plan['salesOrders'][number] & { katanaStatus?: string })[]
   boms: (Omit<Plan['boms'][number], 'components'> & {
     components: (Plan['boms'][number]['components'][number] & { note?: string })[]
   })[]

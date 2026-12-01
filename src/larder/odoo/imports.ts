@@ -6,7 +6,7 @@ import type { Bindings } from '../../auth.server'
 import { applyD1ImportBatches, canonicalJson, createD1ImportJob, planD1Import, sha256, undoD1Import, type D1ImportContext, type D1Sql, type D1TargetAdapter, type SourceBundle, type TargetRow } from '../../modules/import-kit/src/d1/index'
 import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { decimal, format } from '../decimal'
-import { mapKatana } from '../katana/map'
+import { calendarDay, mapKatana } from '../katana/map'
 import { fail, forbidden } from '../problem'
 import { allow, approver } from '../roles'
 import { isScoped } from '../scope'
@@ -35,8 +35,9 @@ function odooState(s: State): State {
   return { ...s, items: odooRows(s.items), parties: odooRows(s.parties), locations: odooRows(s.locations), boms: odooRows(s.boms), salesOrders: odooRows(s.salesOrders) }
 }
 
-function mapSource(s: State, kit: Kit, files: MoveInFile[], currency: Currency, on: string) {
-  if (kit === 'katana') return mapKatana(s, files, currency, on)
+function mapSource(c: Context, kit: Kit, files: MoveInFile[], currency: Currency) {
+  if (kit === 'katana') return mapKatana(c, files, currency)
+  const s = c.s
   const state = odooState(s), plan = mapOdoo(state, files, unitsBefore(s), currency)
   return { plan, valuation: (asOf: string) => valuate(state, files, plan, currency, asOf), itemVersions: [] }
 }
@@ -46,10 +47,10 @@ function previewFingerprint(plan: ImportPlan, valuation: Valuation | null, itemV
 }
 
 // A non-USD source records its currency and the rate to USD it was converted at, with when and from where.
-function sourceCurrency(input: any): Currency {
+function sourceCurrency(input: any, day = date): Currency {
   if (input === undefined || input === null || input.code === undefined || input.code === 'USD') return usdCurrency
   const code = typeof input.code === 'string' && /^[A-Z]{3}$/.test(input.code) ? input.code : fail('INPUT', 'Name the source currency as a three-letter code such as AUD.', { field: 'currency.code' })
-  return { code, rateToUsd: format(decimal(input.rateToUsd, 'conversion rate to USD', { positive: true })), recordedOn: date(input.recordedOn, 'rate date'), source: text(input.source, 'rate source', 200) }
+  return { code, rateToUsd: format(decimal(input.rateToUsd, 'conversion rate to USD', { positive: true })), recordedOn: day(input.recordedOn, 'rate date'), source: text(input.source, 'rate source', 200) }
 }
 
 function preview(c: Context, p: any) {
@@ -59,19 +60,20 @@ function preview(c: Context, p: any) {
   if (new Set(files.map(f => f.name)).size !== files.length) fail('KIT_FILE', 'Each uploaded file needs a unique name.')
   const size = files.reduce((n, f) => n + new TextEncoder().encode(f.content).length, 0)
   if (size > LIMIT) fail('KIT_SIZE', 'A move-in batch is limited to 1.5 MiB of CSV. Move in master data and open orders in separate batches.')
-  const currency = sourceCurrency(p.currency)
-  const { plan, valuation: valueStock, itemVersions } = mapSource(c.s, kit, files, currency, c.now.slice(0, 10))
+  const day = kit === 'katana' ? calendarDay : date
+  const currency = sourceCurrency(p.currency, day)
+  const { plan, valuation: valueStock, itemVersions } = mapSource(c, kit, files, currency)
   const hasStock = kit === 'katana' && plan.files.some(f => f.model === 'batches')
-  const opening = plan.openings.length || hasStock ? { countedOn: date(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
+  const opening = plan.openings.length || hasStock ? { countedOn: day(p.opening?.countedOn, 'count date'), valuationBasis: oneOf(p.opening?.valuationBasis, valuationBases, 'valuation basis'), countedBy: text(p.opening?.countedBy, 'counted by', 120) } : null
   const described = files.map(f => { const bytes = new TextEncoder().encode(f.content); const meta = plan.files.find(x => x.name === f.name)!; return { name: f.name, model: meta.model, rows: meta.rows, sha256: sha256(bytes), size: bytes.length, content: f.content } })
   const valuation = opening ? valueStock(opening.countedOn) : null
   return row(c, 'imports', { label: text(p.label, 'label', 200), kit, mappingVersion: mappings[kit], files: described, opening, currency, valuation, plan, fingerprint: previewFingerprint(plan, valuation, itemVersions), counts: counts(plan), rejected: plan.rejected, skipped: plan.skipped, unsupported: plan.unsupported, status: 'previewed', preparedBy: c.actor.id })
 }
 
 // A staged batch mapped again against the records as they stand: nothing is written, so a rehearsal or a commit check can repeat it.
-export function stagePlan(s: State, batch: Row, on: string) {
+export function stagePlan(c: Context, batch: Row) {
   const currency: Currency = batch.currency ?? usdCurrency
-  const { plan, valuation: valueStock, itemVersions } = mapSource(s, batch.kit === 'katana' ? 'katana' : 'odoo', batch.files, currency, on)
+  const { plan, valuation: valueStock, itemVersions } = mapSource(c, batch.kit === 'katana' ? 'katana' : 'odoo', batch.files, currency)
   const valuation = batch.opening ? valueStock(batch.opening.countedOn) : null
   return { plan, valuation, fingerprint: previewFingerprint(plan, valuation, itemVersions) }
 }
@@ -106,11 +108,12 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
       return preview(c, p)
     case 'import.commit': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
       requireCompanyScope(c, batch.kit)
+      fresh(batch, p.version)
       if (batch.status !== 'previewed') fail('STATE', 'Only a previewed move-in can be committed.')
       if (batch.rejected.length && p.acceptRejected !== batch.rejected.length) fail('REVIEW_REJECTED', `${batch.rejected.length} rows were rejected. Review them and confirm they stay out of this move-in.`, { rejected: batch.rejected.length })
-      const { plan, fingerprint } = stagePlan(c.s, batch, c.now.slice(0, 10))
+      const { plan, fingerprint } = stagePlan(c, batch)
       if (fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
       const before = structuredClone(c.s)
       applyPlan(c, batch, plan)
@@ -120,8 +123,9 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
     }
     case 'import.undo': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
       requireCompanyScope(c, batch.kit)
+      fresh(batch, p.version)
       if (batch.status !== 'committed') fail('STATE', batch.status === 'restored' ? 'A move-in restored from an archive is ordinary history; correct it with reversals.' : 'Only a committed move-in can be undone.')
       const blocking = undoDependencies(c.s, batch)
       if (blocking.length) fail('DEPENDENCY', 'Work has already been recorded on moved-in data, so the batch cannot simply be removed. Reverse that work first, or correct with reversals and counts.', { blocking })

@@ -25,6 +25,10 @@ test('MOVE-001 Katana file upload shows rejected lines and the valuation before 
   await form.getByText('Katana CSV filenames and columns').click()
   await expect(form.getByRole('row').filter({ hasText: 'batches.csv' })).toContainText('Stock value')
   const files = await Promise.all(names.map(async name => ({ name, mimeType: 'text/csv', buffer: await readFile(join('fixtures/katana', name)) })))
+  await form.getByLabel('Label', { exact: true }).fill('Invalid encoding')
+  await form.getByLabel('Katana CSV files').setInputFiles({ name: 'products.csv', mimeType: 'text/csv', buffer: Buffer.from([0xff]) })
+  await form.getByRole('button', { name: 'Preview move-in' }).click()
+  await expect(form.getByRole('alert')).toContainText('Save it as a UTF-8 CSV')
   const mismatch = files.map(file => file.name !== 'batches.csv' ? file : { ...file, buffer: Buffer.from(file.buffer.toString('utf8').replace('37.11', '37.12')) })
   const preview = async (label: string, upload: typeof files) => {
     await form.getByLabel('Label', { exact: true }).fill(label)

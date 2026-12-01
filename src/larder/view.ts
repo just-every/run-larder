@@ -26,7 +26,7 @@ import { fefoPlans, lotStatuses } from './lot-dates'
 import { pendingHandoffCount } from './handoff'
 import { signatureStatus } from './approval-policy'
 import { collections, type Actor, type Row, type State } from './model'
-import { isScoped, names, scopeOf } from './scope'
+import { canReadKatanaImports, isScoped, names, scopeOf } from './scope'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
 import { reconcile, visibleState } from './scope-view'
@@ -56,9 +56,13 @@ export function stateView(s: State, actor: Actor, extra: Record<string, unknown>
 function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const blind = blindView(s, actor, extra)
   if (blind) return blind
-  const today = commandTime().slice(0, 10), followUpCases = followUpView(s, today)
+  const today = commandTime().slice(0, 10)
+  const hiddenImports = new Set(canReadKatanaImports(actor) ? [] : s.imports.filter(b => b.kit === 'katana').map(b => b.id))
+  const followUpCases = followUpView(s, today).filter(c => c.kind !== 'import' || !hiddenImports.has(c.id))
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
-  if (isScoped(actor) || !['owner', 'manager', 'agent'].includes(actor.role)) records.imports = s.imports.filter(b => b.kit !== 'katana')
+  records.imports = s.imports.filter(b => !hiddenImports.has(b.id))
+  records.followUps = s.followUps.filter(f => f.source.kind !== 'import' || !hiddenImports.has(f.source.id))
+  if (isScoped(actor)) records.cutovers = []
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
