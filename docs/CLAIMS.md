@@ -66,7 +66,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 58 | "Quoted 42.0% → actual 41.6%", "Variance +$103.20" | `COST-003` done; `COST-004` done | done |
 | 59 | "Explained by the planning agent · 2 sources" | `AGENT-003` partial | partial |
 | 60 | "Bring your shop from Katana." (Katana import preview) | `MOVE-001` partial | partial |
-| 61 | "Items, BOMs, lots, open orders and stock values come across" | `LARDER-016` done; `MOVE-004` partial; `MOVE-007` partial | partial |
+| 61 | "Items, BOMs, lots, open orders and stock values come across" | `LARDER-016` done; `MOVE-001` partial; `MOVE-004` partial; `MOVE-007` partial | partial |
 | 62 | "MRPeasy, Fishbowl, Odoo, Fulcrum and DOSS too" | `MOVE-002` missing; `MOVE-003` missing; `MOVE-004` partial; `MOVE-005` missing; `MOVE-006` missing | partial |
 | 63 | "Stock value $86,412.50 · matched to the cent", "2 rows to review" | `LARDER-016` done; `MOVE-007` partial | partial |
 | 64 | `npx -y @runeditrun/rer dev just-every/run-larder` starts Larder on your computer | `OPEN-001` partial | partial |

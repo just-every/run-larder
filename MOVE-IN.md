@@ -1,6 +1,14 @@
 # Moving in
 
-## Odoo CSV
+## Katana
+
+In **More → Move in**, choose **Katana** as the source. Upload local CSVs using the filenames and columns in the [move-in guide](docs/move-in.md#katana-csv-files). The files in `fixtures/katana/` are synthetic examples of the supported schema.
+
+Katana recipes use the ingredient unit from its item card. Batches retain their lot code, location, optional expiry and supplied USD value or original currency. Open sales orders group their lines by order number and arrive confirmed and unreserved, with only their undelivered quantities. Missing dependencies and unread columns appear in the review. The stock report compares the source's supplied value with the opening ledger value before approval, including the value of rejected stock when readable. The import kit retains the original local files and their digests.
+
+Use the shared rehearsal and cutover workflow below to compare results before putting live orders through Larder.
+
+## Odoo
 
 Larder's first move-in kit reads Odoo 17/18 CSV exports made with **“I want to update data (import-compatible export)”** ticked: technical field names, the External ID in the `id` column, relations as `field/id`, and one2many lines (order lines, BOM lines, operations) on continuation rows whose parent cells are blank. Name each file after its model. Columns other than those below are listed as “not read”.
 
@@ -31,34 +39,15 @@ The files in `fixtures/odoo/` were written from Odoo's published import/export g
 
 ## Valuation, rehearsal and cutover (MOVE-007)
 
-Every preview with a `stock.quant.csv` shows two stock-value totals and their exact USD difference. The **source total** values every on-hand row at an internal location at the product's Odoo `standard_price`; the **Larder total** is what the proposed opening would post. Rows that did not move across (rejected products, unreadable quantities) or that round differently are listed as exceptions with a **review count**; locations that hold no company stock are listed as excluded. The preview says **Matched to the cent** only when the difference is zero.
+Stock previews show two totals and their exact USD difference. The **source total** comes from Katana's supplied `Stock value` column or, for Odoo, from the internal on-hand rows at each product's `standard_price`. The **Larder total** is what the proposed opening would post. The preview lists rows that could not move, unreadable values and rows with a different value, along with a **review count**. The preview says **Matched to the cent** only when the difference is zero.
 
 A source that is not in USD names its currency code and the rate to USD with the date and where it came from. Larder converts item costs, sale prices and order prices at that rate and keeps the original amount, the currency and the rate on each moved-in record.
 
 **Cutover** (More → Cutover): plan one cutover from your move-ins; rehearse it twice (each rehearsal maps the staged files again and writes nothing live; the last two must be identical, and the committed move-in must be what was rehearsed); commit; then compare a day's source totals with Larder's: stock units and value as of the day, and on the day itself reservations, active BOMs, open work, WIP value, capacity minutes and open sales and purchase order counts and values. A nonzero valuation difference blocks the cutover until an owner, manager or accounts person accepts that exact difference with a reason, or the source is corrected and previewed again; a day metric that differs must be accepted by name. The owner approves the exact opening total and one cutover time, and routes each channel (sales orders with their reservations, shipments and returns; purchase orders and receipts; the stock ledger; the accounting handoff) to Larder or to the source system. From the cutover time Larder refuses any command that would write a channel routed to the source. Undo stays refused once a shipment or other work depends on the move-in.
 
-## Katana CSV
-
-In **Settings → Move in**, choose **Katana**. Save the relevant Katana tables as UTF-8 CSV and use the names and column headings below. Combine product and material variants in the items table. The synthetic examples are in `fixtures/katana/` in the Larder source.
-
-| File | Required columns | Optional columns |
-| --- | --- | --- |
-| `items.csv` | Variant ID, SKU, Name, Unit of measure, Type, Average cost | Sales price, Archived |
-| `recipes.csv` | Recipe ID, Product variant ID, Ingredient variant ID, Quantity | |
-| `stock.csv` | Stock ID, Variant ID, Location ID, Location, Batch number, In stock, Unit cost | |
-| `sales-orders.csv` | Order ID, Order number, Customer ID, Customer, Delivery deadline, Status, Variant ID, Quantity, Delivered quantity, Price per unit | Customer reference |
-
-Use the same stable source IDs wherever rows refer to each other. A batch can refer to variants from an earlier Katana move-in. Use `Make` or `Buy` for Type and `true` or `false` for Archived. Repeat the recipe or order ID on every line of the same recipe or order. Recipes use the ingredient's item-card unit and quantity per one finished unit. Stock quantities and order prices use each variant's item-card unit. For stock rows, use a distinct stable Stock ID for each variant/location/batch and enter the source unit cost for that row.
-
-Use YYYY-MM-DD delivery deadlines and decimals with up to six significant fractional places. Use `Open`, `Not shipped`, `Partially shipped` or `Partially delivered` for open orders, with `0` delivered for untouched lines. Archived variants, delivered or cancelled orders, and zero on-hand rows appear under skipped rows. Open sales orders arrive confirmed with only their remaining quantities, ready for reservation in Larder.
-
-For stock, supply the count date, counter and valuation basis. Review rejected rows, unread columns and the stock-value difference before committing. The preview leaves business records and stock untouched. Commit posts accepted balances as opening movements and retains the source files and digests. Repeating the same files creates no duplicate items, recipes, stock or orders.
-
-This adapter covers the four CSV tables above. XLSX, provider API access, open purchase or manufacturing orders, and existing source reservations require separate migration work.
-
 ## Source history (MOVE-008)
 
-In Settings → Move in, **Import source history** accepts a source-history
+In More → Move in, **Import source history** accepts a source-history
 JSON file and up to five original evidence files (each at most 1 MiB). A manager
 or agent previews it; the owner or manager commits the exact preview version.
 Preview retains the original files and proposed records; only commit publishes

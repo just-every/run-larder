@@ -45,7 +45,7 @@ export function cutover(c: Context, type: string, p: any): Row | undefined {
       const results = importIds.map((id: string) => {
         const batch = get(c.s, 'imports', id, 'move-in')
         if (batch.status === 'committed') return { importId: id, committed: true, fingerprint: batch.fingerprint }
-        const staged = stagePlan(c.s, batch, c.now.slice(0, 10))
+        const staged = stagePlan(c.s, batch)
         return { importId: id, committed: false, fingerprint: staged.fingerprint, stagedFingerprint: batch.fingerprint, counts: Object.fromEntries(Object.entries(staged.plan).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, (v as unknown[]).length])), rejected: staged.plan.rejected.length, differenceUsd: staged.valuation?.differenceUsd ?? '0.00', reviewCount: staged.valuation?.reviewCount ?? 0 }
       })
       const previous = plan.rehearsals.at(-1), key = (r: any[]) => JSON.stringify(r.map(x => [x.importId, x.fingerprint]).sort())

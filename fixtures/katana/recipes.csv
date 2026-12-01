@@ -1,3 +1,3 @@
-Recipe ID,Product variant ID,Ingredient variant ID,Quantity
-401,101,102,0.75
-402,101,999,0.25
+Product variant code / SKU,Ingredient variant code / SKU,Quantity,Notes
+K-CADDY,K-CANVAS,0.75,Cut along the selvage
+K-CADDY,K-STRAP,1,

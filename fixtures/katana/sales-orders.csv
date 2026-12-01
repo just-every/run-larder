@@ -1,3 +1,5 @@
-Order ID,Order number,Customer ID,Customer,Delivery deadline,Status,Variant ID,Quantity,Delivered quantity,Price per unit,Customer reference
-701,SO-KAT-104,801,"Juniper Shop, LLC",2026-12-15,Partially delivered,101,3,1,32.50,JS-41
-702,SO-KAT-103,801,"Juniper Shop, LLC",2026-12-09,Delivered,101,1,1,32.50,JS-40
+Order number,Customer,Delivery date,Status,Variant code / SKU,Quantity,Unit price,Delivered quantity
+KSO-108,Trail Supply,2036-06-10,Partially delivered,K-CADDY,3,35.50,1
+KSO-108,Trail Supply,2036-06-10,Partially delivered,K-STRAP,1,7.25,0
+KSO-109,Trail Supply,2036-06-10,Open,UNKNOWN,1,7.25,0
+KSO-109,Trail Supply,2036-06-10,Open,K-STRAP,1,7.25,0

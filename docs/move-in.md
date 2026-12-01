@@ -1,6 +1,26 @@
-# Move in
+# Move in from Katana or Odoo
 
-Preview your Odoo export, see every rejected row, commit what is right, and undo before you go live.
+Preview your local exports, review rejected rows and stock values, and commit the approved batch.
+
+## Katana CSV files
+
+In **More → Move in**, select **Katana** under **Source system**. Export products and materials with their item-card units, recipes from Items, batches from Stock, and open sales orders from Sell. Save any Excel exports as UTF-8 CSV. Use the filenames and column headings below, renaming or adding columns where necessary. One upload can include any subset of these files. Include item cards for SKUs that have yet to move in.
+
+| File | Required columns | Optional columns |
+| --- | --- | --- |
+| `products.csv` | `Variant code / SKU`, `Name`, `Unit of measure` | `Type` (Make or Buy), `Archived` (Yes or No), `Sales price`, `Standard cost` |
+| `materials.csv` | `Variant code / SKU`, `Name`, `Unit of measure` | `Archived` (Yes or No), `Standard cost` |
+| `recipes.csv` | `Product variant code / SKU`, `Ingredient variant code / SKU`, `Quantity` per finished unit | `Notes` |
+| `batches.csv` | `Variant code / SKU`, `Location`, `Batch number`, `Quantity`, `Unit cost`, `Stock value` | `Expiration date` |
+| `sales-orders.csv` | `Order number`, `Customer`, `Delivery date`, `Status`, `Variant code / SKU`, `Quantity`, `Unit price` | `Delivered quantity` (required on every line of a partially delivered or partially shipped order) |
+
+In the batch file, include one row per SKU, location and batch number. Supply the unit cost and extended stock value from the same dated source valuation. Enter dates as YYYY-MM-DD and supply a recorded USD exchange rate for another currency. For open orders, include one row per order line and use Open, Not delivered, Not shipped, Partially delivered or Partially shipped. Use a consistent customer name, delivery date and status across the order's lines.
+
+Fill in the count date, counted by and valuation basis when uploading batches. **Preview move-in** shows the source total, proposed opening total and difference, along with rejected rows and unread columns. Each rejected line in a recipe or order excludes that entire recipe or order. An owner or manager can commit the reviewed batch. Reserve the remaining quantities before picking, packing and shipping a migrated order. Repeat imports skip records already brought in. Use the stock count workflow if you need to change a previously imported balance.
+
+This workflow covers the CSV tables above. XLSX and API captures, open purchase and manufacturing orders, source reservations, archived items and historical attachments need separate handling.
+
+## Odoo CSV files
 
 ## 1. Export from Odoo
 
@@ -19,7 +39,7 @@ In Odoo, export each model as CSV with **I want to update data (import-compatibl
 
 ## 2. Preview
 
-On **Settings → Move in**, give the move-in a label, choose the files and, when `stock.quant.csv` is included, the count date, who counted and the valuation basis. **Preview move-in** changes nothing: it shows how many contacts, items, locations, bills of materials, opening lines and orders would come in, and every row it rejected, with its file, line, External ID and reason.
+In **More → Move in**, choose **Odoo**, give the move-in a label, and select the files. When `stock.quant.csv` is included, enter the count date, who counted and the valuation basis. **Preview move-in** shows the counts and rejected rows, with their file, line, External ID and reason. Live records stay untouched.
 
 Rows are rejected on purpose when they would make the records wrong: a unit defined twice with different sizes, a conversion that is not exact, a repeated External ID, a product without an internal reference, a duplicate SKU, a malformed quantity, an open order without a promise date, a row that depends on a rejected one, or anything an earlier move-in already brought.
 
@@ -32,25 +52,6 @@ Confirmed sales orders arrive confirmed but unreserved, so reserve them when you
 ## 4. Undo before you go live
 
 **Undo move-in** removes everything the batch created. It is refused once live work depends on the batch: a reservation, a later stock movement, a changed record, or a handoff batch that already gave the moved-in stock to your accountant. Then correct with reversals and counts instead; see [Stock and counts](stock.md).
-
-## Katana CSV
-
-In **Settings → Move in**, choose **Katana**. Save the relevant Katana tables as UTF-8 CSV and use the names and column headings below. Combine product and material variants in the items table. The synthetic examples are in `fixtures/katana/` in the Larder source.
-
-| File | Required columns | Optional columns |
-| --- | --- | --- |
-| `items.csv` | Variant ID, SKU, Name, Unit of measure, Type, Average cost | Sales price, Archived |
-| `recipes.csv` | Recipe ID, Product variant ID, Ingredient variant ID, Quantity | |
-| `stock.csv` | Stock ID, Variant ID, Location ID, Location, Batch number, In stock, Unit cost | |
-| `sales-orders.csv` | Order ID, Order number, Customer ID, Customer, Delivery deadline, Status, Variant ID, Quantity, Delivered quantity, Price per unit | Customer reference |
-
-Use the same stable source IDs wherever rows refer to each other. A batch can refer to variants from an earlier Katana move-in. Use `Make` or `Buy` for Type and `true` or `false` for Archived. Repeat the recipe or order ID on every line of the same recipe or order. Recipes use the ingredient's item-card unit and quantity per one finished unit. Stock quantities and order prices use each variant's item-card unit. For stock rows, use a distinct stable Stock ID for each variant/location/batch and enter the source unit cost for that row.
-
-Use YYYY-MM-DD delivery deadlines and decimals with up to six significant fractional places. Use `Open`, `Not shipped`, `Partially shipped` or `Partially delivered` for open orders, with `0` delivered for untouched lines. Archived variants, delivered or cancelled orders, and zero on-hand rows appear under skipped rows. Open sales orders arrive confirmed with only their remaining quantities, ready for reservation in Larder.
-
-For stock, supply the count date, counter and valuation basis. Review rejected rows, unread columns and the stock-value difference before committing. The preview leaves business records and stock untouched. Commit posts accepted balances as opening movements and retains the source files and digests. Repeating the same files creates no duplicate items, recipes, stock or orders.
-
-This adapter covers the four CSV tables above. XLSX, provider API access, open purchase or manufacturing orders, and existing source reservations require separate migration work.
 
 ## Try it beside what you have
 

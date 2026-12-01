@@ -14,16 +14,16 @@ function words(line: string) {
   })
 }
 
-const rows = ['2 items', '1 bill of materials', '2 lots', '1 open sales order', <>Stock value $77.48<Mid />matched to the cent</>]
+const rows = ['3 items', '1 bill of materials', '3 lots across 2 locations', '1 open sales order', <>Stock value $74.08<Mid />matched to the cent</>]
 
-/** 12 · A Katana import preview and the one line that starts Larder on your computer. */
+/** A Katana import preview and the command to start Larder locally. */
 export function MoveIn() {
   return <Story id="move-in" className="copy-right" eyebrow="Moving in" title="Bring your shop from Katana."
-    line="Preview items, BOMs, lots, open sales orders and stock values from local Katana CSVs. You can also move in from Odoo.">
+    line="Preview items, bills of materials, lots and open sales orders from local CSVs. Reconcile stock values before you commit.">
     <article className="card import-card" aria-label="Katana import preview">
-      <h3>Katana import · preview</h3>
-      <ul>{rows.map((row, i) => <li key={i}><CheckDot tone="green" /><span>{row}</span></li>)}<li className="review"><span className="review-dot" aria-hidden="true" /><span>1 row to review<Mid />missing ingredient</span></li></ul>
-      <p className="import-foot"><a href="/docs/move-in#katana-csv" className="dark-button">Katana import guide</a></p>
+      <h3>Example Katana preview</h3>
+      <ul>{rows.map((row, i) => <li key={i}><CheckDot tone="green" /><span>{row}</span></li>)}<li className="review"><span className="review-dot" aria-hidden="true" /><span>1 row to review<Mid />unknown sales order SKU</span></li></ul>
+      <p className="import-foot"><a href="/docs/move-in#katana-csv-files" className="dark-button">Katana move-in guide</a></p>
     </article>
     <div className="terminal-wrap">
       <Tin />

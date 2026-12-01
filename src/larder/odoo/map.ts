@@ -6,11 +6,11 @@ import { Problem } from '../problem'
 import { parseCsv } from './csv'
 import { modelOf, shapes, type Model } from './shape'
 import type { State } from '../model'
-import { fromSource } from '../move-in-source'
 
 export type Rejection = { file: string; line: number; sourceId: string; reason: string }
 type Rows = { file: string; model: Model; header: string[]; records: { line: number; cells: Record<string, string>; lines: { line: number; cells: Record<string, string> }[] }[] }
-export type OdooFile = { name: string; model?: string; content: string }
+export type MoveInFile = { name: string; model?: string; content: string }
+type OdooFile = MoveInFile
 // The source currency and the recorded rate to USD; Larder's own amounts are USD.
 export type Currency = { code: string; rateToUsd: string; recordedOn: string; source: string }
 export const usdCurrency: Currency = { code: 'USD', rateToUsd: '1', recordedOn: '', source: '' }
@@ -62,8 +62,18 @@ export function readFiles(files: OdooFile[]): { tables: Rows[]; unsupported: { f
   return { tables, unsupported }
 }
 
-export type Plan = Omit<ReturnType<typeof mapOdoo>, 'files'> & { files: { name: string; model: string; rows: number }[] }
-export type OpeningLine = { itemSource: string; quantity: string; unitCost: string; sourceUnitCost: string; lot: string; line: number; sourceId?: string }
+export type Plan = ReturnType<typeof mapOdoo>
+export type ImportPlan = Omit<Plan, 'files' | 'boms' | 'openings'> & {
+  files: { name: string; model: string; rows: number }[]
+  boms: (Omit<Plan['boms'][number], 'components'> & {
+    components: (Plan['boms'][number]['components'][number] & { note?: string })[]
+  })[]
+  openings: (Omit<Plan['openings'][number], 'lines'> & {
+    lines: (Plan['openings'][number]['lines'][number] & {
+      katana?: { sourceId: string; sourceStockValue: string; dates?: { expiresOn: string } }
+    })[]
+  })[]
+}
 
 export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<string, { name: string; category: string; ref: string }>, currency: Currency = usdCurrency) {
   const { tables, unsupported } = readFiles(files)
@@ -112,14 +122,14 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
       guard(pt, r.line, id, () => {
         const name = r.cells.name.trim()
         if (!name) throw new Problem('ROW', 'The contact has no name')
-        if (s.parties.some(p => fromSource(p, 'odoo', id))) throw new Problem('ROW', 'Already moved in by an earlier batch')
+        if (s.parties.some(p => p.sourceId === id)) throw new Problem('ROW', 'Already moved in by an earlier batch')
         if (s.parties.some(p => p.name.toLowerCase() === name.toLowerCase()) || parties.some(p => p.name.toLowerCase() === name.toLowerCase())) throw new Problem('ROW', `Another contact is already called ${name}; merge them in Odoo or rename one before moving in`)
         const customer = Number(r.cells.customer_rank || 0) > 0, supplier = Number(r.cells.supplier_rank || 0) > 0
         parties.push({ sourceId: id, name, kind: customer && supplier ? 'both' : supplier ? 'supplier' : 'customer', email: r.cells.email?.trim() ?? '', abn: r.cells.vat?.trim() ?? '' })
       })
     }
   }
-  const partyKnown = (id: string) => parties.some(p => p.sourceId === id) || s.parties.some(p => fromSource(p, 'odoo', id))
+  const partyKnown = (id: string) => parties.some(p => p.sourceId === id) || s.parties.some(p => p.sourceId === id)
 
   // Products.
   type Item = { sourceId: string; sku: string; name: string; kind: string; baseUnit: string; unitSource: string; template: string; attributes: Record<string, string>; conversions: { unit: string; factor: string }[]; standardCost: string; salePrice: string; templateSource: string; source?: { currency: string; standardCost: string; salePrice: string } }
@@ -136,7 +146,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
         const sku = r.cells.default_code.trim(), name = r.cells.name.trim()
         if (!sku) throw new Problem('ROW', 'The product has no internal reference (default_code); Larder needs a SKU')
         if (!name) throw new Problem('ROW', 'The product has no name')
-        if (s.items.some(i => fromSource(i, 'odoo', id))) throw new Problem('ROW', 'Already moved in by an earlier batch')
+        if (s.items.some(i => i.sourceId === id)) throw new Problem('ROW', 'Already moved in by an earlier batch')
         if (s.items.some(i => i.sku.toLowerCase() === sku.toLowerCase()) || items.some(i => i.sku.toLowerCase() === sku.toLowerCase())) throw new Problem('ROW', `SKU ${sku} is already used by another product`)
         const base = unitOf(r.cells['uom_id/id']), conversions: Item['conversions'] = []
         for (const u of Object.values(units)) if (u.category === base.category && u.name !== base.name) {
@@ -154,7 +164,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
       })
     }
   }
-  const itemFor = (id: string) => items.find(i => i.sourceId === id.trim()) ?? s.items.find(i => fromSource(i, 'odoo', id.trim())) as unknown as Item | undefined
+  const itemFor = (id: string) => items.find(i => i.sourceId === id.trim()) ?? s.items.find(i => i.sourceId === id.trim()) as unknown as Item | undefined
   const needItem = (id: string) => itemFor(id) ?? (() => { throw new Problem('ROW', `Product ${id || '(blank)'} is not in this batch or an earlier move-in (or was rejected)`) })()
   const toBase = (item: Item, q: bigint, unitSource: string) => {
     if (!unitSource.trim()) return q
@@ -178,13 +188,13 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
         if (r.cells.usage.trim() !== 'internal') { skipped.push({ file: lt.file, line: r.line, sourceId: id, reason: `${r.cells.usage.trim() || 'Unknown'} location holds no physical stock` }); return }
         const name = r.cells.complete_name.trim()
         if (!name) throw new Problem('ROW', 'The location has no name')
-        if (s.locations.some(l => fromSource(l, 'odoo', id))) throw new Problem('ROW', 'Already moved in by an earlier batch')
+        if (s.locations.some(l => l.sourceId === id)) throw new Problem('ROW', 'Already moved in by an earlier batch')
         if (s.locations.some(l => l.name.toLowerCase() === name.toLowerCase())) throw new Problem('ROW', `A location called ${name} already exists`)
         locations.push({ sourceId: id, name })
       })
     }
   }
-  const locationKnown = (id: string) => locations.some(l => l.sourceId === id) || s.locations.some(l => fromSource(l, 'odoo', id))
+  const locationKnown = (id: string) => locations.some(l => l.sourceId === id) || s.locations.some(l => l.sourceId === id)
 
   // Bills of materials (one per made variant; a template BOM applies to each variant).
   const boms: { sourceId: string; itemSource: string; components: { itemSource: string; quantity: string }[]; routing: { name: string; workCentre: string; minutes: number }[] }[] = []
@@ -212,7 +222,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
           if (!components.length) throw new Problem('ROW', 'The BOM has no component lines')
           if (new Set(components.map(c => c.itemSource)).size !== components.length) throw new Problem('ROW', 'A component appears twice; combine the lines in Odoo')
           const routing = r.lines.filter(l => l.cells['operation_ids/name']?.trim()).map(l => ({ name: l.cells['operation_ids/name'].trim(), workCentre: workCentreName(l.cells), minutes: l.cells['operation_ids/time_cycle_manual']?.trim() ? Number(format(odooNumber(l.cells['operation_ids/time_cycle_manual'], 'minutes'))) : 0 }))
-          if (s.boms.some(b => fromSource(b, 'odoo', id) && s.items.some(i => i.id === b.itemId && fromSource(i, 'odoo', target.sourceId)))) throw new Problem('ROW', 'Already moved in by an earlier batch')
+          if (s.boms.some(b => b.sourceId === id && s.items.find(i => i.id === b.itemId)?.sourceId === target.sourceId)) throw new Problem('ROW', 'Already moved in by an earlier batch')
           boms.push({ sourceId: id, itemSource: target.sourceId, components, routing })
           target.kind = 'make'
         }
@@ -221,7 +231,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
   }
 
   // Opening counts from on-hand quantities, grouped by location.
-  const openings: { locationSource: string; lines: OpeningLine[] }[] = []
+  const openings: { locationSource: string; lines: { itemSource: string; quantity: string; unitCost: string; sourceUnitCost: string; lot: string; line: number }[] }[] = []
   const qt = table('stock.quant')
   if (qt) for (const r of qt.records) {
     const id = r.cells.id?.trim() || `${r.cells['product_id/id']}@${r.cells['location_id/id']}`
@@ -233,7 +243,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
       if (q < 0n) throw new Problem('ROW', 'Odoo shows negative stock here; count it physically before moving in')
       if (q === 0n) { skipped.push({ file: qt.file, line: r.line, sourceId: id, reason: 'Zero on hand' }); return }
       const quantity = toBase(item, q, r.cells['product_uom_id/id'] ?? ''), lot = r.cells['lot_id/name']?.trim() ?? ''
-      if (s.movements.some(m => m.locationId === s.locations.find(l => fromSource(l, 'odoo', loc))?.id && m.itemId === s.items.find(i => fromSource(i, 'odoo', item.sourceId))?.id)) throw new Problem('ROW', 'This product already has stock history at that location')
+      if (s.movements.some(m => m.locationId === s.locations.find(l => l.sourceId === loc)?.id && m.itemId === s.items.find(i => i.sourceId === item.sourceId)?.id)) throw new Problem('ROW', 'This product already has stock history at that location')
       let group = openings.find(o => o.locationSource === loc)
       if (!group) openings.push(group = { locationSource: loc, lines: [] })
       if (group.lines.some(l => l.itemSource === item.sourceId && l.lot === lot)) throw new Problem('ROW', 'The same product and lot appear twice at this location')
@@ -258,7 +268,7 @@ export function mapOdoo(s: State, files: OdooFile[], previousUnits: Record<strin
         if (!partyKnown(party)) throw new Problem('ROW', `Contact ${party || '(blank)'} is not in this batch or an earlier move-in (or was rejected)`)
         const date = day(sale ? (r.cells.commitment_date || r.cells.validity_date || '') : (r.cells.date_planned || ''))
         if (!date) throw new Problem('ROW', sale ? 'The order has no commitment date; Larder needs a promise date' : 'The order has no planned receipt date')
-        if ((sale ? s.salesOrders : s.purchaseOrders).some(o => fromSource(o, 'odoo', id))) throw new Problem('ROW', 'Already moved in by an earlier batch')
+        if ((sale ? s.salesOrders : s.purchaseOrders).some(o => o.sourceId === id)) throw new Problem('ROW', 'Already moved in by an earlier batch')
         const qtyKey = sale ? 'order_line/product_uom_qty' : 'order_line/product_qty', doneKey = sale ? 'order_line/qty_delivered' : 'order_line/qty_received'
         const lines = r.lines.filter(l => l.cells['order_line/product_id/id']?.trim()).map(l => {
           const item = needItem(l.cells['order_line/product_id/id']), unit = l.cells['order_line/product_uom/id'] ?? ''

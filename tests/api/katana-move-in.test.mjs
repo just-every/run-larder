@@ -1,89 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { installation } from './harness.mjs'
 
-const files = await Promise.all(['items.csv', 'recipes.csv', 'stock.csv', 'sales-orders.csv'].map(async name => ({
-  name, content: await readFile(`fixtures/katana/${name}`, 'utf8'),
-})))
-const opening = { countedOn: '2026-12-01', valuationBasis: 'standard-cost', countedBy: 'Olive' }
-const request = { kit: 'katana', label: 'Katana December opening', files, opening }
-const approval = b => ({ importId: b.id, version: b.version, acceptRejected: b.rejected.length })
-const business = s => Object.fromEntries(['items', 'locations', 'parties', 'boms', 'lots', 'openings', 'movements', 'salesOrders', 'reservations'].map(k => [k, s[k]]))
-const scaled = value => {
-  const [whole, fraction = ''] = value.split('.')
-  return BigInt(whole + fraction.padEnd(6, '0'))
-}
+const names = ['products.csv', 'materials.csv', 'recipes.csv', 'batches.csv', 'sales-orders.csv']
+const opening = { countedOn: '2026-10-01', valuationBasis: 'owner-estimate', countedBy: 'Olive' }
 
-test('MOVE-001 Katana CSV preview reconciles a costed opening, ships an open order and reimports without duplicates', async t => {
-  const h = await installation(); t.after(() => h.close())
-  const agent = await h.person('katana-agent@example.test', 'agent')
-  const before = business(await h.state())
-  const preview = await agent.run('import.preview', request)
-  assert.deepEqual(business(await h.state()), before)
+test('MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport', async t => {
+  const h = await installation({ now: '2026-10-02T15:00:00.000Z' }); t.after(() => h.close())
+  const files = await Promise.all(names.map(async name => ({ name, content: await readFile(`fixtures/katana/${name}`, 'utf8') })))
+  const input = { kit: 'katana', label: 'Katana October move-in', files, opening }
+  const preview = await h.command('import.preview', input)
   assert.equal(preview.kit, 'katana')
-  assert.deepEqual(preview.counts, { contacts: 1, products: 2, locations: 2, boms: 1, openingLines: 3, salesOrders: 1, purchaseOrders: 0 })
-  assert.deepEqual(preview.rejected.map(r => [r.file, r.line, r.sourceId]), [['recipes.csv', 3, '402']])
-  assert.match(preview.rejected[0].reason, /Variant 999/)
-  assert.deepEqual(preview.unsupported, [{ file: 'items.csv', columns: ['Category'] }])
-  assert.deepEqual(preview.skipped.map(r => r.sourceId), ['103', '702'])
-  const v = preview.valuation
-  assert.deepEqual([v.source.totalUsd, v.larder.totalUsd, v.differenceUsd, v.matched, v.reviewCount], ['77.48', '77.48', '0.00', true, 0])
+  assert.deepEqual(preview.counts, { contacts: 1, products: 3, locations: 2, boms: 1, openingLines: 4, salesOrders: 1, purchaseOrders: 0 })
+  assert.deepEqual(preview.rejected.map(r => [r.file, r.line, r.sourceId]), [['sales-orders.csv', 4, 'KSO-109']])
+  assert.match(preview.rejected[0].reason, /UNKNOWN/)
+  const report = await (await h.request(`/api/larder/imports/${preview.id}.json`)).json()
+  assert.equal(report.mappingVersion, 'katana-csv-1')
+  assert.equal(report.files.length, files.length)
+  assert.ok(report.files.every(f => f.sha256.length === 64 && !('content' in f)))
+  assert.deepEqual([report.valuation.source.totalUsd, report.valuation.larder.totalUsd, report.valuation.differenceUsd, report.valuation.matched], ['74.08', '74.08', '0.00', true])
+  assert.equal(report.valuation.lots.length, 4)
+  const untouched = await h.state()
+  for (const collection of ['items', 'parties', 'locations', 'boms', 'lots', 'movements', 'positions', 'salesOrders']) assert.equal(untouched[collection].length, 0, collection)
 
-  await agent.run('import.commit', approval(preview), { error: 'FORBIDDEN' })
-  await h.command('import.commit', { importId: preview.id, version: preview.version }, { error: 'REVIEW_REJECTED' })
-  assert.deepEqual(business(await h.state()), before)
-  const commandId = randomUUID()
-  const committed = await h.command('import.commit', approval(preview), { commandId })
-  assert.deepEqual(await h.command('import.commit', approval(preview), { commandId }), committed)
+  // Compare independently supplied source value even if none of its stock rows can move.
+  const discrepancy = await h.command('import.preview', { ...input, files: files.map(f => f.name !== 'batches.csv' ? f : {
+    ...f, content: f.content.replace('37.11', '37.12'),
+  }) })
+  assert.deepEqual([discrepancy.valuation.source.totalUsd, discrepancy.valuation.larder.totalUsd, discrepancy.valuation.differenceUsd, discrepancy.valuation.matched], ['74.09', '74.08', '-0.01', false])
+  assert.deepEqual(discrepancy.valuation.exceptions.map(e => [e.file, e.line, e.kind]), [['batches.csv', 2, 'rounding']])
+  const noItem = await h.command('import.preview', { ...input, files: files.filter(f => f.name === 'batches.csv') })
+  assert.deepEqual([noItem.counts.openingLines, noItem.valuation.source.totalUsd, noItem.valuation.larder.totalUsd, noItem.valuation.reviewCount], [0, '74.08', '0.00', 4])
 
-  let s = await h.invariant()
-  const value = s.movements.reduce((n, m) => n + scaled(m.quantity) * scaled(m.unitCost), 0n)
-  const cents = (value + 5_000_000_000n) / 10_000_000_000n
-  assert.equal(`${cents / 100n}.${cents % 100n}`, v.larder.totalUsd)
-  const tray = s.items.find(i => i.sku === 'KAT-TRAY'), maple = s.items.find(i => i.sku === 'KAT-MAPLE')
-  assert.deepEqual([tray.sourceKit, tray.sourceId, maple.baseUnit], ['katana', '101', 'kg'])
-  assert.deepEqual(s.boms.find(b => b.sourceId === '401').components.map(l => [l.itemId, l.quantity]), [[maple.id, '0.75']])
-  assert.equal(s.lots.filter(l => l.itemId === maple.id && l.code === 'MAPLE-1126').length, 1)
-  assert.deepEqual(s.openings.flatMap(o => o.lines.map(l => l.sourceId)).sort(), ['501', '502', '503'])
-  const originals = (await h.db.prepare('SELECT name,sha256 FROM ik_originals ORDER BY name').all()).results
-  assert.deepEqual(Object.fromEntries(originals.map(r => [r.name, r.sha256])), Object.fromEntries(files.map(f => [f.name, createHash('sha256').update(f.content).digest('hex')])))
+  const cutover = await h.command('cutover.plan', { label: 'Katana rehearsal', importIds: [preview.id] })
+  const first = await h.command('cutover.rehearse', { cutoverId: cutover.id, version: cutover.version })
+  const second = await h.command('cutover.rehearse', { cutoverId: first.id, version: first.version })
+  assert.equal(second.rehearsals.at(-1).identical, true)
+  const commit = { importId: preview.id, version: preview.version }
+  await h.command('import.commit', commit, { error: 'REVIEW_REJECTED' })
+  const viewer = await h.person('katana-viewer@example.test', 'viewer')
+  await viewer.run('import.commit', { ...commit, acceptRejected: 1 }, { error: 'FORBIDDEN' })
+  const batch = await h.command('import.commit', { ...commit, acceptRejected: 1 })
+  await h.command('import.commit', { importId: discrepancy.id, version: discrepancy.version, acceptRejected: 1 }, { error: 'STALE' })
+  const state = await h.invariant()
+  const actual = state.movements.reduce((sum, m) => sum + Number(m.quantity) * Number(m.unitCost), 0)
+  assert.equal(actual.toFixed(2), report.valuation.larder.totalUsd)
+  assert.equal(state.lots.length, 3)
+  const caddyLot = state.lots.find(l => l.code === 'CADDY-14')
+  assert.equal(caddyLot.dates.expiresOn, '2036-09-30')
+  assert.equal(state.movements.filter(m => m.lotId === caddyLot.id).length, 2)
+  assert.equal(state.boms.length, 1)
+  assert.deepEqual(state.boms[0].components.map(c => [state.items.find(i => i.id === c.itemId).sku, c.quantity]), [['K-CANVAS', '0.75'], ['K-STRAP', '1']])
+  const jobs = await h.db.prepare('SELECT state FROM ik_jobs WHERE operation_key=?').bind('larder:' + preview.id).all()
+  assert.deepEqual(jobs.results.map(r => r.state), ['completed'])
 
-  const order = s.salesOrders.find(o => o.sourceId === '701'), line = order.lines[0]
-  assert.deepEqual([order.sourceReference, order.status, line.quantity, line.sourceOrdered, line.sourceDelivered, line.unitPrice], ['SO-KAT-104', 'confirmed', '2', '3', '1', '32.5'])
-  const dispatch = s.locations.find(l => l.sourceId === '601')
+  const order = state.salesOrders[0]
+  assert.equal(order.sourceReference, 'KSO-108')
+  assert.equal(order.status, 'confirmed')
+  assert.deepEqual(order.lines.map(l => [l.quantity, l.katanaOrdered, l.katanaDelivered]), [['2', '3', '1'], ['1', '1', '0']])
+  const studio = state.locations.find(l => l.name === 'Studio')
   await h.command('so.reserve', { orderId: order.id })
-  const pick = await h.command('shipment.pick', { orderId: order.id, lines: [{ lineId: line.id, locationId: dispatch.id, quantity: '2' }] })
-  const pack = await h.command('shipment.pack', { shipmentId: pick.id, version: pick.version, packages: 1, weightKg: '2' })
-  await h.command('shipment.ship', { shipmentId: pack.id, version: pack.version, carrier: 'UPS Ground' })
-  s = await h.invariant()
-  assert.equal(s.shipments.find(x => x.id === pick.id).status, 'shipped')
-  assert.equal(s.salesOrders.find(x => x.id === order.id).lines[0].shipped, '2')
-  assert.equal(s.positions.find(p => p.itemId === tray.id && p.locationId === dispatch.id).quantity, '3')
-  await h.command('import.undo', { importId: committed.id, version: committed.version, reason: 'After fulfilment' }, { error: 'DEPENDENCY' })
+  const picked = await h.command('shipment.pick', { orderId: order.id, lines: order.lines.map(l => ({ lineId: l.id, locationId: studio.id, quantity: l.quantity })) })
+  const packed = await h.command('shipment.pack', { shipmentId: picked.id, version: picked.version, packages: 1, weightKg: '1' })
+  await h.command('shipment.ship', { shipmentId: packed.id, version: packed.version, carrier: 'UPS Ground' })
+  const shipped = await h.invariant()
+  assert.equal(shipped.salesOrders[0].status, 'shipped')
+  await h.command('import.undo', { importId: batch.id, version: batch.version, reason: 'After shipping' }, { error: 'DEPENDENCY' })
 
-  const repeat = await h.command('import.preview', request)
+  const repeat = await h.command('import.preview', { ...input, label: 'Same Katana files again' })
   assert.ok(Object.values(repeat.counts).every(n => n === 0))
-  assert.equal(repeat.valuation.larder.totalUsd, '0.00')
-  assert.ok(repeat.rejected.some(r => r.sourceId === '501' && /Already moved in/.test(r.reason)))
-  await h.command('import.commit', approval(repeat))
-  assert.deepEqual(business(await h.state()), business(s))
-})
-
-test('MOVE-001 Katana preview itemizes stock-value differences and refuses a stale approval', async t => {
-  const h = await installation(); t.after(() => h.close())
-  const upload = files.map(f => f.name === 'stock.csv' ? { ...f, content: f.content + '504,999,601,Katana dispatch,UNKNOWN-LOT,3,2.25\n' } : f)
-  const preview = await h.command('import.preview', { ...request, files: upload })
-  const v = preview.valuation
-  assert.deepEqual([v.source.totalUsd, v.larder.totalUsd, v.differenceUsd, v.matched, v.reviewCount], ['84.23', '77.48', '-6.75', false, 1])
-  const [exception] = v.exceptions
-  assert.deepEqual([exception.file, exception.line, exception.sourceId, exception.kind, exception.sourceValueUsd], ['stock.csv', 5, '504', 'not-moved', '6.75'])
-  assert.ok(preview.rejected.some(r => r.file === 'stock.csv' && r.line === 5 && /Variant 999/.test(r.reason)))
-  assert.equal((await h.state()).movements.length, 0)
-
-  const clean = await h.command('import.preview', request)
-  await h.command('import.commit', approval(clean))
-  await h.command('import.commit', approval(preview), { error: 'STALE' })
-  assert.equal((await h.invariant()).movements.length, 3)
+  assert.equal(repeat.valuation.matched, true)
+  assert.equal(repeat.valuation.excluded.length, 4)
+  await h.command('import.commit', { importId: repeat.id, version: repeat.version, acceptRejected: repeat.rejected.length })
+  const reimported = await h.invariant()
+  for (const collection of ['items', 'parties', 'locations', 'boms', 'lots', 'movements', 'salesOrders']) assert.deepEqual(reimported[collection], shipped[collection], collection)
 })

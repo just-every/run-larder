@@ -1475,9 +1475,10 @@ Core · target · **partial** · Cites BASE-ROLE-001, BASE-DATA-001 · Rules D-2
 
 **Acceptance.**
 1. Preview real Katana XLSX/API captures, reconcile items/BOMs/lot balances and open sales/PO/MO quantities, approve cutover and run one migrated job to shipment; rerun without duplicating stock.
+2. Through the move-in page and authenticated command route, preview a synthetic Katana CSV bundle with items, recipes, lot stock and open sales orders. See row errors and the source-to-opening valuation difference before approval. Preview leaves live records unchanged, committed opening value matches to the cent, a migrated sales order ships, and reimporting leaves records and movements unchanged.
 
-**Evidence.** `tests/api/katana-move-in.test.mjs` — “MOVE-001 Katana CSV preview reconciles a costed opening, ships an open order and reimports without duplicates”; `tests/browser/katana-move-in.spec.ts` — “MOVE-001 owner reviews Katana row errors and stock value before committing”
-**Gap.** Local Katana CSV tables cover variant items, recipes, lot stock and open sales orders. Real XLSX/API captures, BOM versions, archived record import, open PO/MO state and a real-owner cutover remain open.
+**Evidence.** `tests/api/katana-move-in.test.mjs` — “MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport”; `tests/browser/katana-move-in.spec.ts` — “MOVE-001 Katana file upload shows rejected lines and the valuation before approval”
+**Gap.** Local CSV items, recipes, dated lot stock and open sales orders are verified with synthetic data. Real XLSX/API captures, purchase and manufacturing orders, committed stock allocations, archived records and complete source provenance remain open.
 
 #### MOVE-002 — MRPeasy move-in
 
