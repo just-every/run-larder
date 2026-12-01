@@ -27,6 +27,8 @@ export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
     </Card>
   }
   const stale = review && review.inputVersion !== s.version
+  const planningStart = review?.asOf?.slice(0, 16)
+  const futurePlanningStart = planningStart && Date.parse(`${planningStart}:00.000Z`) > Date.now() ? planningStart : ''
   return <Card title="Costed quote preparation">
     <p>Compare customer terms, full delivery, partial delivery and assumed overtime before making a commitment. This review books no supply or capacity and sends nothing.</p>
     {review && <section aria-label="Costed quote review">
@@ -71,7 +73,7 @@ export function QuoteReview({ larder, order }: { larder: Larder; order: Rec }) {
       <Field label="Estimated overhead tariff USD per hour" name="overheadCostRate" defaultValue={review?.estimate.quoteTariffs?.overheadCostRate ?? ''} required={false} inputMode="decimal" />
       <fieldset className="wide"><legend>Delivery assumptions</legend>
         <p>Optional comparisons use a separate copy of the current plan. These inputs authorize no overtime or customer commitment. All times below are UTC.</p>
-        <Field label="Planning start UTC" name="planningStart" type="datetime-local" required={false} defaultValue={review?.asOf?.slice(0, 16)} hint="Blank starts at the current server time." />
+        <Field label="Planning start UTC" name="planningStart" type="datetime-local" required={false} defaultValue={futurePlanningStart} hint="Blank starts at the current server time." />
         {order.lines.map((line: any, i: number) => <Field key={line.id} label={`Line ${i + 1} first delivery quantity`} name={`partial.${line.id}`} required={false} inputMode="decimal" defaultValue={review?.partialLines?.find((part: any) => part.lineId === line.id)?.quantity} />)}
         <Field label="Remainder starts no earlier than" name="remainderStart" type="date" required={false} defaultValue={review?.remainderStart ?? ''} />
         <Choose label="Assumed overtime machine" name="overtimeMachine" required={false} defaultValue={review?.overtime?.find((window: any) => window.kind === 'machine')?.id ?? ''} options={s.machineCalendars.map((calendar: Rec) => ({ value: calendar.id, label: calendar.name }))} />

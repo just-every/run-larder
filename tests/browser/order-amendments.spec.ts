@@ -224,6 +224,7 @@ test('Costed quote review shows reconciled CAD terms and USD estimates at deskto
   await expect(review).toContainText('CAD $15.12'); await expect(review).toContainText('USD $11.34')
   await expect(review).toContainText('USD 0.75 per CAD'); await expect(review).toContainText('Recorded treasury rate 928')
   await expect(review).toContainText('Estimated cost: USD $5.00'); await expect(review).toContainText('CAD $8.45 · USD $6.34')
+  await expect(page.getByLabel('Planning start UTC', { exact: true })).toHaveValue('')
   await expect(review).toContainText('Partial delivery and assumed overtime are comparisons')
   await expect(page.getByRole('button', { name: 'Confirm order and reserve stock', exact: true })).toBeDisabled()
   const account = page.getByLabel('Account menu', { exact: true })

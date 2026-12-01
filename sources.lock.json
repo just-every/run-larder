@@ -5013,7 +5013,7 @@
       "executable": false
     },
     "src/ui/quote-review.tsx": {
-      "sha256": "b7e3c3bba8dc2f146976b6f88e1089f8a1e4a50b0cdaa1fb8422826acdf7054b",
+      "sha256": "e951cb01db0de647d0fa8a178059a8cecbb3f38a5a0d70533abc97d824901821",
       "executable": false
     },
     "src/ui/receipt-job-allocation.tsx": {
@@ -5437,7 +5437,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "8f5f6e9d4106a75fb97527ca6e9e414f257bbf306437d270b629e5275787c7ba",
+      "sha256": "af02a28e89fd98bdc6dca0dc9df1ab84c839bdcd03a89233d6e0502daebc5431",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
