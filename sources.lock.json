@@ -5457,7 +5457,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "a14a2cc36fbf29ab3cee3969eda52470104bb7ef304215cf540af27e84ae690c",
+      "sha256": "5b529d436f725cac186b01935f06ecde2e6114c4511c24115935cba19669b7d0",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
@@ -5469,7 +5469,7 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "353cf70956a62113bee896e2e0a3a6847b2e0955af24512a54a6ebcc08437d68",
+      "sha256": "38f4fed1e07bde6b69e711de04748b4a33541cee2c22c4582a7c96d01db64fba",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {
