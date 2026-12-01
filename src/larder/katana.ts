@@ -1,7 +1,7 @@
 import { saveItem, unitName } from './catalogue'
 import { optionalText, text, type Context, type State } from './model'
 import { parseCsvRows } from './odoo/csv'
-import type { OdooFile, Rejection } from './odoo/map'
+import type { MoveInFile, Rejection } from './odoo/map'
 import { fail, Problem } from './problem'
 
 export const KATANA_MAPPING = 'katana-inventory-list-1'
@@ -10,7 +10,7 @@ export type KatanaOptions = { defaultKind: 'buy' | 'make'; defaultUnit: string; 
 // Katana's Stock → Inventory list CSV contains one row per variant. The
 // inventory figures are retained in the source file for review. In stock can
 // include unusable stock, and this report does not identify lots or bins.
-export function mapKatana(s: State, file: OdooFile, options: KatanaOptions) {
+export function mapKatana(s: State, file: MoveInFile, options: KatanaOptions) {
   const rows = parseCsvRows(file.content, file.name)
   const headers = (rows.shift()?.cells ?? []).map(h => h.trim())
   const keys = headers.map(h => h.toLowerCase())

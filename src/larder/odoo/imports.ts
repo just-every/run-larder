@@ -201,7 +201,6 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
         applyKatana(c, batch.id, staged.plan)
       } else if (staged.kit === 'fishbowl') applyFishbowlParts(c, batch, staged.plan)
       else applyPlan(c, batch, staged.plan)
-(c, batch, staged.plan)
 
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
