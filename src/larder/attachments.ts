@@ -25,7 +25,9 @@ export function attach(c: Context, input: any): { id: string; name: string; sha2
 export function attachmentAllowed(s: State, actor: Actor, id: string): boolean {
   const scope = scopeOf(actor), ids = new Set([id])
   // The invoice review cites receipt documents that keep their own stock-evidence access rules.
-  const invoiceFiles = s.purchaseOrders.flatMap(o => (o.bills ?? []).flatMap((bill: any) => [bill.evidence, bill.resolution?.evidence]))
+  const invoiceFiles = s.purchaseOrders.flatMap(o => (o.bills ?? []).flatMap((bill: any) => [
+    bill.evidence, bill.resolution?.evidence, ...(bill.previousResolutions ?? []).map((review: any) => review.evidence),
+  ]))
   const financial = names([...s.marginCharges, ...s.jobCharges, ...s.costValuations, ...invoiceFiles, ...s.purchaseOrders.flatMap(o => [o.landedCharges, ...(o.supplierClaims ?? []).map((r: any) => r.credits)])], ids)
   if (financial && (!['owner', 'manager', 'accounts'].includes(actor.role) || scope.costs)) return false
   if (scope.costs && names(s.subcontractOrders.map(o => [o.bill, o.bills]), ids)) return false

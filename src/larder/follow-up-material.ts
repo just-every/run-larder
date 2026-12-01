@@ -92,9 +92,16 @@ type AcceptedReceipt = {
 export function acceptedPurchaseSources(s: State) {
   const ordered = [...s.movements].sort((a, b) => a.sequence - b.sequence)
   const reversed = new Set(ordered.filter(m => m.reversesId).map(m => m.reversesId))
+  const receiptMovements = new Map<string, Movement[]>()
+  for (const m of ordered) {
+    if (m.documentKind !== 'receipts' || m.kind !== 'receipt' || m.quantity <= 0n) continue
+    const movements = receiptMovements.get(m.documentId) ?? []
+    movements.push(m)
+    receiptMovements.set(m.documentId, movements)
+  }
   const sources = new Map<string, Pick<AcceptedReceipt, 'receiptId' | 'reference' | 'documents'> & { key: string }>()
   for (const r of s.receipts) {
-    const movements = ordered.filter(m => m.documentKind === 'receipts' && m.documentId === r.id && m.kind === 'receipt' && m.quantity > 0n)
+    const movements = receiptMovements.get(r.id) ?? []
     const lines = new Map<string, { lineId: string }>(r.lines.map((line: any) => [line.movementId, line]))
     movements.forEach((m, index) => {
       const line = lines.get(m.id) ?? r.lines[index]

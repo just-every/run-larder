@@ -1,7 +1,7 @@
 // The accountant handoff: immutable batches of operational movements valued
 // for the external ledger, acknowledged line by line with ledger references.
 // Larder never posts journals; the accountant's ledger stays the authority.
-import { cents, decimal, format, times } from './decimal'
+import { MAX, cents, decimal, format, times } from './decimal'
 import { fail } from './problem'
 import { saleAllocations } from './sales-money'
 import { shipmentPrice } from './sales-terms'
@@ -10,6 +10,8 @@ import { bump, fresh, get, list, newId, nextReference, optionalText, row, text, 
 
 const internal = new Set(['transfer', 'release', 'transfer-reversal', 'release-reversal', 'batch-release'])
 const handedOff = (s: State) => new Map(s.handoffs.flatMap(h => h.lines.flatMap((l: any) => l.movementIds.map((id: string) => [id, { handoffId: h.id, reference: h.reference, lineId: l.id }] as const))))
+// A line total is a sum of fixed-point products and may exceed the input bound on a price or quantity.
+const lineAmount = (amount: unknown, name = 'amount') => decimal(amount, name, { signed: true, max: MAX * MAX })
 
 // A shipment line for invoice preparation retains its issued price; `m` is the shipment
 // movement itself or the reversal that corrects it, whose sign it carries.
@@ -86,7 +88,7 @@ export function handoffLines(s: State) {
       locationIds: [...new Set(receipts.map(r => r.locationId))],
       type: 'Supplier invoice (local payable handoff)', party: s.parties.find(p => p.id === po.supplierId)?.name ?? '',
       document: po.reference, partyReference: bill.reference, itemSku: '', itemName: '', quantity: '0', unitAmount: '0',
-      amount: bill.amount, amountCents: cents(decimal(bill.amount)), corrects: null, date: bill.approval.at.slice(0, 10),
+      amount: bill.amount, amountCents: cents(lineAmount(bill.amount)), corrects: null, date: bill.approval.at.slice(0, 10),
     }
   })
   return [...movementLines, ...valuationLines, ...invoiceLines, ...purchasingCorrections(s)]
@@ -116,8 +118,8 @@ export function handoff(c: Context, type: string, p: any): Row | undefined {
     case 'handoff.prepare': {
       allow(c, ['manager', 'accounts'])
       const lines = handoffLines(c.s)
-      if (!lines.length) fail('NOTHING_TO_HAND_OFF', 'Every movement is already in a handoff batch.')
-      const total = lines.reduce((n, l) => n + decimal(l.amount, 'amount', { signed: true }), 0n)
+      if (!lines.length) fail('NOTHING_TO_HAND_OFF', 'There are no new entries for the accountant handoff.')
+      const total = lines.reduce((n, l) => n + lineAmount(l.amount), 0n)
       return row(c, 'handoffs', { reference: nextReference(c.s.handoffs, 'HO'), frontier: c.s.movements.at(-1)?.sequence ?? 0, lines, total: format(total), note: optionalText(p.note, 'note', 400), acknowledgements: [], reconciliation: null, status: 'sent' })
     }
     case 'handoff.acknowledge': {
@@ -125,7 +127,7 @@ export function handoff(c: Context, type: string, p: any): Row | undefined {
       const h = get(c.s, 'handoffs', p.handoffId, 'handoff'); fresh(h, p.version)
       for (const e of list(p.entries, 'entries', 5000)) {
         if (!h.lines.some((l: any) => l.id === e.lineId)) fail('NOT_FOUND', 'An acknowledged line is not in this batch.', { lineId: e.lineId })
-        const amount = cents(decimal(String(e.amount ?? ''), 'acknowledged amount', { signed: true }))
+        const amount = cents(lineAmount(String(e.amount ?? ''), 'acknowledged amount'))
         h.acknowledgements.push({ lineId: e.lineId, ledgerId: text(e.ledgerId, 'ledger reference', 120), amount, note: optionalText(e.note, 'note', 400), by: c.actor.id, at: c.now })
       }
       const r = reconcile(h)

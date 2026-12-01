@@ -5,12 +5,13 @@ import { fail } from './problem'
 export const SCALE = 1000000n
 export const MAX = 9000000000000000n
 
-export function decimal(value: unknown, name = 'quantity', { positive = false, signed = false } = {}): bigint {
-  const pattern = signed ? /^-?\d{1,10}(\.\d{1,6})?$/ : /^\d{1,10}(\.\d{1,6})?$/
-  if (typeof value !== 'string' || !pattern.test(value)) return fail('DECIMAL', `${name} must be a decimal with at most 6 decimal places and 10 whole digits.`, { field: name })
-  const negative = value.startsWith('-'), [whole, part = ''] = value.replace('-', '').split('.')
+export function decimal(value: unknown, name = 'quantity', { positive = false, signed = false, max = MAX } = {}): bigint {
+  const wholeDigits = max === MAX ? 10 : String(max / SCALE).length
+  const parts = typeof value === 'string' && value.length <= wholeDigits + 8 ? /^(-?)(\d+)(?:\.(\d{1,6}))?$/.exec(value) : null
+  if (!parts || (!signed && parts[1]) || parts[2].length > wholeDigits) return fail('DECIMAL', `${name} must be a decimal with at most 6 decimal places and ${wholeDigits} whole digits.`, { field: name })
+  const [, negative, whole, part = ''] = parts
   const n = BigInt(whole) * SCALE + BigInt(part.padEnd(6, '0'))
-  if (n > MAX || (positive && n === 0n)) return fail('DECIMAL', `${name} must be ${positive ? 'positive and ' : ''}within the supported range.`, { field: name })
+  if (n > max || (positive && n === 0n)) return fail('DECIMAL', `${name} must be ${positive ? 'positive and ' : ''}within the supported range.`, { field: name })
   return negative ? -n : n
 }
 

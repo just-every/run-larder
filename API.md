@@ -1104,7 +1104,9 @@ default awaiting ct approval; the contract gaps remain partial.
   applicable difference and use an empty array for a match. Quantity compares
   cumulative billed to accepted units and flags billing above the PO quantity.
   Prices are compared in the same currency. A held difference or changed
-  comparison requires a renewed review before owner approval.
+  comparison requires a renewed review before owner approval. Each review saves
+  the compared PO version and review version. Renewing it retains prior
+  decisions and evidence in `previousResolutions`.
 - `po.bill.approve` (owner) takes `billId`; it approves only the resolved version,
   refusing cross-currency approval without a connected ledger conversion. The
   next `handoff.prepare` includes one local payable entry for each invoice

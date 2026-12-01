@@ -55,7 +55,11 @@ export function PurchaseAccounting({ larder, po }: { larder: Larder; po: Rec }) 
       <p>{po.billingStatus ?? 'Not billed'} · payment {po.paymentState ?? 'not connected'}. Approval prepares a local accountant handoff.</p>
       {accounts && <details><summary>Capture invoice</summary><Form submit="Capture invoice" busy={larder.busy} onSubmit={async d => run('po.bill.capture', d, { reference: text(d, 'reference'), currency: text(d, 'currency'), freight: text(d, 'freight') || '0', tax: text(d, 'tax') || '0', evidence: await proof(d), lines: po.lines.filter((l: any) => text(d, `quantity.${l.id}`)).map((l: any) => ({ lineId: l.id, quantity: text(d, `quantity.${l.id}`), unitPrice: text(d, `price.${l.id}`) })) })}>
         <Field label="Invoice reference" name="reference" /><Field label="Invoice currency" name="currency" defaultValue={po.currency} /><Field label="Freight" name="freight" inputMode="decimal" required={false} /><Field label="Tax" name="tax" inputMode="decimal" required={false} />
-        {po.lines.map((l: any) => <div className="line" key={l.id}><Field label={`Invoice quantity for ${itemName(s, l.itemId)}`} name={`quantity.${l.id}`} inputMode="decimal" required={false} /><Field label={`Invoice unit price for ${itemName(s, l.itemId)}`} name={`price.${l.id}`} defaultValue={l.unitPrice} inputMode="decimal" required={false} /></div>)}<DecisionFields />
+        {po.lines.map((l: any, i: number) => <fieldset className="line" key={l.id}>
+          <legend>PO line {i + 1} · {itemName(s, l.itemId)} · {qty(l.quantity)} {unitOf(s, l.itemId)}</legend>
+          <Field label={`Invoice quantity for ${itemName(s, l.itemId)}`} name={`quantity.${l.id}`} inputMode="decimal" required={false} />
+          <Field label={`Invoice unit price for ${itemName(s, l.itemId)}`} name={`price.${l.id}`} defaultValue={l.unitPrice} inputMode="decimal" required={false} />
+        </fieldset>)}<DecisionFields />
       </Form></details>}
       {(po.bills ?? []).map((bill: Rec) => <SupplierInvoice key={bill.id} {...{ larder, po, bill, run }} />)}
     </Card>
@@ -73,32 +77,41 @@ function SupplierInvoice({ larder, po, bill, run }: {
   const poCurrency = review?.poCurrency ?? bill.resolution?.inputs?.poCurrency ?? po.currency
   const crossCurrency = bill.currency !== poCurrency
   const held = bill.resolution?.varianceDecisions?.some((d: any) => d.decision === 'hold')
+  const recorded = review?.current || bill.status === 'ready for handoff' ? bill.resolution?.varianceDecisions ?? [] : []
   const lines: InvoiceReview['lines'] = review?.lines ?? bill.lines
-  const variances = review?.lines.flatMap((line, i) => line.varianceKinds.map(kind => ({
+  const lineNumber = (lineId: string) => po.lines.findIndex((line: Rec) => line.id === lineId) + 1
+  const variances = review?.lines.flatMap(line => line.varianceKinds.map(kind => ({
     lineId: line.lineId, kind, name: `${kind}.${line.lineId}`,
-    label: `${words(kind)} variance on line ${i + 1}, ${itemName(s, line.itemId)}`,
+    label: `${words(kind)} variance on line ${lineNumber(line.lineId)}, ${itemName(s, line.itemId)}`,
   }))) ?? []
+  const decision = (lineId: string, kind: 'quantity' | 'price') => {
+    const entry = recorded.find((d: any) => d.lineId === lineId && d.kind === kind)
+    return entry && <small>{words(entry.decision)} · {entry.reason}</small>
+  }
   const originalTerms = rows(s, 'approvals').find(a => a.id === po.approvalId)?.terms?.lines ?? []
   return <section aria-label={`Invoice ${bill.reference}`}>
     <h3>{bill.reference} · {bill.status}</h3>
     <p>{bill.currency} {bill.amount} · freight {bill.freight} · tax {bill.tax}
       {bill.evidence && can(s, ['accounts', 'manager']) && <> · <a href={`/api/larder/attachments/${bill.evidence.id}`}>Download original invoice</a></>}
+      {bill.resolution?.evidence && can(s, ['accounts', 'manager']) && <> · <a href={`/api/larder/attachments/${bill.resolution.evidence.id}`}>Download latest review evidence</a></>}
     </p>
     {crossCurrency && <p>Invoice currency {bill.currency} differs from PO currency {poCurrency}. Owner approval requires a recorded ledger conversion.</p>}
     {review && bill.status === 'resolved' && !review.current && <p role="status">Invoice review is out of date. Review the current comparison and record new decisions.</p>}
     {review?.current && held && <p role="status">This invoice is on hold. Record a new review before approval.</p>}
     <Table head={['Item', 'Invoice', 'Approved PO terms', 'Accepted receipts', 'Previously billed', 'Quantity variance', 'Price variance']}>
-      {lines.map((line, i) => {
+      {lines.map(line => {
         const original = originalTerms.find((term: any) => term.id === line.lineId)
         const ordered = line.poQuantity ?? original?.quantity, price = line.poUnitPrice ?? original?.unitPrice
         return <tr key={line.lineId}>
-          <td>{itemName(s, line.itemId)}<small>Line {i + 1} · {unitOf(s, line.itemId)}</small></td>
+          <td>{itemName(s, line.itemId)}<small>PO line {lineNumber(line.lineId)} · {unitOf(s, line.itemId)}</small></td>
           <td>{qty(line.quantity)} × {bill.currency} {line.unitPrice}</td>
           <td>{ordered === undefined ? '—' : <>{qty(ordered)} × {poCurrency} {price ?? '—'}</>}</td>
-          <td>{qty(line.acceptedQuantity)}{line.receipts?.map((r, j) => <small key={j}>{r.reference} · {qty(r.quantity)}</small>)}</td>
+          <td>{qty(line.acceptedQuantity)}{line.receipts?.map((r, j) => <small key={j}>
+            {r.reference} · {qty(r.quantity)}{r.documents?.map(doc => <span key={doc.id}> · <a href={`/api/larder/attachments/${doc.id}`}>{doc.name}</a></span>)}
+          </small>)}</td>
           <td>{qty(line.priorBilledQuantity)}{line.priorBills?.map(b => <small key={b.billId}>{b.reference} · {qty(b.quantity)}</small>)}</td>
-          <td>{qty(line.quantityVariance)}{line.orderQuantityVariance && line.orderQuantityVariance !== '0' && <small>{qty(line.orderQuantityVariance)} over approved PO quantity</small>}</td>
-          <td>{crossCurrency || line.priceVariance == null ? '—' : `${poCurrency} ${line.priceVariance}`}</td>
+          <td>{qty(line.quantityVariance)}{line.orderQuantityVariance && line.orderQuantityVariance !== '0' && <small>{qty(line.orderQuantityVariance)} over approved PO quantity</small>}{decision(line.lineId, 'quantity')}</td>
+          <td>{crossCurrency || line.priceVariance == null ? '—' : `${poCurrency} ${line.priceVariance}`}{decision(line.lineId, 'price')}</td>
         </tr>
       })}
     </Table>

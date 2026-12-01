@@ -20,7 +20,7 @@ export function Handoff({ larder, id }: { larder: Larder; id?: string }) {
       <p className="meta">Larder prepares operational costs, receipts and invoice lines for your accountant's ledger. It posts no journals; the ledger stays the authority.</p></header>
     <nav aria-label="Cost reports"><a href="#handoff/margins">Order margins</a> · <a href="#handoff/variances">Job cost variances</a> · <a href="#handoff/performance">Production performance</a></nav>
     {batch ? <Batch larder={larder} h={batch} /> : <>
-      <Card title="Ready to hand off" aside={<Chip tone={s.pendingHandoff ? 'info' : 'good'}>{s.pendingHandoff} movements</Chip>}>
+      <Card title="Ready to hand off" aside={<Chip tone={s.pendingHandoff ? 'info' : 'good'}>{s.pendingHandoff} entries</Chip>}>
         {access ? <Form submit="Prepare handoff batch" busy={larder.busy} onSubmit={async d => { const r = await larder.run('handoff.prepare', { note: text(d, 'note') }); if (r) window.location.hash = `handoff/${r.id}`; return r }}><Field label="Note for the accountant" name="note" required={false} /></Form> : <Empty>Ask a manager or your accounts person to prepare the handoff.</Empty>}
       </Card>
       <Card title="Batches">{rows(s, 'handoffs').length === 0 ? <Empty>No batches yet.</Empty> :

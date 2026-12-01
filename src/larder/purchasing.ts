@@ -310,7 +310,8 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     const varianceDecisions = invoiceDecisions(inputs, p.varianceDecisions ?? [])
     Object.assign(b, {
       lines: inputs.lines, status: 'resolved', resolutionPoVersion: po.version + 1,
-      resolution: { ...stamp(), inputs, varianceDecisions, evidence: attach(c, p.evidence), ...(b.preparedBy === c.actor.id ? { ownerException: true } : {}) },
+      ...(b.resolution ? { previousResolutions: [...(b.previousResolutions ?? []), b.resolution] } : {}),
+      resolution: { ...stamp(), poVersion: po.version, reviewVersion: p.reviewVersion, inputs, varianceDecisions, evidence: attach(c, p.evidence), ...(b.preparedBy === c.actor.id ? { ownerException: true } : {}) },
     })
     return saved()
   }
@@ -321,7 +322,7 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     if (b.resolutionPoVersion !== po.version || canonicalJson(b.resolution?.inputs ?? null) !== canonicalJson(invoiceInputs(c.s, po, b))) fail('STALE', 'Receipt or bill inputs changed after resolution; resolve the invoice again.')
     if (b.currency !== po.currency) fail('CURRENCY', 'Cross-currency bills need the connected ledger and a recorded conversion; no USD handoff is inferred.')
     if (b.resolution.varianceDecisions.some((d: any) => d.decision === 'hold')) fail('VARIANCE_DECISION', 'Held variances need a renewed review before owner approval.')
-    Object.assign(b, { status: 'ready for handoff', approval: { ...stamp(), resolutionId: b.resolution.id } })
+    Object.assign(b, { status: 'ready for handoff', approval: { ...stamp(), poVersion: po.version, resolutionId: b.resolution.id } })
     po.billingStatus = po.lines.every((l: any) => bills.filter((b: any) => b.status === 'ready for handoff').flatMap((b: any) => b.lines).filter((b: any) => b.lineId === l.id).reduce((n: bigint, b: any) => n + decimal(b.quantity), 0n) >= decimal(l.quantity)) ? 'Billed' : 'Partially billed'
     po.paymentState = 'not connected'
     return saved()

@@ -262,7 +262,11 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
   const location = await command(page, 'location.save', { name: `Claim dock ${tag}` }), supplier = await command(page, 'party.save', { name: `Claim supplier ${tag}`, kind: 'supplier' })
   let po = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: day(3), reason: 'Claim journey', lines: [{ itemId: item.id, quantity: '10', unitPrice: '2' }] })
   po = await command(page, 'po.approve', { poId: po.id, version: po.version })
-  const receipt = await command(page, 'receipt.create', { poId: po.id, supplierReference: 'synthetic-larder-460', lines: [{ lineId: po.lines[0].id, locationId: location.id, quantity: '10', lot: `synthetic-larder-${tag}-lot`, inspection: 'quarantine' }] })
+  const receipt = await command(page, 'receipt.create', {
+    poId: po.id, supplierReference: 'synthetic-larder-460',
+    lines: [{ lineId: po.lines[0].id, locationId: location.id, quantity: '10', lot: `synthetic-larder-${tag}-lot`, inspection: 'quarantine' }],
+    documents: [{ name: 'Packing slip.txt', contentType: 'text/plain', base64: Buffer.from('Supplier packing slip').toString('base64') }],
+  })
   const current = async () => (await (await page.request.get(origin + '/api/larder/state')).json()).purchaseOrders.find((x: any) => x.id === po.id)
   await page.goto(origin + '/app'); await settled(page); await page.goto(origin + '/app#make/po/' + po.id)
   await expect(page.getByRole('heading', { name: 'Supplier invoices', exact: true })).toBeVisible()
@@ -280,8 +284,9 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
   await page.locator('summary').filter({ hasText: /^Capture invoice$/ }).click()
   let form = formFor('Capture invoice')
   await form.getByLabel('Invoice reference', { exact: true }).fill('synthetic-larder-' + tag + '-bill')
-  await form.getByLabel('Invoice quantity for Supplier claim ' + tag, { exact: true }).fill('10')
-  await form.getByLabel('Invoice unit price for Supplier claim ' + tag, { exact: true }).fill('3')
+  const captureLine = form.getByRole('group', { name: `PO line 1 · Supplier claim ${tag} · 10 each`, exact: true })
+  await captureLine.getByLabel('Invoice quantity for Supplier claim ' + tag, { exact: true }).fill('10')
+  await captureLine.getByLabel('Invoice unit price for Supplier claim ' + tag, { exact: true }).fill('3')
   await fillProof(form); await submit('Capture invoice')
   const invoice = page.getByRole('region', { name: `Invoice synthetic-larder-${tag}-bill`, exact: true })
   const viewport = page.viewportSize()!
@@ -308,8 +313,12 @@ test('Supplier credit and landed-cost corrections reach the accountant handoff w
   await expect(invoice).toContainText('Invoice review is out of date.')
   await expect(invoice.locator('td[data-label="Accepted receipts"]')).toContainText(receipt.reference)
   await expect(invoice.locator('td[data-label="Accepted receipts"]')).toContainText('2')
+  const slip = invoice.getByRole('link', { name: 'Packing slip.txt', exact: true })
+  await expect(slip).toHaveAttribute('href', `/api/larder/attachments/${receipt.documents[0].id}`)
+  expect(await (await page.request.get(origin + await slip.getAttribute('href'))).text()).toBe('Supplier packing slip')
   await expect(invoice.getByRole('button', { name: 'Approve invoice handoff', exact: true })).toHaveCount(0)
   await resolveInvoice()
+  await expect(invoice.locator('td[data-label="Price variance"]')).toContainText('Accept · Reviewed the confirmed invoice price')
   await formFor('Approve invoice handoff').getByLabel('Invoice approval reason', { exact: true }).fill('Owner reviewed exact invoice')
   await shot(page, 'invoice-review', 'BUY-003'); await submit('Approve invoice handoff')
   po = await current(); const billId = po.bills[0].id

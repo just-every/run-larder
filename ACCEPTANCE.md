@@ -760,7 +760,7 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 2. The PO list and state API show the PO as Partially billed, then Billed after the second bill, and its payment state after the bills are paid in the connected books; filter the PO list by billing status.
 
 **Evidence.** `src/larder/purchasing.ts`; `src/larder/handoff.ts`; `src/larder/roles.ts`; `tests/api/authority.test.mjs`; `tests/api/flows.test.mjs` — “BUY-003 each invoice variance needs a decision and a receipt change requires a renewed review before one local handoff”; `src/ui/purchase-accounting.tsx`; `src/larder/trace-graph.ts`; `tests/browser/receiving.spec.ts` — “Supplier credit and landed-cost corrections reach the accountant handoff with source links at 1440 and 390”
-**Gap.** Native invoice capture and independent line-by-line quantity and price review support one local accountant handoff after exact owner approval. Billing displays show locally approved quantities. Remaining gaps include supplier-category routing, currency variance resolution, full CT decision-input coverage, authoritative bill posting, ledger conversion and QuickBooks Online or Xero payment readback.
+**Gap.** Native invoice capture and independent line-by-line quantity and price review support one local accountant handoff after exact owner approval. Superseded reviews retain their decisions and evidence through archive and restore. Billing displays show locally approved quantities. Remaining gaps include supplier-category routing, currency variance resolution, full CT decision-input coverage, authoritative bill posting, ledger conversion and QuickBooks Online or Xero payment readback.
 
 #### BUY-004 — Subcontract and free-issue production
 

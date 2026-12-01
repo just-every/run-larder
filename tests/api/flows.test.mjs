@@ -2344,7 +2344,9 @@ test('Supplier invoices retain three-way variances, refuse self-resolution and d
 test('BUY-003 each invoice variance needs a decision and a receipt change requires a renewed review before one local handoff', async t => {
   const h = await installation(); t.after(() => h.close())
   const accounts = await h.person('synthetic-larder-892@example.test', 'accounts')
+  const warehouse = await h.person('synthetic-larder-892-warehouse@example.test', 'warehouse')
   const dock = await h.command('location.save', { name: 'synthetic-larder-892 dock' })
+  const annex = await h.command('location.save', { name: 'synthetic-larder-892 annex' })
   const supplier = await h.command('party.save', { name: 'synthetic-larder-892 supplier', kind: 'supplier' })
   const item = await h.command('item.save', { sku: 'synthetic-larder-892', name: 'Invoice material', kind: 'buy', baseUnit: 'each' })
   let po = await h.command('po.draft', { supplierId: supplier.id, expectedDate: '2026-12-01', reason: 'Two approved deliveries',
@@ -2374,6 +2376,15 @@ test('BUY-003 each invoice variance needs a decision and a receipt change requir
   assert.equal(initial.lines[1].receipts[0].documents[0].sha256, receipt.documents[0].sha256)
   const quantity = invoiceDecision(first.id, 'quantity', 'Follow up on held units', 'hold')
   const prices = [invoiceDecision(first.id, 'price', 'Accepted the first line price'), invoiceDecision(second.id, 'price', 'Accepted the second line price')]
+  await h.command('member.scope', { operatorId: accounts.id, locations: [annex.id] })
+  assert.equal(await review(), undefined)
+  assert.equal((await h.request(`/api/larder/attachments/${receipt.documents[0].id}`, { as: accounts.cookie })).status, 403)
+  await resolve(po.version, initial.version, [quantity, ...prices], { error: 'FORBIDDEN' })
+  await h.command('member.scope', { operatorId: accounts.id, locations: [dock.id], costsRestricted: true })
+  assert.equal(await review(), undefined)
+  await resolve(po.version, initial.version, [quantity, ...prices], { error: 'FORBIDDEN' })
+  await h.command('member.scope', { operatorId: accounts.id, locations: [dock.id] })
+  assert.deepEqual(await review(), initial)
   await resolve(po.version, initial.version, prices, { error: 'VARIANCE_DECISION' })
   await resolve(po.version, initial.version, [quantity, prices[0], prices[0]], { error: 'VARIANCE_DECISION' })
   po = await resolve(po.version, initial.version, [quantity, ...prices])
@@ -2400,7 +2411,15 @@ test('BUY-003 each invoice variance needs a decision and a receipt change requir
   po = await resolve(po.version, changed.version, renewed)
   const resolution = po.bills[0].resolution
   assert.notEqual(resolution.id, previousResolution.id)
+  assert.equal(resolution.poVersion, po.version - 1)
+  assert.equal(resolution.reviewVersion, changed.version)
   assert.deepEqual(resolution.varianceDecisions, renewed)
+  assert.deepEqual(po.bills[0].previousResolutions, [previousResolution])
+  const oldEvidence = `/api/larder/attachments/${previousResolution.evidence.id}`
+  assert.equal((await h.request(oldEvidence, { as: warehouse.cookie })).status, 403)
+  assert.equal(await (await h.request(oldEvidence, { as: accounts.cookie })).text(), 'Variance evidence')
+  assert.equal((await h.request(`/api/larder/attachments/${receipt.documents[0].id}`, { as: warehouse.cookie })).status, 200)
+  await h.command('member.scope', { operatorId: accounts.id, locations: null })
   const approval = { poId: po.id, version: po.version, billId, reason: 'Owner approved the renewed decisions' }
   const commandId = crypto.randomUUID(), approved = await h.command('po.bill.approve', approval, { commandId })
   assert.equal(approved.bills[0].approval.resolutionId, resolution.id)
@@ -2414,6 +2433,38 @@ test('BUY-003 each invoice variance needs a decision and a receipt change requir
   await run('po.bill.approve', { billId }, { error: 'STATE' })
   await h.command('handoff.prepare', {}, { error: 'NOTHING_TO_HAND_OFF' })
   assert.equal((await h.invariant()).pendingHandoff, 0)
+
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await installation(); t.after(() => restored.close())
+  assert.equal((await restored.request(oldEvidence)).status, 404)
+  assert.equal((await restored.request('/api/larder/state', { as: accounts.cookie })).status, 401)
+  const result = await restored.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(result.status, 200, await result.text())
+  const reexported = await (await restored.request('/api/larder/archive')).json()
+  assert.deepEqual(reexported.records.purchaseOrders, archive.records.purchaseOrders)
+  assert.deepEqual(reexported.records.handoffs, archive.records.handoffs)
+  assert.deepEqual(reexported.attachments, archive.attachments)
+  await restored.command('handoff.prepare', {}, { error: 'NOTHING_TO_HAND_OFF' })
+})
+
+test('BUY-003 an invoice total above the unit input limit can be handed off and reconciled exactly', async t => {
+  const h = await installation(); t.after(() => h.close())
+  const p = await purchasingFixture(h)
+  await h.command('handoff.prepare', {})
+  const lineId = p.po.lines[0].id
+  const po = await p.run('po.bill.capture', { reference: 'synthetic-larder-large-invoice', currency: 'USD',
+    lines: [{ lineId, quantity: '10', unitPrice: '1000000000.0005' }], evidence: evidence(),
+  })
+  const billId = po.bills[0].id
+  await p.resolve(billId, [invoiceDecision(lineId, 'price', 'Verified the invoice price')])
+  await p.run('po.bill.approve', { billId })
+  const batch = await h.command('handoff.prepare', {})
+  assert.equal(batch.total, '10000000000.005')
+  assert.deepEqual(batch.lines.map(line => [line.supplierInvoiceId, line.amountCents]), [[billId, '10000000000.01']])
+  const ack = await h.command('handoff.acknowledge', { handoffId: batch.id, version: batch.version,
+    entries: [{ lineId: batch.lines[0].id, ledgerId: 'synthetic-larder-large-ledger', amount: '10000000000.01' }],
+  })
+  assert.equal(ack.reconciliation[0].state, 'matched')
 })
 
 test('Late landed charges allocate exact stock and open WIP corrections by explicit policy, reject stale approval and hand off each correction once', async t => {
