@@ -44,7 +44,24 @@ export async function resourceScreens(page: Page, browser: Browser) {
         const r = await member.request.get(origin + `/api/larder/v1/resources/${kind}/${id}`)
         expect(r.status()).toBe(200); return r.json()
       }
-      const receipt = await read('receipts', f.receipt.id), output = await read('outputs', f.batch.id), shipment = await read('shipments', f.shipment.id)
+      const readWithPlanning = async (kind: string, id: string) => {
+        let projection: any, current: any
+        // A scheduled alert can advance the installation version between these reads.
+        await expect.poll(async () => {
+          projection = await read(kind, id)
+          const response = await member.request.get(origin + projection.planning.href)
+          expect(response.status()).toBe(200)
+          current = await response.json()
+          expect(current.version).toBeGreaterThanOrEqual(projection.planning.version)
+          return current.version === projection.planning.version
+        }, { message: `Read ${kind} and its planning details at the same version` }).toBe(true)
+        const { href, links, ...pegs } = projection.planning
+        expect(current).toEqual(pegs)
+        return projection
+      }
+      const receipt = await readWithPlanning('receipts', f.receipt.id)
+      const output = await readWithPlanning('outputs', f.batch.id)
+      const shipment = await readWithPlanning('shipments', f.shipment.id)
       expect(receipt.data).toEqual(native.receipts.find((r: any) => r.id === f.receipt.id))
       expect(output.data).toEqual({ ...native.workOrders.find((r: any) => r.id === f.work.id).outputs.find((o: any) => o.id === f.batch.id), workOrderId: f.work.id, version: f.work.version })
       expect(shipment.data).toEqual(native.shipments.find((r: any) => r.id === f.shipment.id))
@@ -53,9 +70,6 @@ export async function resourceScreens(page: Page, browser: Browser) {
         expect(linked.status()).toBe(200); expect((await linked.json()).resource).toEqual(link)
       }
       for (const projection of [receipt, output, shipment]) {
-        const { href, links, ...pegs } = projection.planning
-        const current = await member.request.get(origin + href)
-        expect(current.status()).toBe(200); expect(await current.json()).toEqual(pegs)
         expect(projection.files.some((file: any) => file.id === f.receipt.documents[0].id)).toBe(true)
         for (const file of projection.files) {
           const download = await member.request.get(origin + file.href)

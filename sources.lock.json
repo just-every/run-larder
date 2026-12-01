@@ -5733,7 +5733,7 @@
       "executable": false
     },
     "tests/browser/resource-proof.ts": {
-      "sha256": "bc7de67fdbeb2425647452c07b9dca97706dedc211b570306d54ea4acf39fb8f",
+      "sha256": "3cf132db9b9dfdf6c1d9d591f77396e654e72be843258d20755295eff7b60af0",
       "executable": false
     },
     "tests/browser/rework.spec.ts": {
