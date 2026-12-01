@@ -50,14 +50,22 @@ test('DEMAND-006 both ranked lists update material and production status after r
     const po = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: date(i), reason: 'Common alloy demand', lines: [{ itemId: raw.id, quantity: '2', unitPrice: '5' }] })
     purchases.push(await command(page, 'po.approve', { poId: po.id, version: po.version }))
   }
+  async function openList(kind: 'sales' | 'work') {
+    const hash = kind === 'sales' ? 'orders' : 'make/wo'
+    const prefix = kind === 'sales' ? 'SO' : 'MO'
+    // Reload the records before navigating by hash so the reload cannot discard the route change.
+    await page.reload()
+    await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+    await page.evaluate(hash => { window.location.hash = hash }, hash)
+    await expect(page.getByLabel(`${prefix} sort`, { exact: true })).toBeVisible()
+  }
   async function lists(stage: string, expected: string[]) {
     const s = await state(page)
-    for (const width of [1440, 390]) for (const kind of ['sales', 'work']) {
+    for (const width of [1440, 390]) for (const kind of ['sales', 'work'] as const) {
       await page.setViewportSize({ width, height: 1000 })
-      await page.goto(origin + (kind === 'sales' ? '/app#orders' : '/app#make/wo')); await page.reload()
+      await openList(kind)
       const records = kind === 'sales' ? sales : works
       const prefix = kind === 'sales' ? 'SO' : 'MO'
-      await expect(page.getByLabel(`${prefix} sort`, { exact: true })).toBeVisible()
       for (let i = 0; i < 3; i++) {
         const record = records[i], current = s.orderStatuses[kind].find((o: any) => o.id === record.id)
         expect(current.ingredientStatus).toBe(expected[i])
@@ -105,7 +113,7 @@ test('DEMAND-006 both ranked lists update material and production status after r
   await lists('eta', ['In stock', 'Expected', 'Not available'])
   // Re-rank in the actual list UI; the protected reservation stays with the
   // first job while the other two exchange scarce future supply.
-  await page.goto(origin + '/app#make/wo'); await page.reload()
+  await openList('work')
   const rankRow = page.getByRole('row').filter({ has: page.locator(`a[href="#make/wo/${works[2].id}"]`) })
   await rankRow.getByText(`Update ${works[2].reference}`, { exact: true }).click()
   await rankRow.getByLabel(`${works[2].reference} rank`, { exact: true }).fill('2')
@@ -114,7 +122,7 @@ test('DEMAND-006 both ranked lists update material and production status after r
   await command(page, 'order.rank', { kind: 'work', orderId: works[1].id, version: s.workOrders.find((w: any) => w.id === works[1].id).version, rank: 4 })
   await lists('reranked', ['In stock', 'Not available', 'Expected'])
   for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 1000 }); await page.goto(origin + '/app#make/wo'); await page.reload()
+    await page.setViewportSize({ width, height: 1000 }); await openList('work')
     const row = page.getByRole('row').filter({ has: page.locator(`a[href="#make/wo/${works[2].id}"]`) })
     await row.getByText(`Update ${works[2].reference}`, { exact: true }).click()
     await shot(page, 'completion-edit', 'work')

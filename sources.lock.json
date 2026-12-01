@@ -5713,7 +5713,7 @@
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
-      "sha256": "69fdff52f9fa5573490b95cb58bb79549117c38658de479dbb773eb91072e327",
+      "sha256": "a51f87f91fe0981c18843f7d2a01d5473349d207df754d91dad78fc8f696968c",
       "executable": false
     },
     "tests/browser/playwright.config.ts": {
