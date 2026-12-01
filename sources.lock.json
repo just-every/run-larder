@@ -5461,7 +5461,7 @@
       "executable": false
     },
     "tests/browser/resale-certificates.spec.ts": {
-      "sha256": "408e5b0fc731e129e0c9b0f69aca7efccd32a96af37e3048e9e0d19855b45863",
+      "sha256": "829a9d0d7524cfb194529716a51cc980c5f54f6b92ab3fa31f26c1e9af7856ea",
       "executable": false
     },
     "tests/browser/resource-proof.ts": {
