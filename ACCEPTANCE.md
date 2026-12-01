@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -492,7 +492,7 @@ Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 
 #### DEMAND-008 — One fulfillment list across sales channels
 
-Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
+Core · target · **partial** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** Warehouse staff see wholesale, Shopify and Amazon merchant-fulfilled orders in one shipping list, with source channel, order reference, promise date, material/production readiness and remaining shipment quantity. Filtering by channel preserves one demand record per external order. All channels use the same reservation, pick, pack and partial-ship workflow, and route labels/tracking back through their mapped connections; FBA replenishment bookings remain explicitly identified as factory-to-Amazon transfers.
 
@@ -501,8 +501,8 @@ Core · target · **missing** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 2. Replay channel events and verify exactly one demand record per order, one physical stock consumption per shipped quantity and the remaining commitments.
 3. Read provider-confirmed tracking on each connected order and distinguish an FBA replenishment transfer from a customer shipment.
 
-**Evidence.** None.
-**Gap.** The common wholesale/Shopify/Amazon fulfillment list, channel identity, channel import and connected shipment journeys are not implemented.
+**Evidence.** `tests/api/channel-orders.test.mjs` and `tests/browser/channel-orders.spec.ts` at `1a4cff441fa3087a1cb57d2e1653e2b174da5970`
+**Gap.** Local Shopify and Amazon merchant-fulfilled imports join wholesale orders in one filterable list with shared inventory and partial shipment. Provider label and tracking sync, provider-confirmed tracking and FBA replenishment transfers remain open.
 
 #### DEMAND-009 — Foreign-currency allocation to the cent: handoff, margin and invoiced amounts agree exactly across partial shipments, reversals, reshipments and partial-return corrections
 

@@ -52,7 +52,7 @@ A product claim is done when every clause behind it is done, missing when every 
 | 44 | Downtime timeline (spindle fault logged, released, 240/240) | `FLOOR-007` done; `CAP-009` done | done |
 | 45 | "Customer dates changed: 0" | `DEMAND-005` done | done |
 | 46 | "SO-1184 · 21 cartons · out Fri Nov 6, 3:40 PM" | `LARDER-010` done | done |
-| 47 | "Wholesale, Shopify and Amazon orders ship from one list" | `LARDER-010` done; `CONN-003` missing; `CONN-005` missing; `DEMAND-008` missing | partial |
+| 47 | "Wholesale, Shopify and Amazon orders ship from one list" | `LARDER-010` done; `CONN-003` missing; `CONN-005` missing; `DEMAND-008` partial | partial |
 | 48 | "Labels, tracking ... sync as they go" | `CONN-007` missing; `LARDER-010` done; `AUTO-003` missing | partial |
 | 49 | "and invoices sync as they go" | `CONN-001` missing; `DEMAND-007` partial | partial |
 | 50 | Materials column (In stock / Gift boxes · PO-5530 Nov 9) | `DEMAND-006` done | done |
