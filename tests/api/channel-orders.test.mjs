@@ -29,6 +29,10 @@ test('DEMAND-008 channel imports are authorized, atomic and idempotent by channe
 
   const extra = { ...order, sourceId: '1002', reference: '#S1002' }
   await sales.run('so.importChannel', payload('shopify', extra, { ...order, promiseDate: '2030-02-02' }), { error: 'IDEMPOTENCY' })
+  const unsupported = await sales.run('so.importChannel', payload('shopify', extra, {
+    ...extra, lines: [{ ...order.lines[0], tax: '1.00', discount: '2.00' }],
+  }), { error: 'INPUT' })
+  assert.match(unsupported.error.message, /Order 2, line 1.*"tax", "discount".*Nothing was imported/)
   await sales.run('so.importChannel', payload('amazon', { ...extra, fulfillment: 'fba' }), { error: 'INPUT' })
   await sales.run('so.importChannel', payload('shopify', { ...extra, promiseDate: '2030-02-30' }), { error: 'INPUT' })
   await sales.run('so.importChannel', payload('shopify', { ...extra, lines: [{ ...order.lines[0], sku: 'UNKNOWN' }] }), { error: 'INPUT' })
@@ -38,10 +42,41 @@ test('DEMAND-008 channel imports are authorized, atomic and idempotent by channe
     ['amazon', '1001', 'AMZ-1001'], ['shopify', '1001', '#S1001'],
   ])
   assert.equal(after.salesOrders.find(o => o.id === amazonOrder.id).lines[0].quantity, '3')
+  assert.deepEqual(after.salesOrders.find(o => o.id === shopifyId).channelImport.original, {
+    currency: 'USD', fulfillment: order.fulfillment, promiseDate: order.promiseDate, lines: order.lines,
+  })
   assert.equal(after.reservations.find(r => r.demandId === shopifyId).quantity, '3')
   assert.equal(after.reservations.find(r => r.demandId === amazonOrder.id).quantity, '2')
   assert.deepEqual(after.movements.map(m => m.quantity), ['5'])
   assert.equal(h.outboundCount(), outbound)
+
+  const saved = await h.send('so.importChannel', shopify, { as: sales.cookie })
+  assert.equal(saved.res.status, 200)
+  await h.command('member.scope', { operatorId: sales.id, locations: null, costsRestricted: true })
+  await sales.run('so.importChannel', shopify, { commandId: saved.commandId, error: 'FORBIDDEN' })
+  const restricted = (await h.state(sales.cookie)).salesOrders.find(o => o.id === shopifyId).channelImport
+  assert.equal(restricted.termsDigest, 'restricted')
+  assert.equal(restricted.original.lines[0].unitPrice, 'restricted')
+  assert.equal(restricted.original.lines[0].quantity, '3')
+  await h.command('member.scope', { operatorId: sales.id, locations: [location.id], costsRestricted: false })
+  await sales.run('so.importChannel', shopify, { error: 'FORBIDDEN' })
+  await h.command('member.scope', { operatorId: sales.id, locations: null, costsRestricted: false })
+  const custom = await h.command('role.custom', { name: 'Sales without confirmation', base: 'sales', removedDoors: ['so.confirm'] })
+  await h.command('role.assign', { operatorId: sales.id, customRoleId: custom.id })
+  await sales.run('so.importChannel', shopify, { commandId: saved.commandId, error: 'FORBIDDEN' })
+
+  const destination = await installation()
+  t.after(() => destination.close())
+  await destination.command('so.importChannel', shopify, { error: 'NOT_FOUND' })
+  assert.deepEqual((await destination.state()).salesOrders, [])
+  const archive = await (await h.request('/api/larder/archive')).json()
+  const restored = await destination.request('/api/larder/archive/restore', { method: 'POST', body: archive })
+  assert.equal(restored.status, 200, await restored.text())
+  const restoredOrder = (await destination.state()).salesOrders.find(o => o.id === shopifyId)
+  assert.deepEqual(restoredOrder.channelImport, after.salesOrders.find(o => o.id === shopifyId).channelImport)
+  assert.deepEqual((await destination.command('so.importChannel', shopify)).orders, [
+    { id: shopifyId, reference: restoredOrder.reference, outcome: 'replayed' },
+  ])
 })
 
 test('DEMAND-008 channel orders requiring margin approval remain unreserved quotes', async t => {

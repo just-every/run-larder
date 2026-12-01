@@ -49,6 +49,13 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   await page.reload()
   const channelFilter = page.getByLabel('Sales channel', { exact: true })
   await expect(channelFilter).toHaveValue('all')
+  await page.getByLabel('Import channel', { exact: true }).selectOption('shopify')
+  await page.getByLabel('Import customer', { exact: true }).selectOption(customer.id)
+  const { sourceId, reference, promiseDate, quantity } = fixtures[0]
+  const rejected = { currency: 'USD', orders: [{ sourceId, reference, promiseDate, fulfillment: 'merchant', shippingAddress: 'Example address', lines: [{ sku: item.sku, quantity, unitPrice: '12' }] }] }
+  await page.getByLabel('Order JSON file').setInputFiles({ name: 'unsupported.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(rejected)) })
+  await page.getByRole('button', { name: 'Import orders', exact: true }).click()
+  await expect(page.getByRole('alert')).toContainText('Order 1 has unsupported fields ("shippingAddress"). Nothing was imported.')
   async function importFixture(fixture: typeof fixtures[number], outcome: 'imported' | 'replayed') {
     const { channel, sourceId, reference, promiseDate, quantity } = fixture
     const content = { currency: 'USD', orders: [{ sourceId, reference, promiseDate, fulfillment: 'merchant', lines: [{ sku: item.sku, quantity, unitPrice: '12' }] }] }

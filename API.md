@@ -266,17 +266,22 @@ Receipts, ETA changes, rank edits, reservations, cancellations and production re
 [Orders guide](docs/orders.md). Choose an existing customer from this installation
 for the batch. Quantities use the catalog SKU's base unit and prices are in USD.
 Send at most 25 orders, with up to 50 lines per order and 100,000 characters per
-file. A malformed order, unknown SKU on a new order or changed replay rejects
-the whole batch.
+file. A malformed order, unknown SKU on a new order, unsupported field or
+changed replay rejects the whole batch. Unsupported fields are reported with
+their names and order and line numbers where applicable.
 
 Each result in `orders` has the native order `id`, native `reference` and
 `outcome` (`imported`, `replayed` or `needs approval`). New orders reserve
 available stock on confirmation. Orders requiring margin approval stay as
 quotes with no reservation until confirmed through `so.confirm`. The state
 door retains the order's `channel`, `channelImport.sourceId` and
-`channelImport.reference`. Identical source terms replay by channel and source
-ID across command IDs, including after shipment. Changes to an imported order
-go through the existing order editing or amendment workflow.
+`channelImport.reference`. New imports also keep currency, fulfillment type,
+promise date and the original SKUs, quantities and prices under
+`channelImport.original`, including in the business archive. Costs remain
+subject to the caller's scope. Identical source terms replay by channel and
+source ID within an installation across command IDs, including after shipment
+or archive restore. Changes to an imported order go through the existing order
+editing or amendment workflow.
 
 ## Dated material projection (MRP-001, partial)
 

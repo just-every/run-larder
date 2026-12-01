@@ -69,7 +69,7 @@ function ChannelOrderImport({ larder }: { larder: Larder }) {
   const scope = (s.actor as { scope?: { locations: string[] | null; costs: boolean; removed?: string[] } }).scope
   if (!can(s, ['manager', 'sales']) || scope?.locations != null || scope?.costs || scope?.removed?.includes('so.confirm')) return null
   return <Card title="Import channel orders">
-    <Form submit="Import orders" busy={larder.busy} note="Upload a local order file for one channel and customer. Larder reserves available stock for orders that pass your margin policy." onSubmit={async d => {
+    <Form submit="Import orders" busy={larder.busy} note="Upload a file in the Larder JSON format for one channel and customer. Larder reserves available stock for orders that pass your margin policy." onSubmit={async d => {
       const file = d.get('file') as File
       const result = await larder.run('so.importChannel', { channel: text(d, 'channel'), customerId: text(d, 'customerId'), content: await file.text() })
       if (result) {

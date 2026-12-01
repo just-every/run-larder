@@ -54,8 +54,12 @@ function confirmOrder(c: Context, order: Row, reserveStock: boolean) {
 }
 
 function channelObject(value: unknown, fields: string[], label: string) {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key => !fields.includes(key))) {
-    return fail('INPUT', `${label} must be an object with these fields: ${fields.join(', ')}.`)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) fail('INPUT', `${label} must be an object.`)
+  const unsupported = Object.keys(value as object).filter(key => !fields.includes(key))
+  if (unsupported.length) {
+    const names = unsupported.slice(0, 5).map(key => JSON.stringify(key.slice(0, 80)))
+    const remaining = unsupported.length - names.length
+    fail('INPUT', `${label} has unsupported fields (${names.join(', ')}${remaining ? ` and ${remaining} more` : ''}). Nothing was imported.`)
   }
   return value as Record<string, unknown>
 }
@@ -75,33 +79,35 @@ function importChannelOrders(c: Context, p: { channel: unknown; customerId: unkn
   const existing = new Map<string, Row>(c.s.salesOrders.filter(order => order.channel === channel && order.channelImport)
     .map(order => [order.channelImport.sourceId, order]))
   const items = new Map(c.s.items.map(item => [item.sku.toLowerCase(), item]))
-  const orders = list<unknown>(file.orders, 'orders', 25).map(value => {
-    const source = channelObject(value, ['sourceId', 'reference', 'promiseDate', 'fulfillment', 'lines'], 'An order')
+  const orders = list<unknown>(file.orders, 'orders', 25).map((value, orderIndex) => {
+    const label = `Order ${orderIndex + 1}`
+    const source = channelObject(value, ['sourceId', 'reference', 'promiseDate', 'fulfillment', 'lines'], label)
     const sourceId = text(source.sourceId, 'source order ID', 200)
     const reference = text(source.reference, 'external order reference', 120)
     const promiseDate = date(source.promiseDate, 'promise date')
     if (new Date(`${promiseDate}T00:00:00Z`).toISOString().slice(0, 10) !== promiseDate) fail('INPUT', 'Use a real calendar date for the promise date.')
     if (source.fulfillment !== 'merchant') fail('INPUT', 'Only merchant-fulfilled customer orders can be imported.')
-    const lines = list<unknown>(source.lines, 'order lines', 50).map(value => {
-      const line = channelObject(value, ['sku', 'quantity', 'unitPrice'], 'An order line')
+    const lines = list<unknown>(source.lines, 'order lines', 50).map((value, lineIndex) => {
+      const line = channelObject(value, ['sku', 'quantity', 'unitPrice'], `${label}, line ${lineIndex + 1}`)
       return {
-        sku: text(line.sku, 'SKU', 64).toLowerCase(),
+        sku: text(line.sku, 'SKU', 64),
         quantity: format(decimal(line.quantity, 'quantity', { positive: true })),
         unitPrice: format(decimal(line.unitPrice, 'unit price')),
       }
     })
-    // Sign the original input so a replay stays valid after fulfillment, amendments, or SKU changes.
-    const termsDigest = sha256(canonicalJson({ customerId: customer.id, reference, promiseDate, lines }))
+    // Keep the digest compatible with previously imported orders and independent of the current catalog.
+    const normalizedLines = lines.map(line => ({ ...line, sku: line.sku.toLowerCase() }))
+    const termsDigest = sha256(canonicalJson({ customerId: customer.id, reference, promiseDate, lines: normalizedLines }))
     const seen = existing.get(sourceId)
     if (seen) {
       if (seen.channelImport.termsDigest !== termsDigest) fail('IDEMPOTENCY', 'This source order ID already has different terms. Review the existing order before making an amendment.', { sourceId, reference: seen.reference })
       return { id: seen.id, reference: seen.reference, outcome: 'replayed' }
     }
-    const order = createQuote(c, { customerId: customer.id, channel, customerReference: reference, promiseDate, lines: lines.map(line => {
+    const order = createQuote(c, { customerId: customer.id, channel, customerReference: reference, promiseDate, lines: normalizedLines.map(line => {
       const item = items.get(line.sku) ?? fail('INPUT', `Order ${reference} has an unknown SKU: ${line.sku}.`)
       return { itemId: item.id, quantity: line.quantity, unitPrice: line.unitPrice }
     }) })
-    order.channelImport = { sourceId, reference, termsDigest }
+    order.channelImport = { sourceId, reference, termsDigest, original: { currency: file.currency, fulfillment: source.fulfillment, promiseDate, lines } }
     existing.set(sourceId, order)
     if (policyFor(c, 'margin', () => orderMargin(c.s, order.lines, '1'))) return { id: order.id, reference: order.reference, outcome: 'needs approval' }
     confirmOrder(c, order, true)

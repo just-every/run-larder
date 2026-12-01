@@ -11,8 +11,9 @@ A quote holds no stock. Nothing is short until the order is confirmed.
 ### Import Shopify or Amazon merchant-fulfilled orders
 
 On **Orders**, open **Import channel orders**, choose the channel and an
-existing customer, and upload a local JSON file. Use one customer per file and
-match each line to an existing catalog SKU. The file uses this Larder format.
+existing customer, and upload a local JSON file. Prepare it from your order
+records using the Larder format below. Use one customer per file and match
+each line to an existing catalog SKU.
 
 ```json
 {
@@ -29,8 +30,12 @@ match each line to an existing catalog SKU. The file uses this Larder format.
 
 Use the source system's stable order ID, a real promised date and decimal
 strings for base-unit quantities and USD prices. The import accepts up to 25
-orders per file. Use the same file again to look up orders already imported.
-If the terms changed, open the existing order and prepare an amendment.
+orders per file. Keep the original provider export for fields outside this
+format, such as shipping addresses, discounts and taxes. The importer reports
+unsupported fields and rejects the entire file so you can review what to map.
+Use the same file again to look up orders already imported. If the terms
+changed, open the existing order and prepare an amendment. Newly imported
+orders retain their original channel terms in the business archive.
 
 New orders reserve available stock immediately. When the company's margin
 policy requires approval, the imported order stays a quote until confirmed.
