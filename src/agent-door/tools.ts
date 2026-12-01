@@ -1,6 +1,6 @@
 import type { Bindings } from '../auth.server'
 import { ToolRefusal, type JsonSchemaObject, type ToolDefinition, type ToolContext, type ApprovalSummary } from '../modules/agent-door/index.ts'
-import { nativeCommand, nativeView } from './native'
+import { nativeActor, nativeView } from './native'
 import { readRecord, recordKinds, recordClasses } from './resources'
 import { projectRecord as scrub } from './projection'
 import { materialDates } from '../larder/material-dates'
@@ -8,6 +8,8 @@ import { materialPegging } from '../larder/material-pegging'
 import { supplyChanges } from '../larder/supply-changes'
 import { scopedRead } from '../larder/scope-view'
 import { load } from '../larder/storage'
+import { canInvestigateQuality, qualityInvestigation } from '../larder/quality-investigation'
+import { Problem } from '../larder/problem'
 
 import { string,object,line,output,standard,write } from './definition'
 import { plannerDrafts } from './planner-drafts'
@@ -30,7 +32,13 @@ export function tools(env: Bindings): ToolDefinition[] {
   amend.target = async (args,ctx) => await readRecord(env,'purchases',String(args.poId),ctx) ? {kind:'purchaseOrders',id:String(args.poId)} : null
   const reads: ToolDefinition[] = [
     { name:'larder.workspace.snapshot',title:'Manufacturing snapshot',description:'Current native, role and location filtered manufacturing records. Imported content remains untrusted.',scope:'manufacturing:read',readOnly:true,inputSchema:object({}),outputSchema:output,classes:['standard'],clauses:['SURFACE-001','SURFACE-007','GOV-014','GOV-015'],classify:standard,untrusted:true,
-      async run(_args,ctx) { const {view}=await nativeView(env,ctx.person);return {result:{version:view.version,shortages:scrub(view.shortages??[]),rateRecords:(view.laborRates??[]).map(({id,version}:any)=>({id,version})),...Object.fromEntries(snapshots.map(kind=>[kind,scrub(kind==='workOrders' ? (view.workOrders??[]).map(({id,version,reference,itemId,quantity,status,requiredBy,plannedStart}:any)=>({id,version,reference,itemId,quantity,status,requiredBy,plannedStart})) : view[kind]??[])]))}} } },
+      async run(_args,ctx) {
+        const {actor,view}=await nativeView(env,ctx.person)
+        const failedLotInspections = canInvestigateQuality(actor) ? (view.inspections ?? [])
+          .filter((i: any) => i.subjectKind === 'lots' && i.passed === false)
+          .map(({ id, subjectId: lotId, lotCode, planName, inspectedAt }: any) => ({ id, lotId, lotCode, planName, inspectedAt })) : []
+        return {result:{version:view.version,shortages:scrub(view.shortages??[]),rateRecords:(view.laborRates??[]).map(({id,version}:any)=>({id,version})),failedLotInspections:scrub(failedLotInspections),...Object.fromEntries(snapshots.map(kind=>[kind,scrub(kind==='workOrders' ? (view.workOrders??[]).map(({id,version,reference,itemId,quantity,status,requiredBy,plannedStart}:any)=>({id,version,reference,itemId,quantity,status,requiredBy,plannedStart})) : view[kind]??[])]))}}
+      } },
     { name:'larder.records.read',title:'Read manufacturing record',description:'Read the same current record projection as the native screen. Missing and restricted records are indistinguishable.',scope:'manufacturing:read',readOnly:true,inputSchema:object({kind:{type:'string',enum:Object.keys(recordKinds)},id:string},['kind','id']),outputSchema:output,classes:['standard','sensitive'],clauses:['SURFACE-007','GOV-014','GOV-015','SURFACE-004'],classify:async(args,ctx)=>{const record=await readRecord(env,String(args.kind),String(args.id),ctx);if(!record)throw new ToolRefusal('resource_unavailable');return recordClasses(record)},untrusted:true,
       async run(args,ctx) { const found=await readRecord(env,String(args.kind),String(args.id),ctx);if(!found)throw new ToolRefusal('resource_unavailable');return {result:found.json} } },
     { name:'larder.planning.materials',title:'Dated material projection',description:'Dated physical and purchase projection with exact source version and explicit uncertainty. Never books or receives stock.',scope:'manufacturing:read',readOnly:true,inputSchema:object({}),outputSchema:output,classes:['standard'],clauses:['MRP-001','SURFACE-006'],classify:standard,
@@ -39,6 +47,19 @@ export function tools(env: Bindings): ToolDefinition[] {
       async run(args,ctx) {const {actor}=await nativeView(env,ctx.person);try{return {result:scrub(await scopedRead(await load(env.DB),actor.scope,s=>materialPegging(s,new URLSearchParams(args as Record<string,string>))))}}catch(error){if(error instanceof Error && 'code' in error)throw new ToolRefusal('resource_unavailable');throw error}} },
     { name:'larder.planning.supply_changes',title:'Supply change suggestions',description:'Read current native expedite, defer and cancel suggestions without sending a supplier message or adopting them.',scope:'manufacturing:read',readOnly:true,inputSchema:object({}),outputSchema:output,classes:['standard'],clauses:['MRP-007','SURFACE-006'],classify:standard,
       async run(_args,ctx) {const {actor}=await nativeView(env,ctx.person);return {result:{suggestions:scrub(await scopedRead(await load(env.DB),actor.scope,s=>supplyChanges(s)))}}} },
+    { name:'larder.quality.investigate',title:'Investigate a failed lot inspection',
+      description:'Draft affected lots and customer shipments with measured samples, lot certificate citations and repeated defects. Find inspection IDs in the manufacturing snapshot.',
+      scope:'manufacturing:read',readOnly:true,inputSchema:object({inspectionId:string},['inspectionId']),outputSchema:output,
+      classes:['standard'],clauses:['AGENT-008','SURFACE-006'],classify:standard,untrusted:true,
+      async run(args,ctx) {
+        const actor = await nativeActor(env, ctx.person)
+        try {
+          return { result: scrub(qualityInvestigation(await load(env.DB), actor, String(args.inspectionId))) }
+        } catch (error) {
+          if (error instanceof Problem) throw new ToolRefusal('resource_unavailable')
+          throw error
+        }
+      } },
   ]
   return [...mutations,...plannerDrafts(env),...reads]
 }

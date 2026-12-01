@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { failedIngredient } from '../api/quality-investigation-fixture.mjs'
 
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 const today = new Date().toISOString().slice(0, 10)
@@ -17,6 +18,39 @@ async function shot(page: Page, name: string) {
 const form = (page: Page, title: string) => page.locator('form').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 const card = (page: Page, title: string) => page.locator('section.card').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 const open = async (page: Page, hash: string) => { await page.goto(origin + `/app#${hash}`); await page.reload(); await settled(page) }
+
+test('AGENT-008 Quality can draft a failed lot investigation from recorded evidence', async ({ page }) => {
+  const entry = process.env.LARDER_OPEN
+  if (!entry) throw new Error('A private local entry is required.')
+  await page.goto(entry); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+  if (new URL(page.url()).pathname === '/setup') {
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: 'Finish setup', exact: true }).click()
+    await page.waitForURL(u => u.pathname === '/app')
+  }
+  const state = async () => (await page.request.get(origin + '/api/larder/state')).json()
+  const f = await failedIngredient((type: string, payload: object) => command(page, type, payload), state, crypto.randomUUID().slice(0, 6))
+  const before = await state()
+  await open(page, 'make/quality')
+  const investigation = card(page, 'Investigate a failed lot inspection')
+  await investigation.getByLabel('Failed lot inspection').selectOption(f.failed.id)
+  await investigation.getByRole('button', { name: 'Generate investigation draft' }).click()
+  const draft = page.getByRole('region', { name: 'Quality investigation draft' })
+  for (const value of [f.sourceCode, f.affected.code, 'Moisture', 'Mean 5.5 %', 'Failed · 1 outside', 'Recurring defects',
+    ...f.shipments.map(sh => sh.reference), f.customers[0].name, f.customers[1].name]) {
+    await expect(draft).toContainText(value)
+  }
+  for (const name of ['failed-samples.txt', 'earlier-samples.txt', 'ingredient-certificate.txt']) {
+    await expect(draft.getByRole('link', { name, exact: true })).toBeVisible()
+  }
+  for (const value of [f.unrelatedCode, f.unrelated.code, f.unrelatedShipment.reference, f.customers[2].name]) {
+    await expect(draft).not.toContainText(value)
+  }
+  await draft.getByText('Genealogy citations', { exact: true }).click()
+  await expect(draft).toContainText('recorded exact component-lot consumption')
+  const after = await state()
+  for (const key of ['version', 'movements', 'positions', 'shipments']) expect(after[key]).toEqual(before[key])
+})
 
 test('TRACE-004 define and approve a fill-weight plan, record passing and failing batches, see the dispatch hold, retest and release at 1440/390', async ({ page }) => {
   const runId = crypto.randomUUID().slice(0, 6), entry = process.env.LARDER_OPEN

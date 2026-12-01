@@ -420,6 +420,12 @@ A serial-tracked item moves only as named serials, each a one-unit lot (`serial:
 
 `wo.batch.allocate` takes `{workOrderId, version, batchIndex, allocations, reason, evidence}` (production/manager, owner included), recording missing historical allocation once with actor/time/original evidence. It retains original output quantities/movements and refuses ambiguous original output identity. New output or closure cannot bypass unresolved historical batch allocations. The Stock genealogy screen and work-order allocation forms use these same public doors.
 
+## Failed lot investigation drafts (AGENT-008)
+
+`GET /api/larder/quality/inspections/:id/investigation` reads a draft for a recorded failed lot inspection. Owner, manager and quality can generate it in Quality plans. Company agents can call `larder.quality.investigate {inspectionId}` under the `manufacturing:read` scope and a qualifying sponsor. The agent's manufacturing snapshot provides candidate IDs in `failedLotInspections`.
+
+The draft cites the recorded samples and limits, downstream lots and shipment movements, current lot certificates and the certificate versions retained at shipment. Recurrence means another recorded failure of the same item and characteristic (measurement name and unit) on the affected lots. Legacy job-only ancestry and unlotted output are explicit. A draft requiring evidence outside the caller’s location scope is refused. Generation changes no business records.
+
 ## Nonconformance cases (TRACE-005; deviations TRACE-008)
 
 Owner, manager or quality uses `nonconformance.open` with `{lotId, locationId, quantity, complaint, dueOn, evidence: [file]}` to contain available units and own the case. `nonconformance.update` takes `{caseId, version, rootCause, correctiveAction, nextAction, dueOn, supplierId?, reworkOrderId?, evidence: [file]}` and records follow-up in app; it sends nothing and executes no repair. A linked draft quarantined repair acquires the case reference and later consumes its held quantity through the independently approved `rework.execute` door. Case closure waits for that repair’s inspection and release.

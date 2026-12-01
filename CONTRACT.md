@@ -1617,7 +1617,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 | `larder.specialist.manage_engineering_intake_from_documents` | Engineering intake from documents | AGENT-005 | standard (+ external · money · commitment) | not implemented |
 | `larder.specialist.manage_cited_shop_data_answers` | Cited shop-data answers | AGENT-006 | standard (+ sensitive) | not implemented |
 | `larder.specialist.manage_forecast_and_inventory_policy_improvement` | Forecast and inventory policy improvement | AGENT-007 | standard (+ money · commitment) | not implemented |
-| `larder.specialist.manage_recall_and_quality_investigation` | Recall and quality investigation | AGENT-008 | standard (+ commitment · external · destructive) | not implemented |
+| `larder.quality.investigate` | Draft a failed-lot investigation with recorded measurements, lot genealogy, shipments, certificate citations and recurring defects | AGENT-008 | standard | read-only draft |
+| `larder.specialist.manage_recall_and_quality_investigation` | Recall and quality investigation through decision, delivery and reconciliation | AGENT-008 | standard (+ commitment · external · destructive) | not implemented |
 | `larder.specialist.manage_controlled_agent_execution_and_cost` | Controlled agent execution and cost | AGENT-009 | standard (+ security · sensitive) | not implemented |
 | `larder.connections.manage_configure` | Configure the named external connections | CONN-001, CONN-002, CONN-003, CONN-004, CONN-005, CONN-006, CONN-007, CONN-008, CONN-009, CONN-010, CONN-011, CONN-012, CONN-013, CONN-015 | accounts · security · live (+ gated · access) | not implemented |
 
@@ -1847,7 +1848,8 @@ Inherits BASE-AGENT-001 to BASE-AGENT-013. The company’s policy decides every 
 **Requirement.** An agent assembles cited genealogy, inspection/certificate evidence, affected customers and recurring defects into a containment, recall or CAPA investigation and tracks quantity reconciliation. A binding quality disposition carries commitment, outside notices external and irreversible disposal destructive; the company’s policy decides each call. Records never claim regulatory certification. Under the held company policy, a person takes the decision steps in the journey below.
 
 **Acceptance.**
-1. Introduce a failed ingredient test, inspect the proposed impacted lots/customers, approve a hold and recall notice and follow responses/returns to a quantity-balanced investigation pack.
+1. Introduce a failed ingredient test after its output reaches two customers. Generate an investigation draft in Quality and read it through the agent door. Verify both shipments, exact lot genealogy, recorded samples, certificate versions and recurring measurement failures. Exclude the unrelated batch and confirm the reads leave inventory and shipments unchanged.
+2. Approve a hold and recall notice and follow responses/returns to a quantity-balanced investigation pack.
 
 #### AGENT-009 — Controlled agent execution and cost
 
@@ -1971,8 +1973,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 38 | 39 | 145 |
-| All | 86 | 39 | 39 | 164 |
+| Target and push further | 68 | 39 | 38 | 145 |
+| All | 86 | 40 | 38 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2125,7 +2127,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `AGENT-005` | Engineering intake from documents | push-further | missing |  | Engineering intake from documents workflow and its acceptance journey are not implemented. |
 | `AGENT-006` | Cited shop-data answers | push-further | missing |  | Cited shop-data answers workflow and its acceptance journey are not implemented. |
 | `AGENT-007` | Forecast and inventory policy improvement | push-further | missing |  | Forecast and inventory policy improvement workflow and its acceptance journey are not implemented. |
-| `AGENT-008` | Recall and quality investigation | push-further | missing |  | Recall and quality investigation workflow and its acceptance journey are not implemented. |
+| `AGENT-008` | Recall and quality investigation | push-further | partial | `src/larder/quality-investigation.ts`; `src/ui/quality.tsx`; `src/agent-door/tools.ts`; `tests/api/quality-investigation.test.mjs`; `tests/browser/quality.spec.ts`; `tests/native-agent-journey.mjs` | The read-only draft traces a failed lot inspection to recorded downstream lots and both customers with cited measurements, certificates and repeat failures. Recall notice approval and delivery, response tracking and final quantity reconciliation remain open. |
 | `AGENT-009` | Controlled agent execution and cost | push-further | partial | `agent-surface.json`; `tests/initialize-agent-owner.mjs`; `tests/native-agent-journey.mjs` — released CLI 0.2.91 production-door verifier passed 1571/1571 BASE-AGENT points on the declared CORE subset, including typed optional-family refusals; native replay, conflict, stale revision, Pause, archive attribution and retained-custody journey passed; 22 touched authorization/backup journeys, production build and typecheck passed. Wider target clauses remain partial. | Declared core tools, signed policy, audit, Pause and replay are integrated; paid spend, long jobs, provider execution, events and subscriptions remain undeclared. |
 | `SURFACE-001` | Manufacturing registry | target | partial | `agent-surface.json`; `tests/initialize-agent-owner.mjs`; `tests/native-agent-journey.mjs` — released CLI 0.2.91 production-door verifier passed 1571/1571 BASE-AGENT points on the declared CORE subset, including typed optional-family refusals; native replay, conflict, stale revision, Pause, archive attribution and retained-custody journey passed; 22 touched authorization/backup journeys, production build and typecheck passed. Wider target clauses remain partial. | Declared core planner subset only; the target table includes human signatures and unbuilt/provider work. Optional events, resources, prompts and subscriptions are undeclared; multi-sponsor and resource refresh are unscoped and unproved. |
 | `SURFACE-002` | Physical stock classes | target | partial | `agent-surface.json`; `tests/initialize-agent-owner.mjs`; `tests/native-agent-journey.mjs` — released CLI 0.2.91 production-door verifier passed 1571/1571 BASE-AGENT points on the declared CORE subset, including typed optional-family refusals; native replay, conflict, stale revision, Pause, archive attribution and retained-custody journey passed; 22 touched authorization/backup journeys, production build and typecheck passed. Wider target clauses remain partial. | Physical-stock execution remains on native human/device doors; the declared tools prepare internal work and never assert physical evidence. |

@@ -1,4 +1,6 @@
 // TRACE-004 inspection plans, measured results on the batch, quality holds and release.
+import { useState } from 'react'
+import type { QualityInvestigation } from '../larder/quality-investigation'
 import { Nonconformances } from './nonconformance'
 import { byId, can, itemName, personName, rows, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
@@ -18,6 +20,7 @@ export function QualityPlans({ larder }: { larder: Larder }) {
   const s = larder.state!, plans = [...rows(s, 'inspectionPlans')].reverse(), made = rows(s, 'items').filter(i => !i.archived)
   const receipt = plans.filter(p => p.status === 'approved' && p.stage === 'receipt'), holds = rows(s, 'qualityHolds').filter(h => h.status === 'open')
   return <>
+    {qualified(s) && <Investigation key={s.version} s={s} />}
     <Nonconformances larder={larder} />
     <Card title="Inspection plans">
       <p className="meta">Plans apply by SKU and BOM revision once an owner or manager approves them. A measurement passes when it has exactly the plan’s sample count and every sample lies within its inclusive limits; the mean is shown to six decimal places. A failed required inspection holds the stock and the job’s operations until an owner or manager releases it after a passing retest.</p>
@@ -45,6 +48,83 @@ export function QualityPlans({ larder }: { larder: Larder }) {
     </section>)}</Card>}
     {holds.length > 0 && <Card title="Open quality holds">{holds.map(h => <HoldRelease key={h.id} larder={larder} hold={h} />)}</Card>}
   </>
+}
+
+function Investigation({ s }: { s: LarderState }) {
+  const [draft, setDraft] = useState<QualityInvestigation | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const failed = rows(s, 'inspections').filter(i => i.passed === false && i.subjectKind === 'lots').reverse()
+  async function generate(form: FormData) {
+    setBusy(true)
+    setDraft(null)
+    setError('')
+    try {
+      const id = encodeURIComponent(text(form, 'inspectionId'))
+      const response = await fetch(`/api/larder/quality/inspections/${id}/investigation`, { cache: 'no-store' })
+      if (!response.ok) {
+        const body = await response.json() as { error?: { message?: string } }
+        throw new Error(body.error?.message ?? 'The investigation could not load.')
+      }
+      setDraft(await response.json() as QualityInvestigation)
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'The investigation could not load.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  return <Card title="Investigate a failed lot inspection">
+    {failed.length ? <Form submit="Generate investigation draft" busy={busy} onSubmit={generate}>
+      <Choose label="Failed lot inspection" name="inspectionId" disabled={busy} onChange={() => { setDraft(null); setError('') }}
+        options={options(failed, i => `${i.lotCode || byId(s, 'lots', i.subjectId)?.code} · ${i.planName} · ${when(i.inspectedAt)} · ${i.measurements.filter((m: Rec) => !m.passed).map((m: Rec) => `${m.name} avg ${m.mean} ${m.unit}`).join(', ')}`)} />
+    </Form> : <Empty>No failed lot inspections to investigate.</Empty>}
+    {busy && <p role="status">Tracing affected lots and shipments…</p>}
+    {error && <p role="alert">{error}</p>}
+    {draft && <InvestigationDraft draft={draft} />}
+  </Card>
+}
+
+const evidenceLink = (file: { id: string; name: string }) =>
+  <a key={file.id} href={`/api/larder/attachments/${file.id}`} download>{file.name}</a>
+
+function InvestigationDraft({ draft }: { draft: QualityInvestigation }) {
+  const { inspection } = draft
+  const lotCode = (id: string) => draft.lots.find(l => l.id === id)?.code ?? id
+  return <section aria-label="Quality investigation draft">
+    <h3>Investigation draft · {lotCode(draft.sourceLotId)}</h3>
+    <p>{inspection.planName} · plan version {inspection.planVersion} · {when(inspection.inspectedAt)}</p>
+    <h4>Inspection measurements</h4>
+    <Table head={['Measurement', 'Samples', 'Limits', 'Result']}>
+      {inspection.measurements.map(m => <tr key={m.name}><td>{m.name}</td><td>{m.samples.join(', ')} {m.unit}<small>Mean {m.mean} {m.unit}</small></td>
+        <td>{m.lower}–{m.upper} {m.unit}</td><td><Chip tone={m.passed ? 'good' : 'bad'}>{m.passed ? 'Passed' : `Failed · ${m.outside} outside`}</Chip></td></tr>)}
+    </Table>
+    {inspection.evidence.length > 0 && <ul>{inspection.evidence.map(file => <li key={file.id}>{evidenceLink(file)}</li>)}</ul>}
+    <h4>Affected lots</h4>
+    <ul>{draft.lots.map(l => <li key={l.id}>{l.code} · {l.item}</li>)}</ul>
+    {draft.hasUnlottedOutput && <p className="warn-text">Some recorded output has no lot. Its downstream exposure could not be traced by lot.</p>}
+    {draft.genealogy.some(link => link.allocationBasis === 'job') && <p className="warn-text">Some older work records only job-level ancestry. Treat those downstream lots and shipments as possible exposure.</p>}
+    {draft.genealogy.length > 0 && <details><summary>Genealogy citations</summary><ul>{draft.genealogy.map(link => <li key={link.id}>
+      {link.fromLabel} → {link.toLabel} · {link.reference} · {link.basis}
+    </li>)}</ul></details>}
+    <h4>Customer shipments</h4>
+    {draft.shipments.length ? <Table head={['Shipment', 'Customer', 'Affected lots', 'Certificates at shipment']}>
+      {draft.shipments.map(sh => <tr key={sh.id}><td>{sh.reference}<small>{sh.orderReference} · {when(sh.shippedAt)}</small></td><td>{sh.customerName}</td>
+        <td><ul>{sh.lines.map(line => <li key={line.movementId}>{lotCode(line.lotId)} · {line.quantity} {line.unit}</li>)}</ul></td>
+        <td><ul>{sh.lines.flatMap(line => line.certificatesAtShipment.map(c => <li key={`${line.movementId}:${c.id}`}>
+          {c.reference} · version {c.documentVersion} · {evidenceLink(c.file)}
+        </li>))}</ul>{sh.lines.every(line => !line.certificatesAtShipment.length) && 'None recorded'}</td></tr>)}
+    </Table> : <Empty>No recorded customer shipments for these lots.</Empty>}
+    <h4>Lot certificates</h4>
+    {draft.certificates.length ? <Table head={['Document', 'Lot', 'Recorded status', 'Evidence']}>{draft.certificates.map(c => <tr key={c.id}>
+      <td>{c.reference} · {c.type.toUpperCase()} · version {c.documentVersion}</td><td>{lotCode(c.lotId)}</td><td>{words(c.status)}<small>Expires {c.expiresOn}</small></td><td>{evidenceLink(c.file)}</td>
+    </tr>)}</Table> : <Empty>No certificates recorded for these lots.</Empty>}
+    <h4>Recurring defects</h4>
+    {draft.recurringDefects.length ? <ul>{draft.recurringDefects.map(r => <li key={r.inspectionId}>
+      {r.planName} · {lotCode(r.lotId)} · {when(r.inspectedAt)}
+      <ul>{r.measurements.map(m => <li key={m.name}>{m.name} · {m.outside} outside {m.lower}–{m.upper} {m.unit} · samples {m.samples.join(', ')} {m.unit}</li>)}
+        {r.evidence.map(file => <li key={file.id}>{evidenceLink(file)}</li>)}</ul>
+    </li>)}</ul> : <Empty>No matching repeated measurement failures on the affected lots.</Empty>}
+  </section>
 }
 
 // What the batch shows: applicable approved plans, every result and any open hold.

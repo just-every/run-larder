@@ -6,6 +6,21 @@ const content = answer => {assert.equal(answer.result?.isError,false);return ans
 export default async function ({request,origin,cookie,tool}) {
   const snapshot=()=>tool('larder.workspace.snapshot',{}).then(content)
   const before=await snapshot()
+  const load = async (path) => {
+    const response = await request(origin + '/api/larder/' + path, { headers: { Cookie: cookie } })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
+  const businessBefore = await load('state')
+  const inspection = before.failedLotInspections.findLast(i => i.lotCode === 'INGREDIENT-A-CONFORMANCE')
+  const draft = content(await tool('larder.quality.investigate', { inspectionId: inspection.id }))
+  assert.deepEqual(draft, await load(`quality/inspections/${inspection.id}/investigation`))
+  assert.deepEqual(draft.shipments.map(s => s.customerName).sort(), ['North Market CONFORMANCE', 'South Market CONFORMANCE'])
+  assert.ok(!JSON.stringify(draft).includes('INGREDIENT-B-CONFORMANCE'))
+  assert.equal(draft.recurringDefects.length, 1)
+  const businessAfter = await load('state')
+  for (const key of ['version', 'movements', 'positions', 'shipments']) assert.deepEqual(businessAfter[key], businessBefore[key])
+  assert.equal(error(await tool('larder.quality.investigate', { inspectionId: randomUUID() })), 'resource_unavailable')
   const key=randomUUID()
   const args={idempotency_key:key,supplierId:before.parties[0].id,expectedDate:'2027-01-20',reason:'Native replay proof',lines:[{itemId:before.items[2].id,quantity:'1',unitPrice:'1'}]}
   const first=content(await tool('larder.purchases.draft',args)), after=await snapshot()

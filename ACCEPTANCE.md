@@ -8,10 +8,10 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 
 | Tier | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
-| Core | 86 | 26 | 39 | 151 |
+| Core | 86 | 27 | 38 | 151 |
 | Agent surface | 0 | 13 | 0 | 13 |
 | Later | 0 | 0 | 0 | 0 |
-| Full target | 86 | 39 | 39 | 164 |
+| Full target | 86 | 40 | 38 | 164 |
 
 Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e8676` (29 October 2026). Field proof register: 11 rows; 0 passed, 0 failed, 11 not run.
 
@@ -1945,15 +1945,16 @@ Core · push-further · **missing** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE
 
 #### AGENT-008 — Recall and quality investigation
 
-Core · push-further · **missing** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-2, D-3, D-4, D-6, D-8
+Core · push-further · **partial** · Cites BASE-ROLE-001, BASE-AGENT-002, BASE-AGENT-006, BASE-AGENT-007, BASE-AGENT-008 · Rules D-2, D-3, D-4, D-6, D-8
 
 **Requirement.** An agent assembles cited genealogy, inspection/certificate evidence, affected customers and recurring defects into a containment, recall or CAPA investigation and tracks quantity reconciliation. A binding quality disposition carries commitment, outside notices external and irreversible disposal destructive; the company’s policy decides each call. Records never claim regulatory certification. Under the held company policy, a person takes the decision steps in the journey below.
 
 **Acceptance.**
-1. Introduce a failed ingredient test, inspect the proposed impacted lots/customers, approve a hold and recall notice and follow responses/returns to a quantity-balanced investigation pack.
+1. Introduce a failed ingredient test after its output reaches two customers. Generate an investigation draft in Quality and read it through the agent door. Verify both shipments, exact lot genealogy, recorded samples, certificate versions and recurring measurement failures. Exclude the unrelated batch and confirm the reads leave inventory and shipments unchanged.
+2. Approve a hold and recall notice and follow responses/returns to a quantity-balanced investigation pack.
 
-**Evidence.** None.
-**Gap.** Recall and quality investigation workflow and its acceptance journey are not implemented.
+**Evidence.** `src/larder/quality-investigation.ts`; `src/ui/quality.tsx`; `src/agent-door/tools.ts`; `tests/api/quality-investigation.test.mjs`; `tests/browser/quality.spec.ts`; `tests/native-agent-journey.mjs`
+**Gap.** The read-only draft traces a failed lot inspection to recorded downstream lots and both customers with cited measurements, certificates and repeat failures. Recall notice approval and delivery, response tracking and final quantity reconciliation remain open.
 
 #### AGENT-009 — Controlled agent execution and cost
 

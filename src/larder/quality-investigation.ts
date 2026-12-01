@@ -24,7 +24,12 @@ function downstream(s: State, lotId: string) {
         shipped.push(link)
         continue
       }
-      genealogy.push({ ...link, fromLabel: graph.nodes.get(link.from)!.label, toLabel: graph.nodes.get(link.to)!.label })
+      const { id: edgeId, from, to, documentKind, documentId, reference, movementId, lotId, kind, date,
+        quantity, unit, netQuantity, basis, allocationBasis } = link
+      genealogy.push({ id: edgeId, from, to, documentKind, documentId, reference, date, quantity, unit, basis,
+        ...(movementId ? { movementId } : {}), ...(lotId ? { lotId } : {}), ...(kind ? { kind } : {}),
+        ...(netQuantity === undefined ? {} : { netQuantity }), ...(allocationBasis ? { allocationBasis } : {}),
+        fromLabel: graph.nodes.get(from)!.label, toLabel: graph.nodes.get(to)!.label })
       if (seen.has(link.to)) continue
       seen.add(link.to)
       pending.push(link.to)
@@ -54,9 +59,10 @@ const citeMeasurement = ({ name, unit, target, lower, upper, samples, mean, outs
 const characteristic = (m: Measurement) => JSON.stringify([m.name.toLowerCase(), m.unit])
 
 export type QualityInvestigation = ReturnType<typeof qualityInvestigation>
+export const canInvestigateQuality = (actor: Pick<Actor, 'role'>) => ['owner', 'manager', 'quality'].includes(actor.role)
 
 export function qualityInvestigation(s: State, actor: Actor, inspectionId: string) {
-  if (!['owner', 'manager', 'quality'].includes(actor.role) || blindSessions(s, actor).length) forbidden()
+  if (!canInvestigateQuality(actor) || blindSessions(s, actor).length) forbidden()
   const scope = scopeOf(actor), hidden = visibleState(s, scope).hidden
   refuseHidden(inspectionId, hidden)
   const inspection = get(s, 'inspections', inspectionId, 'inspection')
@@ -83,13 +89,13 @@ export function qualityInvestigation(s: State, actor: Actor, inspectionId: strin
   })
   const measurements = (inspection.measurements as Measurement[]).map(citeMeasurement)
   const failed = new Set(measurements.filter(m => !m.passed).map(characteristic))
-  const recurringDefects = s.inspections.flatMap(prior => {
-    if (prior.id === inspection.id || prior.passed || prior.itemId !== inspection.itemId || prior.subjectKind !== 'lots' || !lotIds.has(prior.subjectId)) return []
-    const matches = (prior.measurements as Measurement[]).filter(m => !m.passed && failed.has(characteristic(m)))
+  const recurringDefects = s.inspections.flatMap(other => {
+    if (other.id === inspection.id || other.passed || other.itemId !== inspection.itemId || other.subjectKind !== 'lots' || !lotIds.has(other.subjectId)) return []
+    const matches = (other.measurements as Measurement[]).filter(m => !m.passed && failed.has(characteristic(m)))
     return matches.length ? [{
-      inspectionId: prior.id, lotId: prior.subjectId as string, inspectedAt: prior.inspectedAt as string,
-      planId: prior.planId as string, planName: prior.planName as string, planVersion: prior.planVersion as number,
-      measurements: matches.map(citeMeasurement), evidence: (prior.evidence as EvidenceFile[]).map(citeFile),
+      inspectionId: other.id, lotId: other.subjectId as string, inspectedAt: other.inspectedAt as string,
+      planId: other.planId as string, planName: other.planName as string, planVersion: other.planVersion as number,
+      measurements: matches.map(citeMeasurement), evidence: ((other.evidence ?? []) as EvidenceFile[]).map(citeFile),
     }] : []
   })
   const draft = {
@@ -98,7 +104,7 @@ export function qualityInvestigation(s: State, actor: Actor, inspectionId: strin
     inspection: {
       id: inspection.id, planId: inspection.planId as string, planName: inspection.planName as string,
       planVersion: inspection.planVersion as number, inspectedAt: inspection.inspectedAt as string,
-      inspectedBy: inspection.inspectedBy as string, measurements, evidence: (inspection.evidence as EvidenceFile[]).map(citeFile),
+      inspectedBy: inspection.inspectedBy as string, measurements, evidence: ((inspection.evidence ?? []) as EvidenceFile[]).map(citeFile),
     },
     lots, genealogy, shipments, hasUnlottedOutput,
     certificates: s.certificates.filter(c => lotIds.has(c.lotId)).map(citeCertificate),

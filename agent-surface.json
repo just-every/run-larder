@@ -199,6 +199,18 @@
       ]
     },
     {
+      "name": "larder.quality.investigate",
+      "scope": "manufacturing:read",
+      "readOnly": true,
+      "classes": [
+        "standard"
+      ],
+      "clauses": [
+        "AGENT-008",
+        "SURFACE-006"
+      ]
+    },
+    {
       "name": "larder.records.read",
       "scope": "manufacturing:read",
       "readOnly": true,
@@ -438,6 +450,24 @@
       "id": "suggestions",
       "tool": "larder.planning.supply_changes",
       "args": {},
+      "expect": [
+        {
+          "class": "standard",
+          "facts": {
+            "measure": 1
+          }
+        }
+      ]
+    },
+    {
+      "id": "quality-investigation",
+      "tool": "larder.quality.investigate",
+      "args": {
+        "inspectionId": {
+          "$from": "snapshot",
+          "pointer": "/failedLotInspections/2/id"
+        }
+      },
       "expect": [
         {
           "class": "standard",

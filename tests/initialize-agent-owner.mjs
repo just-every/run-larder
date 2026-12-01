@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { failedIngredient } from './api/quality-investigation-fixture.mjs'
 
 // Disposable production bootstrap and manufacturing fixtures, using only the
 // supplied request capability and the same native commands as the UI.
@@ -53,5 +54,6 @@ export default async function ({ request, origin, claim, displayName, returnTo }
   await command('inventory.policy',{itemId:product.id,locationId:location.id,mode:'make-to-stock',effectiveOn:'2026-01-01',batchSize:'1',orderMultiple:'1',reason:'Native finished-item policy'})
   const current=await state()
   await command('forecast.import',{stateVersion:current.version,file:{name:'forecast.csv',content:'sku,week,quantity,seasonality\nB-PRODUCT,2027-01-04,2,1'},reason:'Native fixture demand plan'})
+  await failedIngredient(command, state, 'CONFORMANCE')
   return bootstrap
 }
