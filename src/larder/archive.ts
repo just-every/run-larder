@@ -65,6 +65,8 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   if (actor.role !== 'owner') forbidden('Only the owner can restore an archive.')
   if (request.headers.get('origin') !== new URL(env.AUTH_ORIGIN).origin) throw new Problem('ORIGIN', 'Restore from this installation.', null, 403)
   const content = archiveContent(await readArchiveRequest(request))
+  const unsupported = Object.keys(content.records ?? {}).filter(kind => !(collections as readonly string[]).includes(kind))
+  if (unsupported.length) fail('ARCHIVE', 'This installation does not support every record collection in the archive.', { unsupported })
   // A legacy archive must first pass the explicit recorded-rate migration door.
   if (content.currency !== 'USD') fail('CURRENCY_MIGRATION', 'Restore requires an explicitly declared USD functional currency. Legacy non-USD amounts need a versioned migration with recorded rates and reconciliation; they cannot be relabelled.')
   checkFunctionalMoney(content.records ?? {})
@@ -75,7 +77,8 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   const db = env.DB, guard = authority(actor)
   const statements: D1PreparedStatement[] = [db.prepare(`INSERT INTO larder_guard(id,ok) VALUES(?,CASE WHEN (${guard.sql}) AND (SELECT version FROM larder_meta WHERE id=1)=0 AND NOT EXISTS(SELECT 1 FROM larder_records) AND NOT EXISTS(SELECT 1 FROM larder_movements) AND NOT EXISTS(SELECT 1 FROM larder_commands) AND NOT EXISTS(SELECT 1 FROM larder_change_events) THEN 1 ELSE 0 END)`).bind(crypto.randomUUID(), ...guard.params)]
   const operators = new Set((await db.prepare('SELECT id FROM oa_operators').all<{ id: string }>()).results.map(r => r.id))
-  let skippedRoles = 0
+  let skippedRoles = 0, pausedAlerts = 0, stoppedAlerts = 0
+  const restoredAt = new Date().toISOString()
   const unmappedRoles = [...(content.unmappedRoles ?? [])]
   for (const kind of collections) for (const r of content.records[kind] ?? []) {
     if (kind === 'roles' && !operators.has(r.id)) { skippedRoles++; unmappedRoles.push(r); continue }
@@ -83,7 +86,11 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
       statements.push(db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?)').bind(kind, r.id, r.version, JSON.stringify({ ...r, refreshRequired: true })))
       continue
     }
-    const data = kind === 'integrationGrants' ? { ...r, status: 'revoked', restoredAt: new Date().toISOString() } : kind === 'varianceAnalyses' ? { ...r, status: ['prepared','approved','running'].includes(r.status) ? 'revoked' : r.status, consentedBy: null, consentedAt: null, restoredAt: new Date().toISOString() } : kind === 'reportSchedules' ? { ...r, status:'paused', consent:null, restoredAt:new Date().toISOString() } : kind === 'imports' ? { ...r, status: r.status === 'committed' ? 'restored' : r.status } : kind === 'scheduleGrants' ? { ...r, version: r.version + 1, status: 'draft', approvedBy: null, approvedAt: null, restoredAt: new Date().toISOString(), history: [...(r.history ?? []), (({ history, ...original }) => original)(r)] } : r
+    if (kind === 'alertPolicies' && r.enabled) pausedAlerts++
+    if (kind === 'alertOccurrences' && !r.closedAt) stoppedAlerts++
+    const data = kind === 'alertPolicies' && r.enabled ? { ...r, enabled: false, enabledBeforeRestore: r.enabled, restoredAt }
+      : kind === 'alertOccurrences' && !r.closedAt ? { ...r, closedAt: restoredAt, closure: 'restored' }
+      : kind === 'integrationGrants' ? { ...r, status: 'revoked', restoredAt: new Date().toISOString() } : kind === 'varianceAnalyses' ? { ...r, status: ['prepared','approved','running'].includes(r.status) ? 'revoked' : r.status, consentedBy: null, consentedAt: null, restoredAt: new Date().toISOString() } : kind === 'reportSchedules' ? { ...r, status:'paused', consent:null, restoredAt:new Date().toISOString() } : kind === 'imports' ? { ...r, status: r.status === 'committed' ? 'restored' : r.status } : kind === 'scheduleGrants' ? { ...r, version: r.version + 1, status: 'draft', approvedBy: null, approvedAt: null, restoredAt: new Date().toISOString(), history: [...(r.history ?? []), (({ history, ...original }) => original)(r)] } : r
     statements.push(db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?)').bind(kind, r.id, data.version, JSON.stringify(data)))
   }
   for (const m of content.movements) statements.push(db.prepare('INSERT INTO larder_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(m.id, m.sequence, m.itemId, m.locationId, m.status, m.lotId, Number(m.quantity), Number(m.unitCost), m.kind, m.documentKind, m.documentId, m.reversesId, m.actorId, m.commandId, m.importId, m.reason, m.createdAt))
@@ -120,7 +127,7 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
   try { await db.batch(statements) }
   catch { fail('RECONCILE', 'The archive did not reconcile on restore; nothing was written.') }
   const after = positions(await load(db))
-  return { ok: true, result: { restoredVersion: content.version, records: Object.fromEntries(collections.map(k => [k, (content.records[k] ?? []).length])), movements: content.movements.length, positions: after.length, skippedRoles, attachments: content.attachments.length } }
+  return { ok: true, result: { restoredVersion: content.version, records: Object.fromEntries(collections.map(k => [k, (content.records[k] ?? []).length])), movements: content.movements.length, positions: after.length, skippedRoles, pausedAlerts, stoppedAlerts, attachments: content.attachments.length } }
 }
 
 function scaled(v: string) {

@@ -1973,8 +1973,8 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | Clauses | Done | Partial | Missing | Total |
 | --- | ---: | ---: | ---: | ---: |
 | Published | 18 | 1 | 0 | 19 |
-| Target and push further | 68 | 46 | 31 | 145 |
-| All | 86 | 47 | 31 | 164 |
+| Target and push further | 68 | 47 | 30 | 145 |
+| All | 86 | 48 | 30 | 164 |
 
 | Clause | Title | Kind | Status | Evidence | Gap |
 | --- | --- | --- | --- | --- | --- |
@@ -2087,7 +2087,7 @@ Judged from the code and tests at commit `3de37ee6da8ff1f5034c3186076bc0d0999e86
 | `CONN-014` | Versioned public API and webhooks | target | partial | `src/larder/public-api.ts`; `src/larder/service-keys.ts`; `API.md`; `tests/api/authority.test.mjs` | Versioned resource reads and exact native-owner bounded read credentials ship. Missing journeys: scoped service writes, remaining planning/cost/migration resources, signed durable outbound events and owned failure follow-up, and the policy-governed MCP door. |
 | `CONN-015` | Zapier workflow integration | target | missing |  | Zapier workflow integration workflow and its acceptance journey are not implemented. |
 | `AUTO-001` | Owned exception follow-up | target | done | `tests/api/follow-up.test.mjs` — “AUTO-001 and LARDER-013 owned cases survive restart and close only after accepted material, completed work, shipment and exact ledger reconciliation”; `tests/api/flows.test.mjs` — “LARDER-013 LARDER-020 and AUTO-001 notes retain ongoing exceptions and the complete archive restores into an empty installation”; `tests/browser/follow-up.spec.ts` — “AUTO-001 LARDER-013 assign, evidence, in-app escalation and source-cleared history at 1440/390” |  |
-| `AUTO-002` | Scheduled alerts and action policies | target | missing |  | Scheduled alerts and action policies workflow and its acceptance journey are not implemented. |
+| `AUTO-002` | Scheduled alerts and action policies | target | partial | `tests/api/alerts.test.mjs` — “AUTO-002 in-app alerts honor working hours and recipients, survive restart, and stop after resolution” and “AUTO-002 separates staggered overdue PO occurrences and checks recipients at commit”; `tests/browser/follow-up.spec.ts` — “AUTO-002 Today configures, displays and snoozes in-app alerts” | Today supports persistent in-app low-stock and overdue-PO policies, named or role-based recipients, US working windows, snooze, once-only escalation and source-driven closure. Expiry, overdue-job, quality and integration alerts, external delivery and receipt outcomes, and policy-driven replenishment or rescheduling remain open. |
 | `AUTO-003` | Integration repair queue | target | missing |  | Integration repair queue workflow and its acceptance journey are not implemented. |
 | `MOVE-001` | Katana move-in | target | partial | `tests/browser/katana.spec.ts`; `tests/api/katana-move-in.test.mjs` — “MOVE-001 Katana CSV preview preserves inventory, publishes cent-matched lot stock and ships a migrated order without duplicate reimport”; `tests/browser/katana-move-in.spec.ts` — “MOVE-001 Katana file upload shows rejected lines and the valuation before approval” | Local CSV items, recipes, dated lot stock and open sales orders are tested with synthetic data. Later uploads check the units from the original item cards. Real XLSX/API captures, purchase and manufacturing orders, committed stock allocations, archived records and complete source provenance remain open. |
 | `MOVE-002` | MRPeasy move-in | target | partial | `tests/api/mrpeasy-move-in.test.mjs` — “MOVE-002 MRPeasy Stock Items CSV maps catalogue rows, retains evidence and skips repeat imports per installation” | Stock → Items CSV brings in the catalogue. Remaining CSV tables, REST captures, source history, the partly finished manufacturing-order journey and live-source evidence remain open. |

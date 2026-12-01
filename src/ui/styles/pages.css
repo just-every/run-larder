@@ -22,6 +22,10 @@
 .queue-row strong { display: block; font-size: 16px; font-weight: 600; line-height: 1.35; }
 .queue-row .muted { display: block; margin-top: 2px; font-size: 14px; }
 .queue-row .icon { width: 18px; height: 18px; margin-top: 3px; color: var(--muted); }
+.alerts details { margin-top: 8px; }
+.alert-list { grid-template-columns: minmax(0, 1fr); }
+.alert-list > li { display: block; }
+.alert-list small { display: block; }
 .resolve { grid-column: 2 / -1; margin: 8px 0 0; }
 .resolve summary { cursor: pointer; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .needs .proposal { padding: 16px 0; border-bottom: 1px solid var(--rule); }

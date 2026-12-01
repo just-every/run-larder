@@ -1,6 +1,7 @@
 // AUTO-001: reads project the current condition, including after a restart or
 // a UTC day boundary. Business writes retain observed closure/reopening history.
 import { caseSources, caseStillOpen, type CaseSource } from './follow-up-criteria'
+import { observeAlertResolutions } from './scheduled-alerts'
 import { bump, type Context, type State } from './model'
 
 export const caseStatus = (s: State, source: CaseSource, today: string, activeKeys?: ReadonlySet<string>) => (activeKeys?.has(source.key) || caseStillOpen(s, source, today, activeKeys)) ? 'following up' : 'closed'
@@ -36,6 +37,7 @@ export function followUpView(s: State, today: string) {
 }
 
 export function observeFollowUps(c: Context) {
+  observeAlertResolutions(c)
   const today = c.now.slice(0, 10), activeKeys = new Set(caseSources(c.s, today).map(source => source.key))
   for (const saved of c.s.followUps) {
     // Live due status is still projected by reads; held evidence stays byte-for-byte.

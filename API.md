@@ -451,6 +451,37 @@ The owner also holds every manager authority. Assignees are active human write-c
 
 Use the state API's stable case key and version. A note, ETA revision, draft purchase/work or retry submission cannot certify physical acceptance, work completion or ledger reconciliation. `status` is recomputed from source evidence as `following up` or `closed`; history and original file digests remain available after closure and through business archive/restore. Date-derived overdue escalation starts on the UTC day after `dueOn` and is a Today notice in this app. Provider-confirmed failed-sync closure is inherited by CONN-001–CONN-015 before those capabilities ship; today's ledger evidence is the accountant's exact issued-line acknowledgment.
 
+## Scheduled in-app alerts (AUTO-002)
+
+Owners and managers with company-wide location access manage two policies in Today. `alert.save` takes
+`{kind, version, enabled, recipient, escalation, timeZone, weekdays, startsAt, endsAt, escalateAfterMinutes}`.
+`kind` is `low-stock` or `overdue-po`. Use version 0 for a new policy.
+Each audience takes `{kind: "person" | "role", value}`, where the value is
+an active team member ID or a human Larder role. Supply a US IANA time zone, weekdays
+from Sunday (0) through Saturday (6), and a same-day `HH:MM` working window
+with an exclusive end. Delay and snooze durations are whole minutes from
+15 to 10,080.
+
+Low stock means free usable stock is below the highest positive catalog reorder
+point, safety stock or minimum for an item and location. A purchase order becomes
+overdue the local day after an outstanding line's expected date. Usable
+acceptance of the lines tracked by an alert closes that occurrence. A later
+outstanding line can start a separate occurrence when it becomes overdue.
+Escalation waits while every outstanding line has a current or future ETA.
+
+Worker cron checks every 15 minutes. The manager's `alert.check {}` command uses the same due rules.
+Each open occurrence records one initial alert and at most one escalation.
+The delay is measured from the initial alert. `alert.snooze {occurrenceId, version, minutes}`
+defers pending escalation until the snooze and delay have both elapsed and the
+working window is open. Recovery closes an occurrence and a later recurrence
+can alert again. State exposes notices addressed to the signed-in team member
+in `myAlerts` and the management records in `alertPolicies` and `alertOccurrences`. Stock
+notices require access to the named location and purchase notices require access
+to all locations. These are in-app records. Portable archive restore pauses
+enabled policies and stops open occurrences. It retains the archived enabled
+setting and alert history, reports the numbers paused and stopped, and refuses
+unsupported record collections before writing.
+
 ## BUY-004 subcontract service and customer custody
 
 `subcontract.draft` takes `{supplierId, vendorLocationId, itemId, customerId?, quantity, serviceRate, expectedDate, operation}`. `subcontract.approve` takes `{orderId, version}`. Drafts: buyer/manager/agent; independent approval: buyer/manager (owner exception).
