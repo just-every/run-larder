@@ -1,9 +1,8 @@
 import branding from '../branding.json'
 import { isDocumentColor } from '../larder/business'
 import { decimal, format, sum, times } from '../larder/decimal'
-import { canPreviewDocument, type DocumentKind } from '../larder/document-kind'
-import type { State } from '../larder/model'
-import { Problem } from '../larder/problem'
+import type { DocumentKind } from '../larder/document-kind'
+import type { Row, State } from '../larder/model'
 import { saleExtension } from '../larder/sales-money'
 import { day, qty, unitLabel } from './format'
 
@@ -35,7 +34,7 @@ const style = `
   @media print {
     body { background: white; font-size: 10pt }
     main { max-width: none; padding: .5rem 0 0 }
-    nav { display: none }
+    nav, .setup-hint { display: none }
     header, tr { break-inside: avoid }
     thead { display: table-header-group }
     tfoot { display: table-row-group }
@@ -49,12 +48,10 @@ const exactMoney = (value: string) => {
   return `${qty(whole)}.${fraction.padEnd(2, '0')}`
 }
 
-export async function commercialDocument(s: State, kind: DocumentKind, id: string, displayName: string, owner: boolean) {
+export async function commercialDocument(s: State, kind: DocumentKind, record: Row, displayName: string, owner: boolean) {
   const quote = kind === 'quote'
-  const record = (quote ? s.salesOrders : s.purchaseOrders).find(r => r.id === id)
-  if (!record || !canPreviewDocument(kind, record.status)) throw new Problem('NOT_FOUND', 'No printable document was found for this record.', null, 404)
-
   const title = `${quote ? 'Quote' : 'Purchase order'} ${record.reference}`
+  const id = encodeURIComponent(record.id)
   const back = quote ? `/app#orders/${id}` : `/app#make/po/${id}`
   const profile = s.businessProfiles[0], company = displayName || profile?.legalName
   const color = isDocumentColor(profile?.documentColor) ? profile.documentColor : branding.primaryColor
@@ -75,6 +72,7 @@ export async function commercialDocument(s: State, kind: DocumentKind, id: strin
     fact(quote ? 'Promised date' : 'Expected delivery', day(quote ? record.promiseDate : record.expectedDate)),
     ...(partnerRef ? [fact(quote ? 'Customer reference' : 'Supplier reference', partnerRef)] : []),
     ...(quote && record.billingAddress ? [fact('Bill to', record.billingAddress)] : []),
+    ...(quote && record.shippingAddress ? [fact('Ship to', record.shippingAddress)] : []),
     ...(!quote && profile?.shippingAddress ? [fact('Ship to', addressText(profile.shippingAddress))] : []),
   ].join('')
   const body = lines.map(line => `<tr>
@@ -90,7 +88,7 @@ export async function commercialDocument(s: State, kind: DocumentKind, id: strin
     <main><header><h1>${escape(title)}</h1>
     ${company ? `<p class="company">${escape(company)}</p>` : ''}
     ${profile?.legalName && profile.legalName !== company ? `<p>${escape(profile.legalName)}</p>` : ''}
-    ${profile?.billingAddress ? `<address>${escape(addressText(profile.billingAddress))}</address>` : `<p>Company name and address can be set in ${owner ? '<a href="/app#settings">US business settings</a>' : 'US business settings'}.</p>`}
+    ${profile?.billingAddress ? `<address>${escape(addressText(profile.billingAddress))}</address>` : `<p class="setup-hint">Company name and address can be set in ${owner ? '<a href="/app#settings">US business settings</a>' : 'US business settings'}.</p>`}
     </header><dl class="facts">${details}</dl>
     <table aria-label="Document line items"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Quantity</th><th scope="col" class="num">Unit price</th><th scope="col" class="num">Amount</th></tr></thead>
     <tbody>${body}</tbody><tfoot><tr><th scope="row" colspan="3">Total (${escape(currency)})</th><td class="num">${escape(exactMoney(total))}</td></tr></tfoot></table>

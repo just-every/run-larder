@@ -197,7 +197,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "e8163e6673b51077027f409dc3e8d4cfc10b7068a55dd29c872225c5566d8a9e",
+      "sha256": "a40ef23e08bad0428733d05689075d146095e2402f0b6aabe85a1c9e443d262d",
       "executable": false
     },
     "base-copies.json": {
@@ -1789,7 +1789,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "7e69225ffd2c844575dd7eb58f369eaccb96553184dbef548fb1df81697aab03",
+      "sha256": "263c4a9cfa03cc66737175f403dc46172549e09b12b3eb25d88c68a2f1f65038",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2357,7 +2357,7 @@
       "executable": false
     },
     "src/larder/scope-view.ts": {
-      "sha256": "aea8512fe1b5288fdc76f3ae23eec94161432a90fc8a0df7d56ee2016eb0d812",
+      "sha256": "dca7d70e79b459640adb76983cdfafb6c4120539aabbd823e7c163d1d3f9472b",
       "executable": false
     },
     "src/larder/scope.ts": {
@@ -2413,7 +2413,7 @@
       "executable": false
     },
     "src/larder/view.ts": {
-      "sha256": "833f9f52d8838bdeb1b795e0d329f5c51334652a67ae8898102984e3fd96a893",
+      "sha256": "3dd0264c28064fffe2e4d533c11432d4cd5c4c5b4650160cfff5b7130c34bdef",
       "executable": false
     },
     "src/larder/wage-view.ts": {
@@ -4881,7 +4881,7 @@
       "executable": false
     },
     "src/ui/commercial-document.server.ts": {
-      "sha256": "47d0c28d9660bd8553dd920b6ea2c77293a46998c55ea9c5e59f477e7db6d685",
+      "sha256": "84c2839e2d9874ee9096fcd75b00984933b4cc5834eac9cf2b9b76758973702d",
       "executable": false
     },
     "src/ui/configure.tsx": {
@@ -4909,7 +4909,7 @@
       "executable": false
     },
     "src/ui/document-preview.tsx": {
-      "sha256": "dffe10c16f3016791f5be076ab8659f6fa3b1d94e79347ed2cde8227a2fe0154",
+      "sha256": "b31600276d63dd95b47e1cef555df9b14bfc5417ce60bd2f1269f5faca7761de",
       "executable": false
     },
     "src/ui/downtime-report.tsx": {
@@ -5221,7 +5221,7 @@
       "executable": false
     },
     "tests/api/backup.test.mjs": {
-      "sha256": "67e50f4cd86998cae7495c9ea47acc62e62b40ba201e69219de6f18be462102b",
+      "sha256": "f1f3127462cda473ff43c6468f91e633653c0a6678ff863432207cf3081529a0",
       "executable": false
     },
     "tests/api/bom-bulk.test.mjs": {
@@ -5405,7 +5405,7 @@
       "executable": false
     },
     "tests/browser/documents.spec.ts": {
-      "sha256": "fa32930a6ddbcaa642db917cff10a8c2b38487a43e1db633824b9466230dba30",
+      "sha256": "87aa802e1750dbf63148b4198433c1cadb6ab1350c46ed56b5364be5f90fcda1",
       "executable": false
     },
     "tests/browser/downtime.spec.ts": {

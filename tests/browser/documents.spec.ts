@@ -43,6 +43,7 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
   const delivery = new Date(Date.now() + 86400000).toISOString().slice(0, 10)
   const quote = await command(page, 'so.quote', {
     customerId: customer.id, promiseDate: delivery, customerReference: 'Q <countertop>',
+    billingAddress: '5 Maple Court\nDayton, OH 45402', shippingAddress: '9 Walnut Lane\nDayton, OH 45402',
     lines: [{ itemId: board.id, quantity: '2', unitPrice: '82.45' }, { itemId: finish.id, quantity: '3', unitPrice: '5.05' }],
   })
   const draft = await command(page, 'po.draft', {
@@ -76,6 +77,10 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
       await expect(page.locator('main')).toHaveCSS('border-top-color', 'rgb(36, 92, 81)')
       await expect(page.getByText(preview.party, { exact: true })).toBeVisible()
       await expect(page.getByText(preview.ref, { exact: preview.label === 'quote' })).toBeVisible()
+      if (preview.label === 'quote') {
+        await expect(page.getByText('5 Maple Court', { exact: false })).toBeVisible()
+        await expect(page.getByText('9 Walnut Lane', { exact: false })).toBeVisible()
+      }
       const table = page.getByRole('table', { name: 'Document line items' })
       for (const [index, item] of [board, finish].entries()) {
         const row = table.getByRole('row').filter({ has: page.getByRole('rowheader', { name: new RegExp(item.sku) }) })
@@ -112,6 +117,24 @@ test('COST-007 prints branded quotes and approved purchase orders and refuses re
     const allowed = await member.goto(quoteDocument)
     expect(allowed?.status()).toBe(200)
     expect(allowed?.headers()['cache-control']).toContain('no-store')
+    expect((await member.request.get(purchaseDocument)).status()).toBe(200)
+
+    const localBin = await command(page, 'location.save', { name: `Local bin ${tag}` })
+    const otherBin = await command(page, 'location.save', { name: `Other bin ${tag}` })
+    await command(page, 'receipt.create', {
+      poId: po.id, supplierReference: 'Packing slip',
+      lines: [{ lineId: po.lines[0].id, locationId: otherBin.id, quantity: '1' }],
+    })
+    await command(page, 'member.scope', { operatorId: operator.id, locations: [localBin.id] })
+    await member.goto(purchasePage)
+    await expect(member.getByRole('heading', { name: `${po.reference} Part received` })).toBeVisible()
+    await expect(member.getByRole('link', { name: 'Preview purchase order' })).toHaveCount(0)
+    const outside = await member.request.get(purchaseDocument)
+    const missing = await member.request.get(origin + `/api/larder/documents/purchase-order/${crypto.randomUUID()}`)
+    expect(outside.status()).toBe(404)
+    expect(missing.status()).toBe(404)
+    expect(await outside.json()).toEqual(await missing.json())
+    expect((await member.request.get(quoteDocument)).status()).toBe(200)
 
     await command(page, 'member.scope', { operatorId: operator.id, costsRestricted: true, locations: null })
     for (const url of [quoteDocument, purchaseDocument]) {

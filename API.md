@@ -1218,10 +1218,12 @@ The owner can set an optional six-digit hex `documentColor` through
 `business.save` or the Document accent color field in US business settings.
 `GET /api/larder/documents/quote/<id>` and
 `GET /api/larder/documents/purchase-order/<id>` return browser-printable HTML
-using the saved company identity, addresses and line items. The views are for
+using the saved company identity and line items. Quotes include their recorded
+billing and delivery addresses. POs use the company's shipping address. The views are for
 unconfirmed quotes and approved purchase orders, including confirmed and
-received orders. Draft and canceled POs return `404`. The current native
-session and location scope govern each request. Members with restricted
+received orders. Unavailable documents return `404`, including draft or canceled
+POs and POs tied to receipts outside the viewer's location scope. The current
+native session and location scope govern each request. Members with restricted
 costs receive `403` without a price, line amount or total.
 
 
