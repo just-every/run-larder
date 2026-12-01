@@ -40,7 +40,7 @@ export function PurchaseAccounting({ larder, po }: { larder: Larder; po: Rec }) 
       </section>)}
     </Card>
     <Card title="Landed cost allocations">
-      <p>Review separate stock, direct COGS and open WIP handoff lines. Physical movements and the valuation subledger remain unchanged. Completed production and unsupported returns are refused.</p>
+      <p>Review stock, direct COGS and open WIP corrections. Charges post on approval and are included in the <a href="#handoff/periods">inventory period close</a>. Allocation requires traceable stock, open work or a direct shipment.</p>
       {accounts && sources.length > 0 && <details><summary>Prepare allocation</summary><Form submit="Prepare allocation" busy={larder.busy} onSubmit={async d => run('po.landed.prepare', d, { kind: text(d, 'kind'), policy: text(d, 'policy'), reference: text(d, 'reference'), amount: text(d, 'amount'), correctsId: text(d, 'correctsId') || undefined, evidence: await proof(d), sources: sources.filter(l => d.get(`source.${l.movementId}`) === 'on').map(l => ({ movementId: l.movementId, weight: text(d, `weight.${l.movementId}`) || undefined })) })}>
         <Choose label="Charge kind" name="kind" options={choices(['freight', 'duty', 'insurance', 'handling'])} /><Choose label="Allocation basis" name="policy" options={choices(['quantity', 'value', 'weight'])} /><Field label="Signed charge amount" name="amount" inputMode="decimal" /><Field label="Charge reference" name="reference" /><Choose label="Corrects approved charge" name="correctsId" required={false} options={(po.landedCharges ?? []).filter((c: any) => c.status === 'approved').map((c: any) => ({ value: c.id, label: c.reference }))} />
         {sources.map(l => <div className="line" key={l.movementId}><label><input type="checkbox" name={`source.${l.movementId}`} /> {label(l)}</label><Field label={`Supplied weight for ${label(l)}`} name={`weight.${l.movementId}`} inputMode="decimal" required={false} /></div>)}<DecisionFields />
@@ -48,6 +48,15 @@ export function PurchaseAccounting({ larder, po }: { larder: Larder; po: Rec }) 
       {(po.landedCharges ?? []).map((charge: any) => <section aria-label={`Allocation ${charge.reference}`} key={charge.id}><h3>{charge.reference} · {charge.status}</h3><p>{charge.kind} · {charge.policy} · {po.currency} {charge.amount}</p><p>Six-decimal cumulative allocation truncates each share; the final share receives the remainder. Review the exact amounts below.</p>
         <Table head={['Receipt lot', 'Allocated', 'Stock', 'Direct COGS', 'Open WIP']}>{charge.lines.map((l: any) => <tr key={l.movementId}><td>{rows(s, 'lots').find(x => x.id === l.lotId)?.code}</td><td>{l.amount}</td><td>{l.stock}</td><td>{l.cogs}</td><td>{l.wip}</td></tr>)}</Table><Details label="Allocation evidence and decision" value={charge} s={s} />
         {owner && charge.status === 'draft' && <Form submit="Approve exact allocation" busy={larder.busy} onSubmit={d => run('po.landed.approve', d, { chargeId: charge.id })}><Field label="Approval reason" name="reason" /></Form>}
+        {owner && charge.status === 'approved' && !charge.correctsId && !(po.landedCharges ?? []).some((c: any) => c.status === 'approved' && c.correctsId === charge.id) && (
+          <details><summary>Reverse approved charge</summary>
+            <Form submit="Post full reversal" busy={larder.busy} note="Posts the exact opposite of the recorded allocation in the current month." onSubmit={async d => run('po.landed.reverse', d, {
+              chargeId: charge.id, reference: text(d, 'reference'), evidence: await proof(d),
+            })}>
+              <Field label="Reversal reference" name="reference" /><DecisionFields />
+            </Form>
+          </details>
+        )}
       </section>)}
     </Card>
     <Card title="Supplier invoices">

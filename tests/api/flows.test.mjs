@@ -2354,6 +2354,8 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   let shipment = await h.command('shipment.pick', { orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: p.location.id, quantity: '1' }] })
   shipment = await h.command('shipment.pack', { shipmentId: shipment.id, version: shipment.version, packages: 1 })
   await h.command('shipment.ship', { shipmentId: shipment.id, version: shipment.version, carrier: 'Courier' })
+  const secondShelf = await h.command('location.save', { name: 'Destination shelf' })
+  await warehouse.run('transit.dispatch', { itemId: finished.id, fromLocationId: p.location.id, toLocationId: secondShelf.id, quantity: '1', reason: 'Still owned while in transit' })
 
   const report = month => costReport(h, 'periods', '?month=' + month, accounts.cookie)
   assert.ok((await report('2026-10')).blockers.some(b => b.includes('ended')))
@@ -2401,6 +2403,7 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   assert.ok(lateBatch.lines.every(l => l.corrects?.lineId === receiptLine.id && l.correctsCostingMonth === '2026-10' && l.date === '2026-11-02'))
 
   const reverse = { chargeId: charge.id, reference: 'November freight credit', evidence: evidence() }
+  await accounts.run('po.landed.reverse', {}, { error: 'FORBIDDEN' })
   await accounts.run('po.landed.reverse', { ...reverse, poId: po.id, version: po.version, reason: 'Reverse invoice' }, { error: 'FORBIDDEN' })
   await p.run('po.landed.reverse', reverse)
   await p.run('po.landed.reverse', { ...reverse, reference: 'Duplicate reversal' }, { error: 'STATE' })
@@ -2414,6 +2417,12 @@ test('COST-005 accounts locks reconciled inventory, WIP and COGS and hands off l
   await h.restart()
   assert.deepEqual(await report('2026-10'), closed)
   assert.deepEqual((await h.state()).movements, before.movements, 'Financial corrections do not change the stock ledger')
+  await warehouse.run('movement.reverse', { documentKind: 'shipments', documentId: shipment.id, reason: 'Correct an October shipment in November' })
+  const shipmentCorrection = await accounts.run('handoff.prepare', {})
+  assert.equal(shipmentCorrection.lines[0].corrects?.lineId, batch.lines.find(l => l.type.startsWith('Customer shipment')).id)
+  assert.equal(shipmentCorrection.lines[0].date, '2026-11-02')
+  assert.deepEqual((await report('2026-11')).accounts.map(a => a.amountCents), ['32.00', '8.00', '-5.00'])
+  assert.deepEqual(await report('2026-10'), closed)
   const archive = await (await h.request('/api/larder/archive')).json()
   assert.deepEqual(archive.records.costPeriods, [closed])
   for (const scope of [{ costsRestricted: true }, { locations: [p.location.id] }]) {

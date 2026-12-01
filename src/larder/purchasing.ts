@@ -201,6 +201,7 @@ function deliveryTargets(po: Row, lineId: unknown): any[] {
 // Financial records stay on their original PO and travel in the existing archive.
 // Decisions below prepare accountant handoffs; they never contact a provider.
 function purchaseAccounting(c: Context, type: string, p: any): Row {
+  if (type === 'po.landed.reverse') allow(c, [])
   if (c.actor.scope?.costs) fail('FORBIDDEN', 'This door requires unrestricted cost access.')
   const po = get(c.s, 'purchaseOrders', p.poId, 'purchase order')
   fresh(po, p.version)
@@ -360,7 +361,6 @@ function purchaseAccounting(c: Context, type: string, p: any): Row {
     return saved()
   }
   if (type === 'po.landed.reverse') {
-    allow(c, [])
     const original = charges.find((x: any) => x.id === p.chargeId && x.status === 'approved') ?? fail('NOT_FOUND', 'Choose an approved landed charge on this order.')
     if (original.correctsId || charges.some((x: any) => x.status === 'approved' && x.correctsId === original.id))
       fail('STATE', 'Only an original, uncorrected landed charge can be reversed in full.')

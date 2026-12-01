@@ -3,8 +3,9 @@ import { VarianceExplanations } from './variance-explanations'
 // Uses Larder's existing cards, forms and responsive table; monetary reports
 // stay behind their own live API permission check, never computed in a browser.
 import { useEffect, useRef, useState } from 'react'
-import { can, rows, type Rec } from './api'
+import { can, personName, rows, type Rec } from './api'
 import type { Larder } from './app'
+import type { Scope } from '../larder/scope'
 import { Card, Choose, Details, Empty, Field, Form, fileBase64, options, text, Table } from './controls'
 import { money } from './format'
 const shown = (v: any) => (v === null || v === undefined ? 'Unknown' : v === 'restricted' ? v : money(String(v)))
@@ -12,6 +13,7 @@ const reportNames: Record<string, string> = {
   margins: 'Order margins',
   variances: 'Job cost variances',
   performance: 'Production performance',
+  periods: 'Inventory period close',
 }
 const metricNames: Record<string, string> = {
   onTimeDelivery: 'On-time job delivery',
@@ -83,18 +85,7 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
           posted.
         </p>
       </header>
-      <nav aria-label="Cost reports">
-        <a href="#handoff">Handoff batches</a>
-        {Object.entries(reportNames).map(([id, name]) => (
-          <span key={id}>
-            {' '}
-            ·{' '}
-            <a href={`#handoff/${id}`} aria-current={report === id ? 'page' : undefined}>
-              {name}
-            </a>
-          </span>
-        ))}
-      </nav>
+      <CostReportNav report={report} />
       {!permitted ? (
         <Empty>Only accounts and authorized managers can open these reports.</Empty>
       ) : (
@@ -496,6 +487,169 @@ export function CostReports({ larder, report }: { larder: Larder; report: string
     </div>
   )
 }
+export function CostReportNav({ report }: { report?: string }) {
+  return (
+    <nav aria-label="Cost reports">
+      <a href="#handoff">Handoff batches</a>
+      {Object.entries(reportNames).map(([id, name]) => (
+        <span key={id}>
+          {' · '}
+          <a href={`#handoff/${id}`} aria-current={report === id ? 'page' : undefined}>{name}</a>
+        </span>
+      ))}
+    </nav>
+  )
+}
+
+const closeAccountLabels = { inventory: 'Inventory', wip: 'Work in progress', cogs: 'Cost of goods sold' }
+type PeriodAccount = keyof typeof closeAccountLabels
+type PeriodReport = {
+  month: string
+  status: 'review' | 'closed'
+  stateVersion: number
+  basis: string
+  blockers: string[]
+  closedAt?: string
+  closedBy?: string
+  reason?: string
+  finishedStockCost: string
+  materialWipCost: string
+  accounts: { account: PeriodAccount; amountCents: string; landedCost: string; ledgerAmount?: string; ledgerId?: string }[]
+  corrections: { poId: string; chargeId: string; reference: string; postedOn: string; amount: string; correctsChargeId: string }[]
+  handoff: {
+    batches: { handoffId: string; reference: string; lines: { lineId: string; matched: boolean }[] }[]
+  }
+}
+
+function previousMonth() {
+  const now = new Date()
+  now.setUTCDate(1)
+  now.setUTCMonth(now.getUTCMonth() - 1)
+  return now.toISOString().slice(0, 7)
+}
+
+export function InventoryClose({ larder }: { larder: Larder }) {
+  const s = larder.state!,
+    [selection, setSelection] = useState(() => ({ month: previousMonth() })),
+    [report, setReport] = useState<PeriodReport | null>(null),
+    [error, setError] = useState('')
+  const { month } = selection
+  const { scope } = s.actor as typeof s.actor & { scope?: Scope }
+  const permitted = can(s, ['manager', 'accounts']),
+    restricted = scope?.costs || Array.isArray(scope?.locations)
+  const closed = rows(s, 'costPeriods')
+
+  useEffect(() => {
+    if (!permitted || restricted) return
+    let active = true
+    fetch(`/api/larder/costing/periods?month=${encodeURIComponent(selection.month)}`, { cache: 'no-store' })
+      .then(async response => {
+        const data = await response.json() as PeriodReport | { error?: { message?: string }; restricted?: string }
+        if (!('status' in data)) throw Error(data.error?.message ?? 'Inventory costing is restricted.')
+        if (active) {
+          setError('')
+          setReport(data)
+        }
+      })
+      .catch(e => { if (active) setError(e.message) })
+    return () => { active = false }
+  }, [selection, permitted, restricted, s.version])
+
+  const selectMonth = (next: string) => {
+    setError('')
+    setReport(null)
+    setSelection({ month: next })
+  }
+  const current = report?.month === month ? report : null
+  const canClose = can(s, ['accounts']) && !scope?.removed.includes('costing.period.approve')
+  return (
+    <div className="page cost-reports">
+      <header className="page-head">
+        <p className="eyebrow">Handoff</p>
+        <h1>Inventory period close</h1>
+        <p className="meta">Match the month’s costing totals to your accountant’s recorded ledger balances, then lock the month.</p>
+      </header>
+      <CostReportNav report="periods" />
+      {!permitted ? <Empty>Only accounts and managers can open this report.</Empty> : restricted ? (
+        <p role="status">Inventory costing is restricted.</p>
+      ) : <>
+        <Card title="Costing month">
+          <Form submit="Review month" onSubmit={d => selectMonth(text(d, 'month'))}>
+            <Field label="Month (UTC)" name="month" type="month" key={month} defaultValue={month} />
+          </Form>
+          {closed.length > 0 && <ul>{[...closed].reverse().map(p => (
+            <li key={p.id}><button type="button" className="link" onClick={() => selectMonth(p.month)}>{p.month} closed</button></li>
+          ))}</ul>}
+        </Card>
+        {error ? <p role="alert">{error}</p> : !current ? <p role="status">Loading costing month…</p> : <>
+          <Card title={`${current.month} costing totals`}>
+            <p className="meta">{current.basis}</p>
+            {current.status === 'closed' && (
+              <p role="status">Closed on {current.closedAt?.slice(0, 10)} by {personName(s, current.closedBy)}. {current.reason}</p>
+            )}
+            <Table head={['Control account', 'Larder total', 'Landed costs included', 'Recorded ledger']}>
+              {current.accounts.map(a => <tr key={a.account}>
+                <td>{closeAccountLabels[a.account]}</td>
+                <td>{shown(a.amountCents)}</td>
+                <td>{shown(a.landedCost)}</td>
+                <td>{a.ledgerId ? <>{shown(a.ledgerAmount)}<small>{a.ledgerId}</small></> : 'Awaiting close'}</td>
+              </tr>)}
+            </Table>
+            <p>Finished stock {shown(current.finishedStockCost)} · Material WIP {shown(current.materialWipCost)}</p>
+          </Card>
+          <Card title="Accountant handoff evidence">
+            {current.handoff.batches.length ? <ul>{current.handoff.batches.map(batch => (
+              <li key={batch.handoffId}>
+                <a href={`#handoff/${batch.handoffId}`}>{batch.reference}</a>
+                {' · '}{batch.lines.filter(line => line.matched).length} of {batch.lines.length} lines matched
+              </li>
+            ))}</ul> : <Empty>No handoff lines for this review.</Empty>}
+            {current.blockers.length > 0 && (
+              <ul>{current.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>
+            )}
+          </Card>
+          {current.status === 'review' && current.blockers.length === 0 && canClose && (
+            <Card title="Record ledger balances and close">
+              <Form
+                key={month}
+                submit="Close costing month"
+                busy={larder.busy}
+                note="Use the control-account balances from your accountant. Closing locks all dates through the end of this month."
+                onSubmit={d => larder.run('costing.period.approve', {
+                  month,
+                  stateVersion: current.stateVersion,
+                  reason: text(d, 'reason'),
+                  ledger: Object.fromEntries(current.accounts.map(({ account }) => [account, {
+                    amount: text(d, `${account}.amount`),
+                    ledgerId: text(d, `${account}.ledgerId`),
+                  }])),
+                })}
+              >
+                {current.accounts.flatMap(({ account }) => [
+                  <Field key={`${account}.amount`} label={`${closeAccountLabels[account]} ledger USD`} name={`${account}.amount`} inputMode="decimal" />,
+                  <Field key={`${account}.ledgerId`} label={`${closeAccountLabels[account]} ledger reference`} name={`${account}.ledgerId`} />,
+                ])}
+                <Field label="Close reason" name="reason" />
+              </Form>
+            </Card>
+          )}
+          <Card title="Receipt cost corrections">
+            <p>Prepare late costs on the original <a href="#make/po">purchase order</a>. Approved charges and reversals appear in the month they are posted.</p>
+            {current.corrections.length > 0 && (
+              <Table head={['Charge', 'Posted', 'Amount']}>
+                {current.corrections.map(charge => <tr key={charge.chargeId}>
+                  <td><a href={`#make/po/${charge.poId}`}>{charge.reference}</a>{charge.correctsChargeId && <small>Correcting charge</small>}</td>
+                  <td>{charge.postedOn}</td><td>{shown(charge.amount)}</td>
+                </tr>)}
+              </Table>
+            )}
+          </Card>
+        </>}
+      </>}
+    </div>
+  )
+}
+
 function CostControls({ larder }: { larder: Larder }) {
   const s = larder.state!,
     jobs = rows(s, 'workOrders').filter((w) => w.status !== 'draft')

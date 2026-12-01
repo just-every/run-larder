@@ -717,6 +717,35 @@ Under ct’s 23 October approval, the owner alone applies policy, service-charge
 A physical production close alone preserves the existing weighted-average withdrawal basis. Only an explicitly approved actual valuation selects the produced lot’s actual rate; earlier withdrawals stay recorded and their financial correction is shown separately.
 
 
+## Inventory period close (COST-005)
+
+Owner, manager and accounts can read `GET /api/larder/costing/periods?month=YYYY-MM`.
+The review shows USD inventory, material WIP and shipment COGS net of returns
+and reversals. Inventory and WIP are closing balances. COGS is the month's
+activity. Landed-cost lines retain the stock, WIP or COGS destination recorded
+on approval. The review lists unbatched entries, unmatched handoff lines and
+unresolved material WIP evidence. Location- or cost-scoped readers see
+`restricted` for the company-wide review.
+
+Accounts or the owner uses `costing.period.approve {month,stateVersion,reason,ledger}`
+with the exact review's state version. `ledger` carries `inventory`, `wip` and
+`cogs`, each with the accountant's `{amount,ledgerId}`. All three totals must
+match to the USD cent, and every included handoff line must have a matched
+acknowledgement. Close applies only to an ended UTC month. The first close
+locks all dates through that month. Subsequent closes follow in month order.
+The saved review retains the control totals, ledger and handoff references and
+the person and reason for the lock. Backdated opening stock, locked time
+corrections and changes to locked handoff acknowledgements are refused.
+
+Use `po.landed.prepare` and the owner decision `po.landed.approve` for a late
+receipt charge. The approval date places the financial entry in the current
+period. Handoff lines link to the source receipt's batch and line and identify
+its closed costing month. The owner can use `po.landed.reverse
+{poId,version,chargeId,reference,reason,evidence}` to post the exact opposite of
+an uncorrected approved charge in the current period. The reversal handoff
+links to the charge's lines. Both decisions leave physical quantities and saved
+closes intact. Handoff ledger references are locally recorded evidence.
+
 ## Grouped nesting (CAP-008, partial)
 
 Use the existing command API. Owner, manager, planner and agent may prepare a

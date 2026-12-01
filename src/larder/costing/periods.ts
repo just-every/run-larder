@@ -8,8 +8,9 @@ import { valuedAmount } from './valuation'
 import { wipReport } from './wip'
 
 export const closeAccounts = ['inventory', 'wip', 'cogs'] as const
-const basis = 'USD. Inventory uses recorded weighted-average movements and approved output valuations. WIP uses recorded material allocations. COGS uses shipment costs net of returns and reversals. Approved landed costs are included as posted in each account.'
+const basis = 'USD. Inventory includes owned stock in transit and uses recorded weighted-average movements and approved output valuations. WIP uses recorded material allocations. COGS uses shipment costs net of returns and reversals. Approved landed costs are included as posted in each account.'
 const signed = (value: unknown) => decimal(value, 'USD amount', { signed: true })
+const controlCents = (amount: bigint) => cents(amount).replace(/^-0\.00$/, '0.00')
 
 function monthDates(value: unknown) {
   const from = date(typeof value === 'string' ? value + '-01' : '', 'costing month')
@@ -29,10 +30,10 @@ export function costPeriodReport(s: State, value: unknown, now: string) {
   return s.costPeriods.find(p => p.month === dates.month) ?? reviewPeriod(s, dates, now)
 }
 
-function reviewPeriod(s: State, { month, from, through, next }: ReturnType<typeof monthDates>, now: string) {
+function reviewPeriod(s: State, { month, from, through }: ReturnType<typeof monthDates>, now: string) {
   const last = s.costPeriods.at(-1)
   const blockers: string[] = []
-  if (next > now.slice(0, 10)) blockers.push('Wait until the month has ended (UTC).')
+  if (through >= now.slice(0, 10)) blockers.push('Wait until the month has ended (UTC).')
   if (last && month !== monthDates(last.month).next.slice(0, 7)) blockers.push('Review the month immediately after the last close.')
   const movements = s.movements.filter(m => m.createdAt.slice(0, 10) <= through)
   const asOf = { ...s, movements, costValuations: s.costValuations.filter(v => v.status === 'approved' && v.approvedAt.slice(0, 10) <= through) }
@@ -42,11 +43,13 @@ function reviewPeriod(s: State, { month, from, through, next }: ReturnType<typeo
   const movementSources = new Map(movements.map(m => [m.id, m]))
   const cogsMovementIds: string[] = []
   for (const m of movements) {
+    const source = m.reversesId ? movementSources.get(m.reversesId) : m
+    // An internal transfer changes custody, including while the stock is in transit.
+    if (source?.documentKind === 'transfers' && source.kind === 'transfer') continue
     const balance = balances.get(m.itemId) ?? { quantity: 0n, value: 0n }
     balance.quantity += m.quantity
     balance.value += valuedAmount(asOf, m)
     balances.set(m.itemId, balance)
-    const source = m.reversesId ? movementSources.get(m.reversesId) : m
     if (m.createdAt.slice(0, 10) >= from && ['shipments', 'returns'].includes(source?.documentKind ?? '')) {
       cogs -= times(m.quantity, m.unitCost)
       cogsMovementIds.push(m.id)
@@ -78,7 +81,7 @@ function reviewPeriod(s: State, { month, from, through, next }: ReturnType<typeo
   const totals = { inventory: inventory + landed.inventory, wip: signed(wip.totals.closingCost) + landed.wip, cogs: cogs + landed.cogs }
   return {
     month, from, through, basis, status: 'review', stateVersion: s.version, blockers,
-    accounts: closeAccounts.map(account => ({ account, amount: format(totals[account]), amountCents: cents(totals[account]), landedCost: format(landed[account]) })),
+    accounts: closeAccounts.map(account => ({ account, amount: format(totals[account]), amountCents: controlCents(totals[account]), landedCost: format(landed[account]) })),
     finishedStockCost: format(finished), materialWipCost: wip.totals.closingCost,
     cogsMovementIds, corrections, handoff,
   }

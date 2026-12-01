@@ -88,7 +88,7 @@ export function handoffCloseEvidence(s: State, after: string, through: string) {
   return { pending, unmatched: batches.reduce((n, batch) => n + batch.lines.filter((l: any) => !l.matched).length, 0), batches }
 }
 
-export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount', 'corrects_costing_month']
+export const handoffColumns = ['line', 'date', 'type', 'document', 'party', 'party_reference', 'sku', 'item', 'quantity', 'unit_amount', 'amount', 'corrects_batch', 'corrects_line', 'functional_currency', 'customer_currency', 'customer_amount', 'usd_per_customer_unit', 'customer_unit_amount']
 export function handoffCsv(h: Row) {
   const cell = (v: unknown) => {
     // Spreadsheet formula prefixes are neutralised; negative numbers stay numbers.
@@ -96,13 +96,16 @@ export function handoffCsv(h: Row) {
     if (/^[=+@\t\r]/.test(t) || /^-(?!\d)/.test(t)) t = "'" + t
     return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t
   }
-  return [handoffColumns.join(','), ...h.lines.map((l: any) => [l.id, l.date, l.type, l.document, l.party, l.partyReference, l.itemSku, l.itemName, l.quantity, l.unitAmount, l.amountCents, l.corrects?.reference ?? '', l.corrects?.lineId ?? '', 'USD', l.currency ?? '', l.customerAmount ?? '', l.usdRate ?? '', l.customerUnitAmount ?? '', l.correctsCostingMonth ?? ''].map(cell).join(','))].join('\r\n') + '\r\n'
+  return [handoffColumns.join(','), ...h.lines.map((l: any) => [l.id, l.date, l.type, l.document, l.party, l.partyReference, l.itemSku, l.itemName, l.quantity, l.unitAmount, l.amountCents, l.corrects?.reference ?? '', l.corrects?.lineId ?? '', 'USD', l.currency ?? '', l.customerAmount ?? '', l.usdRate ?? '', l.customerUnitAmount ?? ''].map(cell).join(','))].join('\r\n') + '\r\n'
 }
 
 function reconcile(h: Row) {
   const latest = new Map<string, any>()
   for (const a of h.acknowledgements) latest.set(a.lineId, a)
-  const lines = h.lines.map((l: any) => ({ lineId: l.id, expected: l.amountCents, ...(latest.get(l.id) ?? {}), state: !latest.has(l.id) ? 'waiting' : latest.get(l.id).amount === l.amountCents ? 'matched' : 'mismatch' }))
+  const lines = h.lines.map((l: any) => {
+    const expected = l.amountCents === '-0.00' ? '0.00' : l.amountCents, ack = latest.get(l.id)
+    return { lineId: l.id, expected, ...ack, state: !ack ? 'waiting' : ack.amount === expected ? 'matched' : 'mismatch' }
+  })
   const status = lines.some((l: any) => l.state === 'mismatch') ? 'mismatch' : lines.every((l: any) => l.state === 'matched') ? 'acknowledged' : lines.some((l: any) => l.state === 'matched') ? 'part acknowledged' : 'sent'
   return { lines, status }
 }
