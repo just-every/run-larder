@@ -180,6 +180,10 @@
       "sha256": "a0e27aeeac42d6102f4ff2bce40d8fb011c07e5cb28eff3c9d77e68df29e5dd6",
       "executable": false
     },
+    ".publish-check/reviewed.json": {
+      "sha256": "7ce7ea13b641ce29d504cec772608d824c393f7f34c978e689a620ff73c6bd27",
+      "executable": false
+    },
     "ACCEPTANCE.md": {
       "sha256": "cefb5c94c38640940d7fa845c8e879a93cdecf8b7d9267abf2239372cb172c48",
       "executable": false
@@ -5613,7 +5617,7 @@
       "executable": false
     },
     "tests/api/supply-changes.test.mjs": {
-      "sha256": "1a451da3d58976398acb8bd1f5324528732c5c594bfb4f641e14f3b53ea49881",
+      "sha256": "1066f819dd6b06f208577c5e224e13dbd490047d849f5d46109d716444736e8f",
       "executable": false
     },
     "tests/api/trace-proof.mjs": {

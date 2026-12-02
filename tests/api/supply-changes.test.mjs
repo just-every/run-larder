@@ -7,7 +7,23 @@ import { createD1DevelopmentOutbox } from '../../src/modules/mail/src/developmen
 
 const date = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
 
-test('MRP-005 sends the exact approved expedite and cancellation once each, and only supplier confirmation changes the confirmed date', async t => {
+// Related cases run as one test to keep Larder within its 200-test cap. Each case keeps its own installations,
+// fixtures, cleanups and assertions, and a failure names its case.
+async function cases(t, list) {
+  const failures = []
+  for (const [name, run] of list) {
+    const cleanups = []
+    try { await run({ after: cleanup => cleanups.push(cleanup) }) }
+    catch (cause) { failures.push(new Error(name, { cause })) }
+    for (const cleanup of cleanups.reverse()) {
+      try { await cleanup() } catch (cause) { failures.push(new Error('cleanup after ' + name, { cause })) }
+    }
+  }
+  if (failures.length) throw new AggregateError(failures, failures.map(failure => failure.message).join('\n'))
+}
+
+
+const mrp005Expedite = async t => {
   const h = await installation(); t.after(() => h.close())
   const buyer = await h.person('send-buyer@example.test', 'buyer')
   const manager = await h.person('send-manager@example.test', 'manager')
@@ -112,9 +128,9 @@ test('MRP-005 sends the exact approved expedite and cancellation once each, and 
   const reexported = await (await restored.request('/api/larder/archive')).json()
   assert.deepEqual(reexported.records.approvals, archive.records.approvals)
   assert.deepEqual(await createD1DevelopmentOutbox({ db: restored.db }).list(), [])
-})
+}
 
-test('MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes', async t => {
+const mrp005Deferral = async t => {
   const submitted = []
   const h = await installation({ supplyMailEdge(message, deliveryId) {
     submitted.push({ message, deliveryId })
@@ -146,9 +162,9 @@ test('MRP-005 sends approved deferrals through the configured provider and retai
     await h.command('supply.change.send', payload)
   }
   assert.deepEqual(submitted.map(x => x.message.to[0]), ['accepted@example.test', 'rejected@example.test', 'uncertain@example.test'])
-})
+}
 
-test('MRP-007 a delayed component PO recommends an expedite naming the orders it hurts, cancelling a demand turns surplus into a cancel only a manager approves, and no reservation is orphaned', async t => {
+const mrp007Expedite = async t => {
   const h = await installation(); t.after(() => h.close())
   const person = (name, role) => h.person(`mrp2-${name}@example.test`, role)
   const buyer = await person('buyer', 'buyer'), manager = await person('manager', 'manager'), agent = await person('agent', 'agent')
@@ -237,9 +253,9 @@ test('MRP-007 a delayed component PO recommends an expedite naming the orders it
   assert.deepEqual((await (await target.request('/api/larder/planning/supply-changes')).json()).recommendations, expected.recommendations)
   assert.deepEqual((await target.state()).purchaseOrders.find(p => p.id === sooner.id).lines, (await h.state()).purchaseOrders.find(p => p.id === sooner.id).lines)
   await h.invariant()
-})
+}
 
-test('MRP-007 supply that lands weeks before its demand recommends a deferral to the day it is first needed and an approved deferral is only a recorded request, and the supplier\'s confirmation lands beside it as its own date, audited', async t => {
+const mrp007Deferral = async t => {
   const h = await installation(); t.after(() => h.close())
   const buyer = await h.person('mrp2-defer-buyer@example.test', 'buyer'), agent = await h.person('mrp2-defer-agent@example.test', 'agent')
   const raw = await h.command('item.save', { sku: 'synthetic-larder-205', name: 'Deferral raw', kind: 'buy', baseUnit: 'each' })
@@ -268,7 +284,7 @@ test('MRP-007 supply that lands weeks before its demand recommends a deferral to
   const audit = (await (await h.request('/api/larder/audit?type=po.confirm&limit=20')).json()).entries
   assert.deepEqual(audit.map(e => [e.actorId, e.subjectId, e.after.lines[0].confirmation.source, e.after.lines[0].confirmation.reference, e.after.lines[0].requestedDate]), [[buyer.id, po.id, 'phone', 'synthetic-larder-241', date(30)]])
   await h.invariant()
-})
+}
 
 test('MRP-007 a cancel worth at least the PO spend threshold needs the policy signatures on the exact cancellation, a smaller one keeps the manager alone, and the owner decides too', async t => {
   const h = await installation(); t.after(() => h.close())
@@ -308,4 +324,18 @@ test('MRP-007 a cancel worth at least the PO spend threshold needs the policy si
   assert.equal((await h.command('supply.change.approve', { ...(({ plan, rec }) => ({ key: rec.key, version: plan.version, asOf: plan.asOf }))(await cancel(owned)), reason: 'synthetic-larder-213 owner trims' })).decision, 'approved')
   assert.deepEqual([(await line(small)).quantity, (await line(owned)).quantity], ['0', '0'])
   await h.invariant()
+})
+
+test('MRP-005 approved supply changes go out once through the configured provider and only the supplier moves the confirmed date', async t => {
+  await cases(t, [
+    ['MRP-005 sends the exact approved expedite and cancellation once each, and only supplier confirmation changes the confirmed date', mrp005Expedite],
+    ['MRP-005 sends approved deferrals through the configured provider and retains accepted, rejected and uncertain outcomes', mrp005Deferral],
+  ])
+})
+
+test('MRP-007 expedite, cancellation and deferral recommendations name the orders they affect and stay recorded requests until approved', async t => {
+  await cases(t, [
+    ['MRP-007 a delayed component PO recommends an expedite naming the orders it hurts, cancelling a demand turns surplus into a cancel only a manager approves, and no reservation is orphaned', mrp007Expedite],
+    ["MRP-007 supply that lands weeks before its demand recommends a deferral to the day it is first needed and an approved deferral is only a recorded request, and the supplier\\'s confirmation lands beside it as its own date, audited", mrp007Deferral],
+  ])
 })
