@@ -20,11 +20,13 @@ export async function companyHome(request: Request, company: CompanyProfile, sig
   const offers = company.offers.map(offer => '<li><strong>' + escape(offer.name) + '</strong>'
     + (offer.description ? '<br>' + escape(offer.description) : '') + '</li>').join('')
   const emailAddress = encodeURIComponent(company.email).replace('%40', '@')
-  const phone = company.phone.replace(/[^+\d]/g, '')
+  const phoneParts = /^(\+?[\d(). -]+?)(?:\s*(?:ext\.?|x|#)\s*(\d+))?$/i.exec(company.phone)
+  const phone = phoneParts?.[1].replace(/[(). -]/g, '') ?? ''
+  const extension = phoneParts?.[2] ? `;ext=${phoneParts[2]}` : ''
   const contact = [
     company.email && `<li><a href="mailto:${emailAddress}?subject=Quote%20enquiry">Email for a quote</a> · ${escape(company.email)}</li>`,
     company.phone && (/^\+?\d{7,15}$/.test(phone)
-      ? `<li><a href="tel:${phone}">${escape(company.phone)}</a></li>` : `<li>${escape(company.phone)}</li>`),
+      ? `<li><a href="tel:${phone}${extension}">${escape(company.phone)}</a></li>` : `<li>${escape(company.phone)}</li>`),
     company.website && `<li><a href="${escape(company.website)}">Visit our website</a></li>`,
   ].filter(Boolean).join('')
   const hours = company.hours.map(({ day, ranges }) =>

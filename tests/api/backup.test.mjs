@@ -23,6 +23,15 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 test('LARDER-020 an installation backup restores into a reset installation', async t => {
   const h = await installation({ publicCommands: true, now: '2026-10-29T12:00:00.000Z' }); t.after(() => h.close())
+  const companyProfile = {
+    name: 'Workshop Co', about: 'Made to order', offers: [{ name: 'Serving board', description: '' }],
+    email: 'orders@example.test', phone: '', website: '', timeZone: 'America/New_York', hours: [],
+  }
+  await h.db.batch([
+    h.db.prepare("INSERT INTO larder_company_profile VALUES (1, ?, 'rer setup', ?)").bind(JSON.stringify(companyProfile), '2026-10-29T12:00:00.000Z'),
+    h.db.prepare('CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)'),
+    h.db.prepare("INSERT INTO rer_first_run VALUES ('fixture', '2026-10-29T12:00:00.000Z')"),
+  ])
   const w = await workshop(h)
   await h.command('transfer.create', { itemId: w.timber.id, fromLocationId: w.loc.id, toLocationId: w.store.id, quantity: '2', reason: 'Dispatch stock' })
   const q = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-10-28', lines: [{ itemId: w.board.id, quantity: '2', unitPrice: '89' }] })
@@ -115,6 +124,9 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   const file = join(h.commandRoot, 'exports/installation.rer'), bytes = await readFile(file)
   // Change an archived physical quantity while retaining the original checksum.
   const damaged = bytes.toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line))
+  const exportedTables = damaged.find(record => record.kind === 'manifest').tables
+  assert.equal(exportedTables.find(table => table.name === 'larder_company_profile').count, 1)
+  assert.equal(exportedTables.some(table => table.name === 'rer_first_run'), false)
   const movement = damaged.flatMap(record => record.items ?? []).find(item => item.table === 'larder_movements')
   assert.ok(movement, 'Export contains the persisted stock ledger')
   movement.row.quantity += 1000000
@@ -150,6 +162,7 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   assert.equal((await h.request('/api/larder/state')).status, 401, 'Old sessions are not restored')
   await h.signInOwner()
   const after = await h.invariant(), restored = await businessArchive(h)
+  assert.deepEqual(after.companyProfile, companyProfile)
   assert.deepEqual(restored, archive, 'All persisted collections, commands, links and attachment digests round trip')
   assert.deepEqual(await journal(h), eventJournal, 'Public installation backup preserves journal identities and cursors without re-emission')
   assert.equal(h.outboundCount(), outboundBeforeBackup + 1, 'Only the explicit fresh sign-in requested mail; restore has no provider effect')

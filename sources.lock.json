@@ -201,7 +201,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "39ddd5eed1cb41ad054ea45ddcdf98c7b28de74ec4bbfb7cfd5c17fe47e85840",
+      "sha256": "c93de1cf2ac23cfd6198a58e71d4e1e25afb784577fcf8f5b193dfe624364dfc",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -353,7 +353,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "98f62a30c86295ed9a443af5eb25f73464cf967d1282d00007fe2803c32714f1",
+      "sha256": "6b92ae1b76173c1a821a6a063d37610293980b7771eb8dc407f4acee79f1dd02",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -733,7 +733,7 @@
       "executable": false
     },
     "README.md": {
-      "sha256": "34f44a9474a4bcd63610d172e7f598c8120cecf1b5fb0b3ab7f6d96c3319bff6",
+      "sha256": "9aaa77058230f52cd0bb8ee54ed35ebff9ec9d8e98288a1027922ef2dc01142f",
       "executable": false
     },
     "release-history/0.1.0.json": {
@@ -1761,11 +1761,11 @@
       "executable": false
     },
     "src/company-home.ts": {
-      "sha256": "61e39003fa05413794d05ead45614c99c553455dbeaf5cf82c18029125909fba",
+      "sha256": "0e88469f32e5f7c6aa382904a58a3b72b5e855d20d63a56a78852f99b00fdd33",
       "executable": false
     },
     "src/company-profile.server.ts": {
-      "sha256": "7b7dd27c690e9e92a5b7e280ac6d43b56085ddd9d85affd50b2c234013c39a57",
+      "sha256": "f3b0bea58761a2823806ec75b6b77e03db4e35295bbafc68fc23fd5445e76cc9",
       "executable": false
     },
     "src/demo.ts": {
@@ -5225,7 +5225,7 @@
       "executable": false
     },
     "tests/api/backup.test.mjs": {
-      "sha256": "c3d522507114441d6e6df7e44228db035980f4b083818df6ae1c55361e29b7c4",
+      "sha256": "6107ab08890648c85299f2407237c656060a2903d72268fcff9eaf2a72acfa14",
       "executable": false
     },
     "tests/api/bom-bulk.test.mjs": {
@@ -5245,7 +5245,7 @@
       "executable": false
     },
     "tests/api/company-profile.test.mjs": {
-      "sha256": "07bb4ebc5ed325be962025cbaa9f36a1b3e38796428add177cb0546f6c8ae4a0",
+      "sha256": "f8e938132abfc76adfda3ef5a9954f728cf0363b6b9bf5bc3382b56007ad85b5",
       "executable": false
     },
     "tests/api/counts.test.mjs": {
@@ -5525,7 +5525,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "661ca826cdc2ca96e8f8960e999ede7cca15614a38b4d24b41ed753583937ee1",
+      "sha256": "39eb4d0f86f367a30ad345e6cc248798a5165fc0540e566a989f3ab60580c6a0",
       "executable": false
     },
     "tsconfig.json": {

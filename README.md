@@ -98,8 +98,8 @@ Today and handle enquiries in Orders.
 The first installation profile records its source and timestamp. A retry or
 changed setup answers preserve the stored profile. The first owner still has
 to claim the installation and sign in. With a company profile, their first
-sign-in goes straight to the workspace. Setup without company answers keeps
-the Lobby and owner confirmation. Demos use their own seed data.
+sign-in goes straight to the workspace. An installation with only branding
+details keeps the Lobby and owner confirmation. Demos use their own seed data.
 
 The contact page publishes only the specified public fields. Offer names and
 descriptions provide context for quote enquiries. Staff enter verified items,

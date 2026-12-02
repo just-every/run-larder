@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { installation } from './harness.mjs'
 
-test('company setup publishes only the quote profile, opens the workspace and preserves the first write', async t => {
+const firstRun = (async () => {
   const { outputFiles } = await build({
     stdin: { contents: `
       export { withFirstRun } from '@runeditrun/rer/modules/first-run'
@@ -12,14 +12,32 @@ test('company setup publishes only the quote profile, opens the workspace and pr
     `, resolveDir: process.cwd() },
     bundle: true, write: false, format: 'esm', target: 'node22',
   })
-  const { withFirstRun, applyCompanyProfile, companyHome } =
-    await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+})()
+
+test('branding alone leaves first-run confirmation and later quote setup available', async t => {
+  const { withFirstRun, applyCompanyProfile } = await firstRun
+  const app = await installation()
+  t.after(() => app.close())
+  const request = new Request(app.origin)
+  const run = content => withFirstRun({ fetch: () => new Response('ready') }, { content, apply: applyCompanyProfile })
+    .fetch(request, { DB: app.db })
+  await run({ name: 'Juniper Jig Works', locale: 'en-US', currency: 'USD', timeZone: 'America/New_York' })
+  assert.equal((await app.state()).companyProfile, null)
+  assert.equal((await app.request('/setup')).status, 200)
+  await run({ name: 'Juniper Jig Works', email: 'orders@example.test', offers: [{ name: 'Assembly jig' }] })
+  assert.equal((await app.state()).companyProfile.email, 'orders@example.test')
+  assert.equal((await app.request('/setup')).headers.get('location'), '/app')
+})
+
+test('company setup publishes only the quote profile, opens the workspace and preserves the first write', async t => {
+  const { withFirstRun, applyCompanyProfile, companyHome } = await firstRun
   const app = await installation()
   t.after(() => app.close())
 
   const content = {
     name: 'Juniper Jig Works', about: 'Jigs for <oak> and maple.',
-    email: 'orders@example.test', website: 'https://workshop.example.test',
+    email: 'orders@example.test', phone: '+1 (212) 555-0123 ext. 24', website: 'https://workshop.example.test',
     address: 'Private address', people: [{ name: 'Private employee' }],
     offers: [{ name: 'Assembly jig', description: 'Bench fixture', sku: 'PRIVATE-SKU', price: 85 }],
     hours: { mon: ['09:00-16:00'], sun: [] }, timeZone: 'America/New_York',
@@ -58,6 +76,7 @@ test('company setup publishes only the quote profile, opens the workspace and pr
   const html = await page.text()
   assert.match(html, /Jigs for &lt;oak&gt; and maple/)
   assert.match(html, /mailto:orders@example\.test\?subject=Quote%20enquiry/)
+  assert.match(html, /href="tel:\+12125550123;ext=24"/)
   assert.match(html, /<dt>Monday<\/dt><dd>09:00-16:00<\/dd>/)
   assert.match(html, /<dt>Sunday<\/dt><dd>Closed<\/dd>/)
   assert.doesNotMatch(html, /Private address|Private employee|PRIVATE-SKU/)

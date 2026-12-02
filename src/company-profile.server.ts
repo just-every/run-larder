@@ -44,6 +44,9 @@ export async function applyCompanyProfile({ DB }: Bindings, content: FirstRunCon
     phone: text(content.phone, 40),
     website: publicWebsite(content.website),
   }
+  if (!profile.about && !profile.offers.length && !profile.hours.length
+    && !profile.email && !profile.phone && !profile.website) return
+
   // The installer owns this record, with no operational command or owner signature.
   // Another isolate, a retry or later answers must leave the saved profile alone.
   await DB.prepare(
