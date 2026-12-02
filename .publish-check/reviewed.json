@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "findings": [
+    {
+      "rule": "secret.assignment",
+      "path": "base-copies.json",
+      "blob": "e581d7dfaac950d7feb70db2d2b25d2af5a970db",
+      "reason": "Base copy manifest: each value is the SHA-256 of a copied Base file (names such as credentials.ts or keys.json); gitleaks hex-api-key reads the digests as keys. Not a credential.",
+      "reviewer": "sd-cw-int-1r2-2 (Opus builder)",
+      "date": "2026-12-02"
+    }
+  ]
+}
