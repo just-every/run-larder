@@ -28,8 +28,8 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   return <div className="page">
     <header className="page-head"><p className="eyebrow">Orders</p><h1>Sales orders</h1></header>
     <WavePicking larder={larder} />
-    <Card title="Open and recent orders">{statuses.controls}{list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or move open orders in from Odoo.'}</Empty> :
-      <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Value']} numeric={[5]}>{list.map(o => <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.sourceReference && <small>Odoo {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td><td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>)}</Table>}
+    <Card title="Open and recent orders">{statuses.controls}{list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or move open orders in from Katana or Odoo.'}</Empty> :
+      <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Value']} numeric={[5]}>{list.map(o => <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{o.sourceReference && <small>{o.sourceId?.startsWith('katana:') ? 'Katana' : 'Odoo'} {o.sourceReference}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td><td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>)}</Table>}
     </Card>
     {can(s, ['manager', 'sales']) && <Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
       <Choose label="Customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), r => r.name)} />
@@ -78,9 +78,11 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
   return <div className="page workspace">
     <header className="page-head"><p className="eyebrow"><a href="#orders">Orders</a></p><h1>{order.reference}</h1>
       <p className="subtitle"><span className="customer">{partyName(s, order.customerId)}</span><Chip tone={statusTone(order.status)}>{words(order.status)}</Chip></p>
-      <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · Odoo ${order.sourceReference}`}</p></header>
+      <p className="meta">Promised {day(order.promiseDate)} · {order.lines.length} {order.lines.length === 1 ? 'item' : 'items'} · {qty(units)} {units === '1' ? 'unit' : 'units'}{order.customerReference && ` · Their ref ${order.customerReference}`}{order.sourceReference && ` · ${order.sourceId?.startsWith('katana:') ? 'Katana' : 'Odoo'} ${order.sourceReference}`}</p></header>
     <div className="workspace-grid">
       <Card title="Order lines" className="lines-card">
+        {order.katanaDueAt && <p className="meta">Katana promise time <time dateTime={order.katanaDueAt}>{order.katanaDueAt}</time></p>}
+        {order.katanaDueAt && order.note && <details><summary>Katana order notes</summary><p>{order.note}</p></details>}
         {order.currency && order.currency !== 'USD' && <>
           <p>{commercialValue(s, order)} · Recorded rate {order.usdRate} USD per {order.currency} on {day(order.rateDate)}</p>
           <p>Net shipped: {order.currency} {money(s.salesMoney?.[order.id]?.netAmount).replace('$', '')} · USD {money(s.salesMoney?.[order.id]?.netUsdAmount).replace('$', '')}</p>

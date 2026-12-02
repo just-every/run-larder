@@ -152,3 +152,29 @@ restore. Re-export and compare the receipt, quantities, dates, currencies,
 monetary totals and file digests before routing business traffic. Current record
 shapes without a built-in legacy amount definition require explicit field
 classifications; an omitted or ambiguous classification blocks preparation.
+
+## Moving in from Katana
+
+Use the unchanged JSON response bodies from [Katana REST API v1](https://developer.katanamrp.com/reference/api-introduction). This adapter uses saved files and makes no calls to Katana. Export read-only with all pages and the filters appropriate to your cutover. Check the [pagination headers](https://developer.katanamrp.com/reference/api-pagination) at capture time. A response body alone cannot prove the last page was fetched. Include archived product/material records and, for endpoints that expose them, soft-deleted rows using [Katana's filtering rules](https://developer.katanamrp.com/reference/api-filtering). Name files after their endpoints, for example `customers.json` followed by `customers.page-2.json`. Keep each page as `{"data":[...]}`; the shop-floor `operators` endpoint can also return an array. Larder accepts up to 64 files and 512 KiB total in one move-in.
+
+| Capture | Destination and behavior |
+| --- | --- |
+| `products`, `materials`, `variants` | Native items by variant ID, with parent identity, SKU, name, stock unit, purchase conversion, configuration selections, list price, category, notes and archived status. Variants can be embedded or in their own files. Each parent counts as carried when at least one variant has a native item. |
+| `customers`, `suppliers`, `locations` | Native business contacts and locations. Contact name, email, phone and comment are accessible in Items, contacts and locations. Soft-deleted entries and conflicting names or IDs have individual exceptions. |
+| `bom_rows`, `product_operation_rows` | Recipe rows and exact sequential, uncosted setup/process operations form one current native BOM revision per variant. Each source row keeps a receipt link to that revision. |
+| `inventory`, `batch_stocks` | Dated opening positions at the source's USD average cost, with batch codes and expiry days. The opening checks input quantity and stated value. Batch quantities must reconcile to the parent position. Positions already in Larder, positions with aggregate commitments, and mixes of usable and unusable stock need further evidence. |
+| `sales_orders`, `sales_order_rows`, `sales_order_fulfillments` | Confirmed and partly delivered USD orders retain native open and shipped quantities. Delivered fulfillments on a carried order are source history with original timestamps and tracking references. Historical shipment quantities create no new dispatch or stock movement. |
+| `purchase_orders`, `purchase_order_rows` | Regular USD orders in draft, open or partly received state, with portable quantities and prices normalized to stock UOM. A received source row contributes to the order's received quantity without creating a new receipt. |
+| `users`, `operators` | The active `users` list supplies names and sign-in addresses. The owner selects a native role for each new identity or `keep` for an existing active email. The separate shop-floor operators list has no transferable sign-in address, so each supplied row is reported. |
+
+Every capture has a receipt with input, carried and excluded counts per entity, including embedded variants and order lines. The receipt names every excluded row by source ID, file, array position and reason. A mapping note identifies fields that remain in the original bytes, including provider tracking URLs. Originals and their SHA-256 digests are retained in the import journal and business archive. Larder never fetches these links, executes descriptions, sends notifications, creates invite links or replays accounting or logistics actions during import.
+
+Current limits include downloaded Katana CSV/XLSX, closed orders, tax and discount mapping, foreign-currency orders, serialized stock, detailed bin allocation, open picks, and manufacturing jobs with their pinned work, reservations and WIP. A passed preview covers the records shown in its receipt. The separate Cutover screen still covers Odoo valuation rehearsals.
+
+### Agent command
+
+Open **More → Move in** or send `import.katana.preview` through the [native command API](API.md) as an unscoped owner, manager or native agent. Supply `label`, `sourceCurrency: "USD"` (the Katana factory base currency), `files: [{name, content}]`, `opening: {countedOn, countedBy}` when carrying stock, and `roles: {"301":"keep","302":"sales"}` for explicit user access decisions. Capture roles are company decisions. The Katana user list does not contain a portable Larder role. Preview stages a review and changes no live records.
+
+Review the counts, exclusions and source-only notes. Send `import.commit` with the preview's `importId`, `version`, `acceptRejected` row count and `acceptNotes` note count. Only the installation owner can commit a batch with the `users` endpoint. New people are active immediately using Larder's normal sign-in, with no re-invitation or re-confirmation step. Existing identities keep their existing authority. Take an installation checkpoint before importing people. A domain-only batch can use the normal dependency-checked undo. Reversing a batch that activated people requires the prior installation checkpoint.
+
+Repeat preview with the same files and options to read the existing receipt. Repeating commit also returns the recorded result. Distinct captures report source IDs already carried instead of publishing a second copy. Download the receipt via `GET /api/larder/imports/<id>.json`. Saved files in `fixtures/katana/` are synthetic responses based on the public documentation.

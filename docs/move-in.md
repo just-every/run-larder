@@ -53,3 +53,6 @@ files with digests. They never post stock, create live shipments, or send anythi
 From **More → Business archive**, download JSON for restore or its lossless CSV
 companion. Restore into an empty installation preserves history/files without
 reconnecting providers or replaying their actions.
+
+
+Larder can also move in saved Katana API v1 JSON responses through **More → Move in** or the native command API. Preview lists counts per entity and each excluded source ID. The owner reviews team roles before the import activates identities. The move sends no invitations or notifications. See the repository’s [Katana capture and command guide](https://github.com/just-every/run-larder/blob/main/MOVE-IN.md#moving-in-from-katana).

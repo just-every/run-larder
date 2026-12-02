@@ -1,0 +1,956 @@
+{
+  "data": [
+    {
+      "id": 601,
+      "name": "Planche Érable",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "For the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\n",
+      "variants": [
+        {
+          "id": 6011,
+          "sku": "BOARD-601-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 601,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6012,
+          "sku": "BOARD-601-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 601,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 602,
+      "name": "Tableware 602",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6021,
+          "sku": "BOARD-602-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 602,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6022,
+          "sku": "board-601-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 602,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 603,
+      "name": "Tableware 603",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6031,
+          "sku": "BOARD-603-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 603,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6032,
+          "sku": "BOARD-603-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 603,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 604,
+      "name": "Tableware 604",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6041,
+          "sku": "BOARD-604-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 604,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6042,
+          "sku": "BOARD-604-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 604,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 605,
+      "name": "Tableware 605",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6051,
+          "sku": "BOARD-605-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 605,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6052,
+          "sku": "BOARD-605-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 605,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 606,
+      "name": "Tableware 606",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6061,
+          "sku": "BOARD-606-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 606,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6062,
+          "sku": "BOARD-606-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 606,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 607,
+      "name": "Tableware 607",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6071,
+          "sku": "BOARD-607-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 607,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6072,
+          "sku": "BOARD-607-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 607,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 608,
+      "name": "Tableware 608",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6081,
+          "sku": "BOARD-608-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 608,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6082,
+          "sku": "BOARD-608-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 608,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 609,
+      "name": "Tableware 609",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6091,
+          "sku": "BOARD-609-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 609,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6092,
+          "sku": "BOARD-609-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 609,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 610,
+      "name": "Tableware 610",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6101,
+          "sku": "BOARD-610-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 610,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6102,
+          "sku": "BOARD-610-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 610,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 611,
+      "name": "Tableware 611",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6111,
+          "sku": "BOARD-611-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 611,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6112,
+          "sku": "BOARD-611-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 611,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 612,
+      "name": "Tableware 612",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6121,
+          "sku": "BOARD-612-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 612,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6122,
+          "sku": "BOARD-612-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 612,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 613,
+      "name": "Tableware 613",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6131,
+          "sku": "BOARD-613-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 613,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6132,
+          "sku": "BOARD-613-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 613,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 614,
+      "name": "Tableware 614",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6141,
+          "sku": "BOARD-614-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 614,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6142,
+          "sku": "BOARD-614-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 614,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 615,
+      "name": "Tableware 615",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6151,
+          "sku": "BOARD-615-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 615,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6152,
+          "sku": "BOARD-615-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 615,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 616,
+      "name": "Tableware 616",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": null,
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6161,
+          "sku": "BOARD-616-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 616,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6162,
+          "sku": "BOARD-616-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 616,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 617,
+      "name": "Tableware 617",
+      "uom": "pcs",
+      "category_name": "Serveware",
+      "is_producible": true,
+      "is_sellable": true,
+      "is_purchasable": false,
+      "is_auto_assembly": false,
+      "type": "product",
+      "batch_tracked": false,
+      "serial_tracked": false,
+      "operations_in_sequence": true,
+      "archived_at": "2026-10-17T10:41:21.142Z",
+      "additional_info": "",
+      "variants": [
+        {
+          "id": 6171,
+          "sku": "BOARD-617-1",
+          "sales_price": 50.5,
+          "purchase_price": null,
+          "product_id": 617,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Hêtre"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        },
+        {
+          "id": 6172,
+          "sku": "BOARD-617-2",
+          "sales_price": 51.5,
+          "purchase_price": null,
+          "product_id": 617,
+          "material_id": null,
+          "config_attributes": [
+            {
+              "config_name": "Finish",
+              "config_value": "Černý"
+            }
+          ],
+          "type": "product",
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z",
+          "deleted_at": null
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    }
+  ]
+}

@@ -32,7 +32,8 @@ export function SourceHistory({ larder }: { larder: Larder }) {
         <h3>{r.reference} <Chip>Source history</Chip></h3>
         <dl className="facts"><div><dt>Source / kind</dt><dd>{r.source} / {r.kind}</dd></div><div><dt>Original ID / status</dt><dd>{r.originalId} / {r.sourceStatus}</dd></div><div><dt>Original time</dt><dd>{r.occurredAt}</dd></div><div><dt>Original amount</dt><dd>{r.currency} {r.amount ?? 'Not recorded'}</dd></div><div><dt>Quantity</dt><dd>{r.quantity ?? 'Not recorded'} {r.unit}</dd></div></dl>
         <p>{r.summary}</p><p>References: {r.references.join(', ') || 'None'}</p>
-        <ul>{[r.original, ...r.attachments].map((f: any) => <li key={f.id}><a href={`/api/larder/attachments/${f.id}`}>{f.name}</a> · <span className="mono">{f.sha256}</span></li>)}</ul>
+        {r.original || r.attachments.length ? <ul>{[...(r.original ? [r.original] : []), ...r.attachments].map((f: any) => <li key={f.id}><a href={`/api/larder/attachments/${f.id}`}>{f.name}</a> · <span className="mono">{f.sha256}</span></li>)}</ul>
+          : r.captureFile && <p>Original capture: {r.captureFile}{can(s, ['manager', 'agent']) && <> · <a href={`/api/larder/imports/${r.importId}.json`}>Move-in receipt</a></>}</p>}
       </article>)}
     </Card>
   </>

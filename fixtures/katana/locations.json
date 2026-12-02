@@ -1,0 +1,25 @@
+{
+  "data": [
+    {
+      "id": 501,
+      "name": "Mōri Workshop",
+      "legal_name": "Mōri Workshop LLC",
+      "is_primary": true,
+      "sales_allowed": true,
+      "manufacturing_allowed": true,
+      "purchase_allowed": true,
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 502,
+      "name": "East Annex",
+      "is_primary": false,
+      "sales_allowed": true,
+      "manufacturing_allowed": false,
+      "purchase_allowed": true,
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    }
+  ]
+}

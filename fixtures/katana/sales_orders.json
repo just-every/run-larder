@@ -1,0 +1,1057 @@
+{
+  "data": [
+    {
+      "id": 901,
+      "customer_id": 101,
+      "order_no": "SO-901",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "PARTIALLY_DELIVERED",
+      "currency": "USD",
+      "additional_info": "For the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\nFor the fêtes display, wrap each pièce separately. 東京 — finish “satin”, no solvent.\n",
+      "customer_ref": "FÊTES-2026",
+      "sales_order_rows": [
+        {
+          "id": 9011,
+          "sales_order_id": 901,
+          "variant_id": 6031,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9012,
+          "sales_order_id": 901,
+          "variant_id": 6041,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 902,
+      "customer_id": 103,
+      "order_no": "SO-902",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "PARTIALLY_DELIVERED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9021,
+          "sales_order_id": 902,
+          "variant_id": 6041,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9022,
+          "sales_order_id": 902,
+          "variant_id": 6051,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 903,
+      "customer_id": 105,
+      "order_no": "SO-903",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9031,
+          "sales_order_id": 903,
+          "variant_id": 6051,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9032,
+          "sales_order_id": 903,
+          "variant_id": 6061,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 904,
+      "customer_id": 107,
+      "order_no": "SO-904",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9041,
+          "sales_order_id": 904,
+          "variant_id": 6061,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9042,
+          "sales_order_id": 904,
+          "variant_id": 6071,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 905,
+      "customer_id": 109,
+      "order_no": "SO-905",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9051,
+          "sales_order_id": 905,
+          "variant_id": 6071,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9052,
+          "sales_order_id": 905,
+          "variant_id": 6081,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 906,
+      "customer_id": 111,
+      "order_no": "SO-906",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9061,
+          "sales_order_id": 906,
+          "variant_id": 6081,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9062,
+          "sales_order_id": 906,
+          "variant_id": 6091,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 907,
+      "customer_id": 113,
+      "order_no": "SO-907",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9071,
+          "sales_order_id": 907,
+          "variant_id": 6091,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9072,
+          "sales_order_id": 907,
+          "variant_id": 6101,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 908,
+      "customer_id": 115,
+      "order_no": "SO-908",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9081,
+          "sales_order_id": 908,
+          "variant_id": 6101,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9082,
+          "sales_order_id": 908,
+          "variant_id": 6111,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 909,
+      "customer_id": 117,
+      "order_no": "SO-909",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9091,
+          "sales_order_id": 909,
+          "variant_id": 6111,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9092,
+          "sales_order_id": 909,
+          "variant_id": 6121,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 910,
+      "customer_id": 119,
+      "order_no": "SO-910",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9101,
+          "sales_order_id": 910,
+          "variant_id": 6121,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9102,
+          "sales_order_id": 910,
+          "variant_id": 6131,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 911,
+      "customer_id": 121,
+      "order_no": "SO-911",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9111,
+          "sales_order_id": 911,
+          "variant_id": 6131,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9112,
+          "sales_order_id": 911,
+          "variant_id": 6141,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 912,
+      "customer_id": 123,
+      "order_no": "SO-912",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9121,
+          "sales_order_id": 912,
+          "variant_id": 6141,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9122,
+          "sales_order_id": 912,
+          "variant_id": 6151,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 913,
+      "customer_id": 125,
+      "order_no": "SO-913",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9131,
+          "sales_order_id": 913,
+          "variant_id": 6151,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9132,
+          "sales_order_id": 913,
+          "variant_id": 6011,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 914,
+      "customer_id": 127,
+      "order_no": "SO-914",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9141,
+          "sales_order_id": 914,
+          "variant_id": 6011,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9142,
+          "sales_order_id": 914,
+          "variant_id": 6021,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 915,
+      "customer_id": 129,
+      "order_no": "SO-915",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9151,
+          "sales_order_id": 915,
+          "variant_id": 6021,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9152,
+          "sales_order_id": 915,
+          "variant_id": 6031,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 916,
+      "customer_id": 131,
+      "order_no": "SO-916",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9161,
+          "sales_order_id": 916,
+          "variant_id": 6031,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9162,
+          "sales_order_id": 916,
+          "variant_id": 6041,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 917,
+      "customer_id": 133,
+      "order_no": "SO-917",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9171,
+          "sales_order_id": 917,
+          "variant_id": 6041,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9172,
+          "sales_order_id": 917,
+          "variant_id": 6051,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 918,
+      "customer_id": 135,
+      "order_no": "SO-918",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9181,
+          "sales_order_id": 918,
+          "variant_id": 6051,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9182,
+          "sales_order_id": 918,
+          "variant_id": 6061,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 919,
+      "customer_id": 137,
+      "order_no": "SO-919",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9191,
+          "sales_order_id": 919,
+          "variant_id": 6061,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9192,
+          "sales_order_id": 919,
+          "variant_id": 6071,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 920,
+      "customer_id": 139,
+      "order_no": "SO-920",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9201,
+          "sales_order_id": 920,
+          "variant_id": 6071,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9202,
+          "sales_order_id": 920,
+          "variant_id": 6081,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 921,
+      "customer_id": 141,
+      "order_no": "SO-921",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9211,
+          "sales_order_id": 921,
+          "variant_id": 6081,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9212,
+          "sales_order_id": 921,
+          "variant_id": 6091,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 922,
+      "customer_id": 143,
+      "order_no": "SO-922",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9221,
+          "sales_order_id": 922,
+          "variant_id": 6091,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9222,
+          "sales_order_id": 922,
+          "variant_id": 6101,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 923,
+      "customer_id": 145,
+      "order_no": "SO-923",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9231,
+          "sales_order_id": 923,
+          "variant_id": 6101,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9232,
+          "sales_order_id": 923,
+          "variant_id": 6111,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 924,
+      "customer_id": 147,
+      "order_no": "SO-924",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9241,
+          "sales_order_id": 924,
+          "variant_id": 6111,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9242,
+          "sales_order_id": 924,
+          "variant_id": 6121,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 925,
+      "customer_id": 149,
+      "order_no": "SO-925",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9251,
+          "sales_order_id": 925,
+          "variant_id": 6121,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9252,
+          "sales_order_id": 925,
+          "variant_id": 6131,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 926,
+      "customer_id": 151,
+      "order_no": "SO-926",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "NOT_SHIPPED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9261,
+          "sales_order_id": 926,
+          "variant_id": 6131,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9262,
+          "sales_order_id": 926,
+          "variant_id": 6141,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 927,
+      "customer_id": 153,
+      "order_no": "SO-927",
+      "source": "katana",
+      "order_created_date": "2026-10-17T10:41:21.142Z",
+      "delivery_date": "2026-12-05T23:45:00-08:00",
+      "location_id": 501,
+      "status": "DELIVERED",
+      "currency": "USD",
+      "additional_info": "",
+      "customer_ref": "",
+      "sales_order_rows": [
+        {
+          "id": 9271,
+          "sales_order_id": 927,
+          "variant_id": 6141,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        },
+        {
+          "id": 9272,
+          "sales_order_id": 927,
+          "variant_id": 6151,
+          "quantity": "4.00000",
+          "price_per_unit": "50.5000000000",
+          "location_id": 501,
+          "attributes": [],
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    }
+  ]
+}

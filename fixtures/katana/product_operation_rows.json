@@ -1,0 +1,18 @@
+{
+  "data": [
+    {
+      "product_operation_row_id": 1301,
+      "product_id": 601,
+      "product_variant_id": 6011,
+      "operation_id": 1302,
+      "operation_name": "Wax",
+      "resource_id": 21,
+      "resource_name": "Finishing",
+      "type": "process",
+      "rank": 10000,
+      "planned_time_parameter": 3600,
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    }
+  ]
+}

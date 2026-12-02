@@ -29,6 +29,7 @@ import { collections, type Actor, type Row, type State } from './model'
 import { isScoped, names, scopeOf } from './scope'
 import { redactCosts, restricted } from './scope-cost'
 import { readsWages, wageCarriers, withoutWages } from './wage-view'
+import { katanaReview } from './katana/import'
 import { reconcile, visibleState } from './scope-view'
 
 export const movementView = (m: State['movements'][number]) => ({ ...m, quantity: format(m.quantity), unitCost: format(m.unitCost) })
@@ -60,6 +61,8 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
   const records = Object.fromEntries(collections.map(k => [k, ((k === 'laborRates' || ['costPolicies','jobCharges','costLinks','marginCharges','costValuations','reportSchedules'].includes(k)) && !rateReaders.includes(actor.role)) || (['businessProfiles', 'retentionPolicies', 'integrationGrants', 'auditErasures', 'retentionHolds', 'contactErasures'].includes(k) && actor.role !== 'owner') ? [] : s[k]]))
   // Scopes and custom roles are the owner's to read; everyone else sees only who holds which role.
   if (actor.role !== 'owner') { records.varianceAnalyses = []; records.roles = s.roles.map(({ id, version, role }) => ({ id, version, role })); records.customRoles = [] }
+  records.imports = s.imports.flatMap(b => b.kit !== 'katana' ? [b] :
+    !isScoped(actor) && ['owner', 'manager', 'agent'].includes(actor.role) ? [katanaReview(b, actor.role === 'owner' && !actor.agentDoor)] : [])
   records.approvalSignatures = s.approvalSignatures.map(x => ({ ...x, status: signatureStatus(s, x, new Date().toISOString(), extra.people as { id: string; role: string }[] | undefined) }))
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, ...order }) => order)
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).

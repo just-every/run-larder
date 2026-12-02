@@ -1,0 +1,24 @@
+{
+  "data": [
+    {
+      "batch_id": 801,
+      "batch_number": "LÔT-東京-08",
+      "batch_created_date": "2026-10-17T10:41:21.142Z",
+      "expiration_date": "2027-02-02T23:10:00-08:00",
+      "variant_id": 7011,
+      "location_id": 501,
+      "quantity_in_stock": "73.25000",
+      "batch_barcode": "00801"
+    },
+    {
+      "batch_id": 802,
+      "batch_number": "LÔT-東京-09",
+      "batch_created_date": "2026-10-17T10:41:21.142Z",
+      "expiration_date": null,
+      "variant_id": 7011,
+      "location_id": 501,
+      "quantity_in_stock": "100.00000",
+      "batch_barcode": "00802"
+    }
+  ]
+}

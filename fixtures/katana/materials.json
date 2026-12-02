@@ -1,0 +1,814 @@
+{
+  "data": [
+    {
+      "id": 701,
+      "name": "Fil de lin — 藍",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": true,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7011,
+          "sku": "STOCK-701",
+          "sales_price": null,
+          "material_id": 701,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 702,
+      "name": "Workshop material 702",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7021,
+          "sku": "STOCK-702",
+          "sales_price": null,
+          "material_id": 702,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 703,
+      "name": "Workshop material 703",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7031,
+          "sku": "STOCK-703",
+          "sales_price": null,
+          "material_id": 703,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 704,
+      "name": "Workshop material 704",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7041,
+          "sku": "STOCK-704",
+          "sales_price": null,
+          "material_id": 704,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 705,
+      "name": "Workshop material 705",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7051,
+          "sku": "STOCK-705",
+          "sales_price": null,
+          "material_id": 705,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 706,
+      "name": "Workshop material 706",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7061,
+          "sku": "STOCK-706",
+          "sales_price": null,
+          "material_id": 706,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 707,
+      "name": "Workshop material 707",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7071,
+          "sku": "STOCK-707",
+          "sales_price": null,
+          "material_id": 707,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 708,
+      "name": "Workshop material 708",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7081,
+          "sku": "STOCK-708",
+          "sales_price": null,
+          "material_id": 708,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 709,
+      "name": "Workshop material 709",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7091,
+          "sku": "STOCK-709",
+          "sales_price": null,
+          "material_id": 709,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 710,
+      "name": "Workshop material 710",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7101,
+          "sku": "STOCK-710",
+          "sales_price": null,
+          "material_id": 710,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 711,
+      "name": "Workshop material 711",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7111,
+          "sku": "STOCK-711",
+          "sales_price": null,
+          "material_id": 711,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 712,
+      "name": "Workshop material 712",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7121,
+          "sku": "STOCK-712",
+          "sales_price": null,
+          "material_id": 712,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 713,
+      "name": "Workshop material 713",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7131,
+          "sku": "STOCK-713",
+          "sales_price": null,
+          "material_id": 713,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 714,
+      "name": "Workshop material 714",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7141,
+          "sku": "STOCK-714",
+          "sales_price": null,
+          "material_id": 714,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 715,
+      "name": "Workshop material 715",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7151,
+          "sku": "STOCK-715",
+          "sales_price": null,
+          "material_id": 715,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 716,
+      "name": "Workshop material 716",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7161,
+          "sku": "STOCK-716",
+          "sales_price": null,
+          "material_id": 716,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 717,
+      "name": "Workshop material 717",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7171,
+          "sku": "STOCK-717",
+          "sales_price": null,
+          "material_id": 717,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 718,
+      "name": "Workshop material 718",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7181,
+          "sku": "STOCK-718",
+          "sales_price": null,
+          "material_id": 718,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 719,
+      "name": "Workshop material 719",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7191,
+          "sku": "STOCK-719",
+          "sales_price": null,
+          "material_id": 719,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 720,
+      "name": "Workshop material 720",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7201,
+          "sku": "STOCK-720",
+          "sales_price": null,
+          "material_id": 720,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 721,
+      "name": "Workshop material 721",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7211,
+          "sku": "STOCK-721",
+          "sales_price": null,
+          "material_id": 721,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 722,
+      "name": "Workshop material 722",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7221,
+          "sku": "STOCK-722",
+          "sales_price": null,
+          "material_id": 722,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 723,
+      "name": "Workshop material 723",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7231,
+          "sku": "STOCK-723",
+          "sales_price": null,
+          "material_id": 723,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 724,
+      "name": "Workshop material 724",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7241,
+          "sku": "STOCK-724",
+          "sales_price": null,
+          "material_id": 724,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 725,
+      "name": "Workshop material 725",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7251,
+          "sku": "STOCK-725",
+          "sales_price": null,
+          "material_id": 725,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 726,
+      "name": "Workshop material 726",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7261,
+          "sku": "STOCK-726",
+          "sales_price": null,
+          "material_id": 726,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    },
+    {
+      "id": 727,
+      "name": "Workshop material 727",
+      "uom": "m",
+      "type": "material",
+      "category_name": "Finishes",
+      "is_sellable": false,
+      "serial_tracked": false,
+      "batch_tracked": false,
+      "default_supplier_id": 201,
+      "purchase_uom": "coil",
+      "purchase_uom_conversion_rate": 12,
+      "variants": [
+        {
+          "id": 7271,
+          "sku": "STOCK-727",
+          "sales_price": null,
+          "material_id": 727,
+          "product_id": null,
+          "purchase_price": 24,
+          "config_attributes": [],
+          "type": "material",
+          "deleted_at": null,
+          "created_at": "2026-10-17T10:41:21.142Z",
+          "updated_at": "2026-10-17T10:41:21.142Z"
+        }
+      ],
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z"
+    }
+  ]
+}

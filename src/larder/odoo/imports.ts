@@ -6,7 +6,7 @@ import type { Bindings } from '../../auth.server'
 import { applyD1ImportBatches, canonicalJson, createD1ImportJob, planD1Import, sha256, undoD1Import, type D1ImportContext, type D1Sql, type D1TargetAdapter, type SourceBundle, type TargetRow } from '../../modules/import-kit/src/d1/index'
 import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { decimal, format } from '../decimal'
-import { fail } from '../problem'
+import { fail, forbidden } from '../problem'
 import { allow, approver } from '../roles'
 import { authority, load } from '../storage'
 import { valuationBases } from '../warehouse'
@@ -14,6 +14,9 @@ import { collections, bump, date, fresh, get, list, oneOf, row, text, type Conte
 import { applyPlan } from './apply'
 import { mapOdoo, usdCurrency, type Currency, type OdooFile } from './map'
 import { valuate } from './valuation'
+import { applyKatana, previewKatana, stageKatana } from '../katana/import'
+import { isScoped } from '../scope'
+import type { KatanaPlan, Team } from '../katana/map'
 
 export const MAPPING = 'odoo-import-compatible-1'
 const LIMIT = 1536 * 1024
@@ -70,21 +73,37 @@ export function undoDependencies(s: State, batch: Row) {
   return [...new Set(out)]
 }
 
-export function imports(c: Context, type: string, p: any): Row | undefined {
+export function imports(c: Context, type: string, p: any, team: Team = { existing: [] }): Row | undefined {
   switch (type) {
+    case 'import.katana.preview':
+      allow(c, ['manager', 'agent'])
+      if (isScoped(c.actor)) forbidden('Katana move-in needs unrestricted import access.')
+      return previewKatana(c, p, team)
     case 'import.preview':
       allow(c, ['manager', 'agent'])
       return preview(c, p)
     case 'import.commit': {
       approver(c, ['manager'])
-      const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
-      approver(c, ['manager'])
+      const batch = get(c.s, 'imports', p.importId, 'move-in')
+      if (batch.kit === 'katana') {
+        if (isScoped(c.actor)) forbidden('Katana move-in needs unrestricted import access.')
+        if (batch.hasUsers && (c.actor.role !== 'owner' || c.actor.agentDoor)) forbidden('The installation owner must review and commit Katana user identities.')
+        if (['committed', 'restored'].includes(batch.status) && [batch.version, batch.version - 1].includes(p.version)) return batch
+      }
+      fresh(batch, p.version)
       if (batch.status !== 'previewed') fail('STATE', 'Only a previewed move-in can be committed.')
       if (batch.rejected.length && p.acceptRejected !== batch.rejected.length) fail('REVIEW_REJECTED', `${batch.rejected.length} rows were rejected. Review them and confirm they stay out of this move-in.`, { rejected: batch.rejected.length })
-      const { plan, fingerprint } = stagePlan(c.s, batch)
-      if (fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
+      if (batch.kit === 'katana' && batch.notes.length && p.acceptNotes !== batch.notes.length) fail('REVIEW_NOTES', 'Review and accept the source-only fields and mapping notes.', { notes: batch.notes.length })
       const before = structuredClone(c.s)
-      applyPlan(c, batch, plan)
+      if (batch.kit === 'katana') {
+        const { plan, fingerprint } = stageKatana(c.s, batch, team, c.now)
+        if (fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
+        applyKatana(c, batch, plan)
+      } else {
+        const { plan, fingerprint } = stagePlan(c.s, batch)
+        if (fingerprint !== batch.fingerprint) fail('STALE', 'Records changed since this preview. Preview the files again before committing.')
+        applyPlan(c, batch, plan)
+      }
       const approval = row(c, 'approvals', { subjectKind: 'imports', subjectId: batch.id, subjectVersion: batch.version, decision: 'approved', role: c.actor.role, note: `Committed move-in; ${batch.rejected.length} rejected rows kept out` })
       const snap = snapshot(before, c.s, batch.id)
       return bump(batch, { status: 'committed', approvalId: approval.id, committedBy: c.actor.id, committedAt: c.now, created: snap.created, changed: snap.changed, changedVersions: snap.changedVersions, movementIds: c.s.movements.filter(m => m.importId === batch.id).map(m => m.id) })
@@ -92,7 +111,10 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
     case 'import.undo': {
       approver(c, ['manager'])
       const batch = get(c.s, 'imports', p.importId, 'move-in'); fresh(batch, p.version)
-      approver(c, ['manager'])
+      if (batch.kit === 'katana') {
+        if (isScoped(c.actor)) forbidden('Katana move-in needs unrestricted import access.')
+        if ((batch.plan as KatanaPlan).members.length) fail('DEPENDENCY', 'This batch activated native sign-in identities. Restore the installation checkpoint to reverse this team move.')
+      }
       if (batch.status !== 'committed') fail('STATE', batch.status === 'restored' ? 'A move-in restored from an archive is ordinary history; correct it with reversals.' : 'Only a committed move-in can be undone.')
       const blocking = undoDependencies(c.s, batch)
       if (blocking.length) fail('DEPENDENCY', 'Work has already been recorded on moved-in data, so the batch cannot simply be removed. Reverse that work first, or correct with reversals and counts.', { blocking })
@@ -103,7 +125,7 @@ export function imports(c: Context, type: string, p: any): Row | undefined {
 
 export function exportBatch(s: State, id: string) {
   const b = get(s, 'imports', id, 'move-in')
-  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, status: b.status, files: b.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows })), counts: b.counts, currency: b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported }
+  return { label: b.label, kit: b.kit, mappingVersion: b.mappingVersion, status: b.status, files: b.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, size: f.size, rows: f.rows })), counts: b.counts, currency: b.currency ?? usdCurrency, valuation: b.valuation ?? null, reconciliation: b.reconciliation ?? null, rejected: b.rejected, skipped: b.skipped, unsupported: b.unsupported, ...(b.kit === 'katana' ? { receipt: b.receipt, carried: b.carried, notes: b.notes } : {}) }
 }
 
 // ---- Publication through Base's import kit -------------------------------------
@@ -130,6 +152,15 @@ function writeSql(before: State, after: State): D1Sql[] {
 
 export async function publishImport(env: Bindings, c: Context, before: State, type: string, digest: string, batch: Row, audit: AuditEntry[]) {
   const db = env.DB, undo = type === 'import.undo', a = authority(c.actor)
+  const katana = batch.kit === 'katana' ? batch.plan as KatanaPlan : undefined
+  const namespace = batch.kit === 'katana' ? 'katana' : 'odoo'
+  const teamLinks = katana?.linkedPeople.length ? [sql(`NOT EXISTS(
+    SELECT 1 FROM json_each(?) p WHERE NOT EXISTS (SELECT 1 FROM oa_operators o
+      WHERE o.id=json_extract(p.value,'$.id') AND o.email=json_extract(p.value,'$.email')
+        AND o.version=json_extract(p.value,'$.version') AND o.status='active'))`, JSON.stringify(katana.linkedPeople))] : []
+  const addMembers = katana?.members.length ? groups(katana.members.map(p => [p.id, p.email, p.name, Math.floor(Date.parse(c.now) / 1000)])).map(g =>
+    sql(`INSERT INTO oa_operators(id,email,display_name,role,status,created_at)
+      SELECT ${pick(0)},${pick(1)},${pick(2)},'member','active',${pick(3)} FROM json_each(?) v`, JSON.stringify(g))) : []
   const response = { ok: true, result: batch, version: before.version + 1 }
   const bookkeeping = () => [
     ...audit.map(e => sql(auditInsertSql, ...auditParams(e))),
@@ -144,10 +175,10 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     },
     matches(r, d, k, key) { const parts = targets.matchesParts!(r, d, k, key); return { sql: parts.map(x => `(${x.sql})`).join(' AND '), params: parts.flatMap(x => x.params ?? []) } },
     matchesParts(r, _d, _k, key) {
-      return [r ? sql('EXISTS(SELECT 1 FROM larder_import_graphs WHERE id=? AND revision=?)', key, r.revision) : sql('NOT EXISTS(SELECT 1 FROM larder_import_graphs WHERE id=?)', key), versionGuard()]
+      return [r ? sql('EXISTS(SELECT 1 FROM larder_import_graphs WHERE id=? AND revision=?)', key, r.revision) : sql('NOT EXISTS(SELECT 1 FROM larder_import_graphs WHERE id=?)', key), versionGuard(), ...(!undo ? teamLinks : [])]
     },
     write(target) {
-      return [...writeSql(before, c.s), sql('INSERT INTO larder_import_graphs VALUES(?,?,?)', target.targetId, target.revision, JSON.stringify(target.value)), ...bookkeeping()]
+      return [...writeSql(before, c.s), ...addMembers, sql('INSERT INTO larder_import_graphs VALUES(?,?,?)', target.targetId, target.revision, JSON.stringify(target.value)), ...bookkeeping()]
     },
     remove(_d, _k, key) {
       const created = JSON.stringify(batch.created.map((x: any) => [x.kind, x.id]))
@@ -170,7 +201,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     matchesCount(n) { return sql('(SELECT COUNT(*) FROM larder_import_graphs)=?', n) },
   }
   const context: D1ImportContext = {
-    destination: 'larder', namespace: 'odoo', mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
+    destination: 'larder', namespace, mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
     storage: { database: db, targets },
     authorization: { principalId: 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
@@ -193,7 +224,7 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
   const payload = { fingerprint: batch.fingerprint, files: batch.files.map((f: any) => ({ name: f.name, model: f.model, sha256: f.sha256, rows: f.rows })), counts: batch.counts, rejected: batch.rejected.length }
   const source: SourceBundle = {
     artifacts: batch.files.map((f: any) => ({ name: f.name, sha256: f.sha256, size: f.size, original: { status: 'available', base64: base64(new TextEncoder().encode(f.content)) } })),
-    records: [{ namespace: 'odoo', kind: 'larder-batch', sourceId: batch.id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: batch.files[0].sha256, location: { artifact: batch.files[0].name, row: 1 } }],
+    records: [{ namespace, kind: 'larder-batch', sourceId: batch.id, payload, payloadHash: sha256(canonicalJson(payload)), artifactHash: batch.files[0].sha256, location: { artifact: batch.files[0].name, row: 1 } }],
     diagnostics: [],
   }
   const plan = await planD1Import(source, { version: batch.mappingVersion, map: () => ({ effects: [{ targetKind: 'batch', targetId: batch.id, value: descriptor as any }] }) } as any, context)

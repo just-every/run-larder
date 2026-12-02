@@ -1,0 +1,112 @@
+{
+  "data": [
+    {
+      "id": 201,
+      "name": "Supplier 201 · Fasern",
+      "email": "trades-201@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 202,
+      "name": "Supplier 202 · Fasern",
+      "email": "trades-202@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 203,
+      "name": "Supplier 203 · Fasern",
+      "email": "trades-203@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 204,
+      "name": "Supplier 204 · Fasern",
+      "email": "trades-204@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 205,
+      "name": "Supplier 205 · Fasern",
+      "email": "trades-205@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 206,
+      "name": "Supplier 206 · Fasern",
+      "email": "trades-206@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 207,
+      "name": "Supplier 207 · Fasern",
+      "email": "trades-207@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 208,
+      "name": "Supplier 208 · Fasern",
+      "email": "trades-208@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 209,
+      "name": "Supplier 209 · Fasern",
+      "email": "trades-209@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 210,
+      "name": "Supplier 210 · Fasern",
+      "email": "trades-210@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 211,
+      "name": "Supplier 211 · Fasern",
+      "email": "trades-211@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    },
+    {
+      "id": 212,
+      "name": "Supplier 212 · Fasern",
+      "email": "trades-212@example.com",
+      "currency": "USD",
+      "created_at": "2026-10-17T10:41:21.142Z",
+      "updated_at": "2026-10-17T10:41:21.142Z",
+      "deleted_at": null
+    }
+  ]
+}

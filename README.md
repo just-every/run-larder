@@ -2,19 +2,20 @@
 
 # Larder
 
-Larder runs a small maker's operations: what can be promised, what must be bought or made, what actually moved, and what needs a person today. It takes one confirmed order through available to promise, atomic reservation, a purchase or a version-pinned work order, partial receipt with lots and quarantine, material issue and scrap, partial shipment, and a reconciled handoff to the accountant's own ledger. Agents prepare orders, purchases, merges, reschedules and reconciliations; people approve them. The first move-in kit reads Odoo exports.
+Larder runs a small maker's operations: what can be promised, what must be bought or made, what actually moved, and what needs a person today. It takes one confirmed order through available to promise, atomic reservation, a purchase or a version-pinned work order, partial receipt with lots and quarantine, material issue and scrap, partial shipment, and a reconciled handoff to the accountant's own ledger. Agents prepare orders, purchases, merges, reschedules and reconciliations; people approve them. Move-in supports Odoo CSV and documented Katana API captures.
 
 Larder is being built into the manufacturing ERP and MRP a US maker of 5–50 people can switch to from Katana, MRPeasy or Fishbowl: planning materials and capacity, running the shop floor, tracing lots, costing actual production and syncing orders, shipping and accounting. [CONTRACT.md](CONTRACT.md) is that destination, with a status table of what is in code today; what is proven is in [ACCEPTANCE.md](ACCEPTANCE.md); the API agents use is in [API.md](API.md); the Odoo kit is in [MOVE-IN.md](MOVE-IN.md). Source code: [just-every/run-larder](https://github.com/just-every/run-larder).
 
 ## Where things are
 
-- `src/larder/` — the operational domain: catalogue, stock movements and reservations, BOMs, sales, purchasing, production, planning, reversals, handoff, exceptions, agent proposals, the archive, and `odoo/` (the move-in kit). `api.ts` is the only HTTP door (`/api/larder/*`).
+- `src/larder/` — the operational domain: catalogue, stock movements and reservations, BOMs, sales, purchasing, production, planning, reversals, handoff, exceptions, agent proposals, the archive, and `odoo/` and `katana/` (the move-in adapters). `api.ts` is the only HTTP door (`/api/larder/*`).
 - `src/ui/` — the app at `/app`.
 - `src/site/` — the run site (run-larder.com): the homepage, `/docs` and `/run`, built by `rer build --site`.
 - `docs/` — the owner guides published at `/docs` on the run site.
 - `migrations/core/0013_larder.sql` — the ledger schema with its append-only and oversell triggers; `0014_import_kit.sql` is Base's import-kit journal.
 - `src/modules/import-kit/` — Base's import kit, copied from Base `79f61fa`.
 - `tests/api/` — one Worker/D1 flow test per first-release clause; `tests/browser/` — the owner's journeys at 1440 and 390 pixels after a real setup.
+- `fixtures/katana/` — synthetic Katana API responses for a 23-person workshop, with a count reconciliation and exceptions tested through the native import door.
 - `fixtures/odoo/` — Odoo export-shaped CSV files written from Odoo's documentation, including rows Larder must refuse.
 
 Tests: `pnpm run test:larder` (API flows) and `node tests/browser/run.mjs` (browser journeys). `rer verify` runs both with the build, typecheck and runtime checks.

@@ -10,7 +10,7 @@ import { schedule } from './schedule/plan'
 
 function Checklist({ s }: { s: LarderState }) {
   const steps = [
-    { done: rows(s, 'locations').length > 0 && rows(s, 'items').length > 0, label: 'Add your locations and items, or move them in from Odoo', href: '#more/move-in' },
+    { done: rows(s, 'locations').length > 0 && rows(s, 'items').length > 0, label: 'Add your locations and items, or move them in from Katana or Odoo', href: '#more/move-in' },
     { done: rows(s, 'movements').length > 0, label: 'Record counted opening stock with its evidence', href: '#stock' },
     { done: rows(s, 'boms').length > 0, label: 'Give each made item a bill of materials', href: '#make/boms' },
     { done: rows(s, 'salesOrders').some(o => o.status !== 'quote'), label: 'Confirm your first order and reserve its stock', href: '#orders' },

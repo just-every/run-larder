@@ -53,6 +53,7 @@ import { configurations, resolveFor } from './configurations'
 import { kits } from './kits'
 import { timeEntries, timeCosts } from './time-entries'
 import { exportBatch, imports, publishImport } from './odoo/imports'
+import { katanaReview, nativeTeam } from './katana/import'
 import { handoff, handoffCsv } from './handoff'
 import { forecasts } from './forecast'
 import { inventory } from './inventory'
@@ -117,7 +118,7 @@ async function current(request: Request, env: Bindings): Promise<Actor> {
   return { id: session.operator.id, name: session.operator.displayName, role: r?.role ?? 'viewer', sessionId: session.id, operatorVersion: session.operator.version, scope: effectiveScope(member, custom, (await env.DB.prepare("SELECT data FROM larder_records WHERE kind='locations'").all<{ data: string }>()).results.map(r => JSON.parse(r.data))) }
 }
 
-const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions, imports]
+const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, retention, wavePicking, variance, coProducts, salesAllocation, nesting, reportScheduling, costing, timeEntries, kits, configurations, approvalCommand, erasureCommand, supplyChange, receiving, receiptJobAllocation, cutover, replenishment, recovery, calendars, history, recall, nonconformance, subcontract, workTransfers, rework, followUps, inventory, certificates, expiry, quality, maintenance, engineering, downtime, catalogBulk, forecasts, catalogue, warehouse, serials, counts, ranking, bom, bomBulk, orderChanges, sales, purchasing, production, operations, operationLedgerCommands, planning, reversal, handoff, proposals, resolutions]
 
 async function people(env: Bindings, actor: Actor) {
   const named = (await env.DB.prepare(`SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`).all()).results
@@ -139,7 +140,14 @@ async function command(env: Bindings, actor: Actor, request: Request): Promise<R
 export async function executeCommand(env: Bindings, actor: Actor, body: any, automaticReport = false): Promise<Response> {
   // FLOOR-004 retains its explicit production authoring authority. Operators
   // and other readers never recover a rework rate from a prior command replay.
-  const respond = (body: any) => json(scopeOf(actor).costs && body?.result ? { ...body, result: redactCosts(body.result) } : Array.isArray(body?.result?.labor) && !readsWages(actor, body.result) ? { ...body, result: withoutWages(body.result) } : body)
+  const respond = (body: any) => {
+    if (body?.result?.kit === 'katana') {
+      // A replay must still be readable under the member's current authority.
+      if (isScoped(actor) || !['owner', 'manager', 'agent'].includes(actor.role)) forbidden('Katana move-in needs unrestricted import access.')
+      body = { ...body, result: katanaReview(body.result, actor.role === 'owner' && !actor.agentDoor) }
+    }
+    return json(scopeOf(actor).costs && body?.result ? { ...body, result: redactCosts(body.result) } : Array.isArray(body?.result?.labor) && !readsWages(actor, body.result) ? { ...body, result: withoutWages(body.result) } : body)
+  }
   // Cron identities contain colons, outside the public command alphabet.
   // A client can never reserve or replay a scheduler command identity.
   const { commandId, type, payload = {} } = body ?? {}
@@ -225,7 +233,10 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     if (type === 'import.undo') enforceRetention(before, s, payload.importId)
     let result: Row | undefined = roleCommand(c, type, payload)
     for (const handle of handlers) { if (result !== undefined) break; result = handle(c, type, payload) }
+    const katana = type === 'import.katana.preview' || (type === 'import.commit' && s.imports.some(b => b.id === payload.importId && b.kit === 'katana'))
+    if (result === undefined && type.startsWith('import.')) result = imports(c, type, payload, katana ? await nativeTeam(env) : undefined)
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
+    if (katana && before.imports.some(b => b.id === result!.id && b.version === result!.version)) return respond({ ok: true, result, version: before.version })
     enforceScope(c, before)
     if (!c.people && s.schedulePolicies.length && recoveryInputsChanged(before, s)) c.people = (await people(env, actor)).people as any
     observeRecovery(c, before, type, payload)
@@ -395,7 +406,11 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       return new Response(handoffCsv(h), { headers: { ...headers, 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="larder-${h.reference}.csv"` } })
     }
     const exported = /^\/imports\/([-0-9a-f]{36})\.json$/.exec(path)
-    if (exported) return json(exportBatch(await load(env.DB), exported[1]))
+    if (exported) {
+      const s = await load(env.DB)
+      if (s.imports.some(b => b.id === exported[1] && b.kit === 'katana') && !['owner','manager','agent'].includes(actor.role)) forbidden()
+      return json(exportBatch(s, exported[1]))
+    }
     const file = /^\/attachments\/([-0-9a-f]{36})$/.exec(path)
     if (file) {
       const financialState = await load(env.DB)

@@ -1,0 +1,434 @@
+{
+  "data": [
+    {
+      "variant_id": 7011,
+      "location_id": 501,
+      "quantity_in_stock": "173.25000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "216.5625000000"
+    },
+    {
+      "variant_id": 7021,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7031,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7041,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7051,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7061,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7071,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7081,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7091,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7101,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7111,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7121,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7131,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7141,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7151,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7161,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7171,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7181,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7191,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7201,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7211,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7221,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7231,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7241,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7251,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7261,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 7271,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "3.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6011,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6021,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6031,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6041,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6051,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6061,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6071,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6081,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6091,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6101,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6111,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6121,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6131,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6141,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6151,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    },
+    {
+      "variant_id": 6161,
+      "location_id": 501,
+      "quantity_in_stock": "20.00000",
+      "quantity_unusable": "0.00000",
+      "quantity_committed": "0.00000",
+      "quantity_expected": "0.00000",
+      "average_cost": "1.2500000000",
+      "value_in_stock": "25.0000000000"
+    }
+  ]
+}

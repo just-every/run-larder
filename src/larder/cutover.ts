@@ -18,6 +18,7 @@ function stagedImports(c: Context, ids: unknown, plan?: Row) {
   if (new Set(importIds).size !== importIds.length) fail('INPUT', 'Name each move-in once.', { field: 'importIds' })
   for (const id of importIds) {
     const batch = get(c.s, 'imports', id, 'move-in')
+    if (batch.kit === 'katana') fail('INPUT', 'The cutover screen requires an Odoo valuation rehearsal. Review the Katana capture and its receipt separately.')
     if (!['previewed', 'committed'].includes(batch.status)) fail('STATE', `${batch.label} is ${batch.status}; only a previewed or committed move-in joins a cutover.`)
     const other = c.s.cutovers.find(p => p.id !== plan?.id && ['draft', 'approved'].includes(p.status) && p.importIds.includes(id))
     if (other) fail('STATE', `${batch.label} already belongs to the cutover “${other.label}”.`)
