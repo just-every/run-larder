@@ -1,6 +1,8 @@
 import { canonicalJson } from '../../modules/import-kit/src/d1/index'
 import { saveItem } from '../catalogue'
 import { decimal, exactDivide, format, SCALE, times } from '../decimal'
+import { policyFor } from '../approval-policy'
+import { orderMargin } from '../margin'
 import { saleExtension } from '../sales-money'
 import { roles } from '../roles'
 import { normalizeRouting } from '../routing'
@@ -395,6 +397,8 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
     const created = d.order_created_date ?? null
     const total = lines.reduce((sum, l) => sum + (sale ? saleExtension(decimal(l.quantity), l.unitPrice) : times(decimal(l.quantity), decimal(l.unitPrice))), 0n)
     checkTotals(d, total, 'order')
+    if (status !== 'draft' && policyFor(itemContext, sale ? 'margin' : 'spend', () => sale ? orderMargin(catalogue, lines) : total))
+      return problem('This live order requires native approval under the installation policy. Its source status cannot supply those signatures.')
     const order = add(sale ? 'salesOrders' : 'purchaseOrders', r, { reference, locationId: place.id, lines, status, currency: 'USD', sourceReference: reference,
       katanaOrderCreatedAt: created, katanaDueAt: sale ? d.delivery_date : d.expected_arrival_date,
       ...(sale ? { customerId: party.id, customerReference: d.customer_ref ?? '', promiseDate: when, note: noteText, channel: typeof d.source === 'string' ? d.source : 'direct' } :

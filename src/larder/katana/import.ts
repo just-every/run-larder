@@ -3,6 +3,7 @@ import { canonicalJson, sha256 } from '../../modules/import-kit/src/d1/index'
 import { cents, decimal, times } from '../decimal'
 import { date, list, row, text, type Context, type Row, type State } from '../model'
 import { fail } from '../problem'
+import { gateCommand } from '../scope-gate'
 import { move } from '../stock'
 import { mapKatana, type KatanaPlan, type Options, type Team } from './map'
 import { groupBy, readCapture, sourceKey, type File } from './capture'
@@ -65,7 +66,11 @@ export function checkRestoredTeam(batch: Row, team: Team) {
 }
 
 export function applyKatana(c: Context, batch: Row, plan: KatanaPlan) {
-  for (const { kind, data } of plan.records) row(c, kind, { ...data, importId: batch.id, ...(kind === 'salesOrders' || kind === 'purchaseOrders' ? { preparedBy: c.actor.id } : {}) })
+  for (const { kind, data } of plan.records) {
+    if (kind === 'salesOrders') gateCommand(c.actor, 'so.confirm', {})
+    if (kind === 'purchaseOrders' && data.status !== 'draft') gateCommand(c.actor, 'po.approve', {})
+    row(c, kind, { ...data, importId: batch.id, ...(kind === 'salesOrders' || kind === 'purchaseOrders' ? { preparedBy: c.actor.id } : {}) })
+  }
   for (const member of plan.members) row(c, 'roles', { id: member.id, role: member.role, importId: batch.id })
   for (const [id, lines] of groupBy(plan.openings, l => l.openingId)) {
     const opening = row(c, 'openings', { id, reference: `Katana ${lines[0]!.inventoryId}`, locationId: lines[0]!.locationId,

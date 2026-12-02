@@ -545,7 +545,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "8d29d070ef21304a630e8009afdaed440894eac05aa8556c51b5c65a9d38b9fc",
+      "sha256": "f990228834e8056283f5c14a086ec1530ef0e3205399d79ba87bf4a869cf3fbe",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -2129,11 +2129,11 @@
       "executable": false
     },
     "src/larder/katana/import.ts": {
-      "sha256": "d6af29eb7e1a5708b5920623cb5a4feaa258e0ebf4fbc05e62272d2a40faf600",
+      "sha256": "f92ecde154b1ec1294801ed0a192655f8e00a24e1d00fdf7ca71a4d9e751a8aa",
       "executable": false
     },
     "src/larder/katana/map.ts": {
-      "sha256": "6fa4e390747ac7e397696e2f6c576aca8da347aefe3121a94a608d4881c9360f",
+      "sha256": "dd9199b4e6ee8da19d21abf7faf7b47ef8073dd78530add5a62a7cfd9bec8c51",
       "executable": false
     },
     "src/larder/kits.ts": {
@@ -5353,7 +5353,7 @@
       "executable": false
     },
     "tests/api/katana-integrity.test.mjs": {
-      "sha256": "b9e86ef494cca54af00267f7e92bde78aa39cd2ab73915169f1cc0150bbca6e6",
+      "sha256": "967dd59d369cedc24b1cefeca3415f6ed4c3b020ce082a2cf3fc881ffe4b9505",
       "executable": false
     },
     "tests/api/katana.test.mjs": {

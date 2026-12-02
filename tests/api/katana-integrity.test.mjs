@@ -204,3 +204,33 @@ test('MOVE-001 original numeric price precision survives parsing until decimal v
     files: [...Object.entries(master()).map(([name, data]) => file(name, data)), original] })
   assert.deepEqual(b.receipt.sales_orders, { input: 1, carried: 0, notCarried: 1 })
 })
+
+test('MOVE-001 live sales and purchasing respect the installation approval thresholds at commit', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const tables = { ...master(), sales_orders: [sale()], purchase_orders: [purchase()] }
+  const staged = await preview(h, tables)
+  await h.command('approval.policy', { category: 'spend', thresholdUsd: '48', signatures: 2, expiryMinutes: 60, reason: 'Two signatures for spend' })
+  await h.command('approval.policy', { category: 'margin', thresholdPercent: '20', signatures: 2, expiryMinutes: 60, reason: 'Review unknown margins' })
+  await h.command('import.commit', { importId: staged.id, version: staged.version, acceptRejected: 0, acceptNotes: staged.notes.length }, { error: 'STALE' })
+  const checked = await preview(h, tables)
+  assert.equal(checked.receipt.purchase_orders.notCarried, 1)
+  assert.equal(checked.receipt.sales_orders.notCarried, 1)
+  await commit(h, checked)
+  const state = await h.state()
+  assert.deepEqual([state.purchaseOrders.length, state.salesOrders.length], [0, 0])
+})
+
+test('MOVE-001 a manager whose purchasing approval was removed cannot sign an imported PO', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const manager = await h.person('supervisor@example.test', 'manager')
+  const custom = await h.command('role.custom', { base: 'manager', name: 'No purchase approval', removedDoors: ['po.approve'], reason: 'Separation of duties' })
+  await h.command('role.assign', { operatorId: manager.id, customRoleId: custom.id })
+  const b = await preview(h, { ...master(), purchase_orders: [purchase()] })
+  const approval = { importId: b.id, version: b.version, acceptRejected: b.rejected.length, acceptNotes: b.notes.length }
+  await manager.run('import.commit', approval, { error: 'FORBIDDEN' })
+  assert.equal((await h.state()).purchaseOrders.length, 0)
+  await h.command('import.commit', approval)
+  assert.equal((await h.state()).purchaseOrders.length, 1)
+})
