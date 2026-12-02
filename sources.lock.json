@@ -5573,7 +5573,7 @@
       "executable": false
     },
     "tests/api/supply-changes.test.mjs": {
-      "sha256": "1a451da3d58976398acb8bd1f5324528732c5c594bfb4f641e14f3b53ea49881",
+      "sha256": "1066f819dd6b06f208577c5e224e13dbd490047d849f5d46109d716444736e8f",
       "executable": false
     },
     "tests/api/trace-proof.mjs": {
