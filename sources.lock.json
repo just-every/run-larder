@@ -5377,7 +5377,7 @@
       "executable": false
     },
     "tests/browser/certificates.spec.ts": {
-      "sha256": "b1f4afdc8ce0613f974c404c6c01d72d5bbc9cdc3935c8ef2e6a0263290fff8f",
+      "sha256": "2ccec9becc8c7f8a1536812ae7dc019ce41b7859d2b258a4fe99b3ecd0cf9ebd",
       "executable": false
     },
     "tests/browser/counts.spec.ts": {
@@ -5505,7 +5505,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "0e19259943533beb4ed16429550441813d3192aecf542ea72b4cb4580ad35587",
+      "sha256": "e493c97035d827cb0d8eed2ed1877072edb9aa16c995cd673d0fb5224fd5b133",
       "executable": false
     },
     "tsconfig.json": {

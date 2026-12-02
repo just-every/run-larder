@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+const { name: applicationName } = JSON.parse(await readFile(new URL('../../src/branding.json', import.meta.url), 'utf8'))
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 async function command(page: Page, type: string, payload: object) {
   const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
@@ -21,7 +22,8 @@ test('TRACE-007 require CoA and CoC, refuse a mismatched lot, approve exact reco
   if (!process.env.LARDER_OPEN) throw new Error('Private local entry required.')
   await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/setup', '/app'].includes(u.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
-  await expect(page.getByRole('navigation', { name: 'Larder', exact: true })).toBeVisible()
+  const navigation = page.getByRole('navigation', { name: applicationName, exact: true })
+  await expect(navigation).toBeVisible()
   await expect(page.locator('.loading')).toHaveCount(0)
   const tag = crypto.randomUUID().slice(0, 6), today = new Date().toISOString().slice(0, 10), lotCode = `FIN-${tag}`
   const location = await command(page, 'location.save', { name: `QC shelf ${tag}` })
@@ -31,7 +33,7 @@ test('TRACE-007 require CoA and CoC, refuse a mismatched lot, approve exact reco
   await command(page, 'bom.revise', { itemId: item.id, components: [{ itemId: raw.id, quantity: '1' }] })
   await command(page, 'opening.record', { locationId: location.id, countedOn: today, valuationBasis: 'supplier-invoice', countedBy: 'Olive', evidence: { name: 'steel-count.txt', contentType: 'text/plain', base64: Buffer.from('Counted two steel blanks at invoiced cost').toString('base64') }, lines: [{ itemId: raw.id, quantity: '2', unitCost: '8' }] })
   await page.goto(origin + '/app'); await page.reload(); await settled(page)
-  await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: 'Stock', exact: true }).click()
+  await navigation.getByRole('link', { name: 'Stock', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Stock on hand', exact: true })).toBeVisible()
   const card = page.getByRole('heading', { name: 'Controlled lot documents', exact: true }).locator('../..')
   await card.getByText('Configure required certificates', { exact: true }).click()

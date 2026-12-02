@@ -6,6 +6,7 @@ import { createServer } from 'node:net'
 import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
+import { escapeHtml } from '../src/modules/operator-auth/http.mjs'
 
 const socket = createServer()
 await new Promise(resolve => socket.listen(0, '127.0.0.1', resolve))
@@ -77,7 +78,7 @@ try {
   const document = await fetch(origin)
   assert.equal(document.status, 200)
   const branding = JSON.parse(await readFile(new URL('../src/branding.json', import.meta.url)))
-  assert.ok((await document.text()).includes(branding.name))
+  assert.ok((await document.text()).includes(`<span class="word" data-rer-name>${escapeHtml(branding.name)}</span>`), 'The Lobby shows the installed application name')
   for (const path of ['/missing', '/health/extra', '/api', '/api/missing']) {
     assert.equal((await fetch(`${origin}${path}`)).status, 404, path)
   }
