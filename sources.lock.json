@@ -5461,7 +5461,7 @@
       "executable": false
     },
     "tests/browser/order-amendments.spec.ts": {
-      "sha256": "9a5a754a09112c4c963b9c47b638078bfd1478fdda8f77446138075005c68545",
+      "sha256": "89c43152a7c10f0bb8ddf111abe02a33b001a32cde4a12bf2fd8f93e00ed00f8",
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
@@ -5545,7 +5545,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "c8731e4e1e60c60f8edf3a750251be285d175406c9565d5543606b14d45f08f2",
+      "sha256": "f661d8626e8decdcd7e302d9da12e626d38e78c9d715b54696d1a8e44373bfb3",
       "executable": false
     },
     "vite.site.config.ts": {

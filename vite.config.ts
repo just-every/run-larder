@@ -7,7 +7,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { archiveOutputGuard } from '@runeditrun/rer/archive-output'
-import { name as applicationName } from './src/branding.json'
+import branding from './src/branding.json' with { type: 'json' }
 
 // Only `vite dev` loads the local-only entry and the checkout's dev key; a build
 // keeps src/server.ts and never sees either (rer build checks its output).
@@ -47,6 +47,6 @@ const privateSetupFiles: Plugin = {
 export default defineConfig(({ command, isPreview }) => ({
   server,
   // Give browser modules the display name without making the setup JSON a client import.
-  define: { __LARDER_APPLICATION_NAME__: JSON.stringify(applicationName) },
+  define: { __LARDER_APPLICATION_NAME__: JSON.stringify(branding.name) },
   plugins: [privateSetupFiles, demoSockets(), cloudflare({ inspectorPort: false, viteEnvironment: { name: 'ssr' }, persistState: { path: process.env.RER_STATE_DIR ?? '.wrangler/state' }, ...(command === 'serve' && !isPreview ? { config: serve } : process.env.RER_DEV_ORIGIN ? { config: { vars: local('RER_DEV_ORIGIN') } } : {}) }), tanstackStart(), react(), archiveOutputGuard()],
 }))
