@@ -54,10 +54,9 @@ After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
 `dev --as PERSONA` starts as a persona or signed out; legacy `dev --login`
-uses the same automatic sign-in. Until first-run completion is stored durably,
-app routes send the signed-in owner to `/setup`; signed-out visitors sign in and
-return there. Once complete, `/setup` opens the app or settings. Local runs send
-no email.
+uses the same automatic sign-in. An installation without company answers sends
+the signed-in owner to `/setup` for confirmation. Once setup is complete,
+`/setup` opens the app. Local runs send no email.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -85,6 +84,26 @@ live editing with HMR and stays in the foreground on its first invocation; a
 compatible repeated invocation reuses the server and exits. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
+
+### Set up for a company
+
+An answers file can include a `company` object alongside `OWNER_EMAIL`.
+Use the company's public name, `about`, `offers` (each with a `name` and
+optional `description`), public `email`, `phone`, `website` and contact
+`hours` with a `timeZone`. These details open a public quote contact page
+at `/`. Customers can send an enquiry through their own mail app or use the
+supplied phone or website. Staff sign in to `/app` and can see the offers on
+Today and handle enquiries in Orders.
+
+The first installation profile records its source and timestamp. A retry or
+changed setup answers preserve the stored profile. The first owner still has
+to claim the installation and sign in. With a company profile, their first
+sign-in goes straight to the workspace. Setup without company answers keeps
+the Lobby and owner confirmation. Demos use their own seed data.
+
+The contact page publishes only the specified public fields. Offer names and
+descriptions provide context for quote enquiries. Staff enter verified items,
+customers, prices and availability using the native workflow or Odoo move-in.
 
 ```sh
 rer verify
@@ -120,9 +139,10 @@ Unknown documents and missing assets return real 404s. Keep Queue/Cron handlers
 and named Worker exports in `src/server.ts`; the dispatcher only selects HTTP
 ownership.
 
-The edition has two homepages. An installed instance's `/` is the Lobby, served
-by `src/server.ts` from `src/base/lobby.ts` with `GET /setup/state`: Sign in, or
-Finish setup until the owner confirms first-run setup. `src/identity.ts` holds
+The edition has two homepages. An installed instance's `/` is the company's
+quote contact page when its first-run profile exists. Otherwise `src/server.ts`
+serves the Lobby using the owner claim state also exposed at `GET /setup/state`.
+`src/identity.ts` holds
 its edition identity (the name from `src/branding.json`, its purpose, tagline,
 sign-in route and run site origin). The run site (`src/site/pages.tsx`; the
 landing in `src/site/landing/`, the guides rendered from `docs/*.md` and

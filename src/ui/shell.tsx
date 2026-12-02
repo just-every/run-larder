@@ -1,7 +1,7 @@
 // The app's frame from the owner's pick: a charcoal top bar and labelled rail with the workshop's white line
 // drawing, and the planner strip that says what agents have prepared for a person to approve.
 import { useEffect, useState } from 'react'
-import branding from '../branding.json'
+import { name as applicationName } from '../branding.json'
 import { personName, rows, type Rec } from './api'
 import { destinations, type Larder } from './app'
 import { Icon } from './icons'
@@ -26,7 +26,7 @@ export function TopBar({ larder, view, mode, setMode }: { larder: Larder; view: 
   const [today, setToday] = useState<Date | null>(null)
   useEffect(() => setToday(new Date()), [])
   return <header className="topbar">
-    <a className="wordmark" href="#"><img src="/brand/mark-reversed.svg" alt="" width="30" height="32" /><span data-rer-name>{branding.name}</span></a>
+    <a className="wordmark" href="#"><img src="/brand/mark-reversed.svg" alt="" width="30" height="32" /><span data-rer-name>{applicationName}</span></a>
     <p className="today-label"><strong>Today</strong> <span>{today ? dayName(today) : ''}</span></p>
     {view === 'schedule' && <div className="toggle" role="group" aria-label="Schedule span">{(['day', 'week'] as const).map(m => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{words(m)}</button>)}</div>}
     {state && <Search s={state} />}
@@ -40,7 +40,7 @@ export function TopBar({ larder, view, mode, setMode }: { larder: Larder; view: 
 
 export function Rail({ larder, view }: { larder: Larder; view: string }) {
   const waiting = larder.state ? larder.state.exceptions.length : 0
-  return <nav className="rail" aria-label={branding.name}>
+  return <nav className="rail" aria-label={applicationName}>
     <ul>{destinations.map(d => <li key={d.id}><a href={`#${d.id}`} aria-current={view === d.id ? 'page' : undefined}><Icon name={d.icon} /><span>{d.title}</span>{d.id === 'today' && waiting > 0 && <b className="count" aria-label={`${waiting} need attention`}>{waiting}</b>}</a></li>)}</ul>
     <img className="rail-art" src="/brand/workshop-line.webp" alt="" width="332" height="698" />
   </nav>
@@ -55,8 +55,8 @@ export function PlannerStrip({ larder }: { larder: Larder }) {
   if (!s) return null
   const waiting = rows(s, 'proposals').filter(p => p.status === 'awaiting approval')
   const latest = [...waiting].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
-  return <aside className="planner" aria-label={`${branding.name} planner`}>
-    <Icon name="info" /><strong>{branding.name} planner</strong>
+  return <aside className="planner" aria-label={`${applicationName} planner`}>
+    <Icon name="info" /><strong>{applicationName} planner</strong>
     <p title={latest?.summary}>{latest ? <>{waiting.length} {waiting.length === 1 ? 'plan' : 'plans'} awaiting your approval: {subject(latest)}. Prepared {clock(new Date(latest.createdAt))} by {latest.preparation || personName(s, latest.preparedBy)}.</> : 'No plans are waiting. Agents prepare drafts and proposals; a person approves them.'}</p>
     <a href="#more/activity">View worklog <Icon name="arrow" /></a>
   </aside>

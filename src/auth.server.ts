@@ -1,6 +1,7 @@
 import { createDependencies } from './modules/dependencies/index.mjs'
 import { createIdpOwnerClaimHandler, createOwnerClaimHandler } from './modules/owner-claim/index.mjs'
 import { firstRunResponse } from './base/setup'
+import { hasCompanyProfile } from './company-profile.server'
 import { fontHead } from './base/font-head'
 import { fontDocumentResponse } from './base/font-response'
 import { themeFrame } from './base/theme-frame'
@@ -98,7 +99,7 @@ export async function authResponse(request: Request, original: Bindings): Promis
   return fontDocumentResponse(response)
  }
  if (url.pathname === '/setup' || url.pathname === '/app' || url.pathname.startsWith('/app/')) {
-  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme })
+  const setup = await firstRunResponse(request, env, operatorAuth(env), { theme, installationReady: hasCompanyProfile })
   if (setup) return setup
  }
  if (url.pathname === '/app' || url.pathname.startsWith('/app/')) {

@@ -137,8 +137,16 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   assert.deepEqual(await tables(h.db), [], 'Damaged import leaves the empty destination untouched')
   await run('import', '--input', 'exports/installation.rer', '--yes')
   // Preserve the original all-table comparison before a fresh sign-in adds its
-  // authentication audit. All business comparisons below use HTTP.
-  for (const name of names) assert.deepEqual(await rows(h.db, name), persisted[name], name)
+  // authentication audit. Restored members retain their IDs but must accept a
+  // fresh invitation before they regain access on this installation.
+  const held = new Set([agent.id, buyer.id])
+  const expectedOperators = persisted.oa_operators.map(row =>
+    held.has(row.id) ? { ...row, status: 'inactive', version: row.version + 1 } : row)
+  for (const name of names) {
+    assert.deepEqual(await rows(h.db, name), name === 'oa_operators' ? expectedOperators : persisted[name], name)
+  }
+  assert.deepEqual(await rows(h.db, 'oa_invitation_cancellations'), expectedOperators
+    .filter(row => held.has(row.id)).map(row => ({ operator_id: row.id, operator_version: row.version })))
   assert.equal((await h.request('/api/larder/state')).status, 401, 'Old sessions are not restored')
   await h.signInOwner()
   const after = await h.invariant(), restored = await businessArchive(h)
@@ -184,7 +192,11 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   // within that timestamp is unspecified; compare every complete command by ID.
   for (const state of [beforeBusiness, afterBusiness])
     for (const key of ['commands', 'people', 'operators']) state[key] = [...state[key]].sort((a, b) => a.id.localeCompare(b.id))
-  assert.deepEqual(afterBusiness, beforeBusiness, 'Every position and retained exception reconciles after command restore')
+  assert.deepEqual(afterBusiness, {
+    ...beforeBusiness,
+    people: beforeBusiness.people.filter(row => !held.has(row.id)),
+    operators: beforeBusiness.operators.map(row => held.has(row.id) ? { ...row, status: 'inactive' } : row),
+  }, 'Every position and retained exception reconciles while restored members are held')
   assert.equal(after.shipments.find(s => s.id === sh.id).orderId, order.id)
   const shipped = after.movements.find(m => m.documentId === sh.id && m.kind === 'shipment')
   assert.ok(shipped, 'Restored shipment retains its physical movement')
@@ -200,6 +212,18 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   }
   await h.restart()
   assert.deepEqual(await h.invariant(), after, 'Restoration persists across a Worker restart')
+  const bypass = await h.request('/auth/operator/status', {
+    method: 'POST', body: { operatorId: buyer.id, status: 'active' },
+  })
+  assert.equal(bypass.status, 409)
+  assert.equal((await bypass.json()).error, 'invitation_required')
+  for (const operator of before.operators.filter(row => held.has(row.id))) {
+    const admitted = await h.person(operator.email)
+    assert.equal(admitted.id, operator.id)
+    assert.equal((await h.state(admitted.cookie)).actor.role, operator.role)
+  }
+  assert.deepEqual(await rows(h.db, 'oa_invitation_cancellations'), [])
+  assert.deepEqual(await businessArchive(h), archive, 'Re-inviting the same people preserves their historical actions')
 })
 
 // MOVE-008: every existing business collection, source originals and portable

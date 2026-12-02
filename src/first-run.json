@@ -1,0 +1,8 @@
+{
+  "opens": "the company’s quote contact page at / and the staff workspace at /app",
+  "takes": {
+    "about": { "label": "public company description" },
+    "offers": { "label": "public offers for quote enquiries (names and descriptions)" },
+    "hours": { "label": "public contact hours" }
+  }
+}

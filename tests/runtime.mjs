@@ -3,7 +3,7 @@ const queued=await queuedEntrypoint(import.meta.url,'verify:runtime');if(queued!
 import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { cp, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, sep } from 'node:path'
 
@@ -56,10 +56,15 @@ async function brandedCheckout(name) {
     await symlink(join(root, 'node_modules'), join(checkout, 'node_modules'), 'dir')
     const path = join(checkout, 'src/branding.json')
     const current = JSON.parse(await readFile(path, 'utf8'))
-    await writeFile(path, JSON.stringify({ ...current, name }))
+    const address = 'Synthetic Ashgrove contact address'
+    await writeFile(path, JSON.stringify({ ...current, name, contact: { address } }))
     execFileSync(process.execPath, [join(checkout, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], {
       cwd: checkout, env,
     })
+    const assets = join(checkout, 'dist/client/assets')
+    for (const file of (await readdir(assets)).filter(file => file.endsWith('.js'))) {
+      assert.ok(!(await readFile(join(assets, file), 'utf8')).includes(address), 'Client assets omit the unused company address')
+    }
     return checkout
   } catch (error) {
     await rm(checkout, { recursive: true, force: true })

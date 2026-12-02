@@ -46,8 +46,17 @@ export function Today({ larder }: { larder: Larder }) {
     return w ? { ...x, detail: stories(s, w, plan).join('; ') } : x
   })
   const waiting = proposals.length + drafts.length + counts.length
+  const company = s.companyProfile
   return <div className="page today">
     <header className="page-head"><p className="eyebrow">Today</p><h1>What needs attention</h1></header>
+    {company && <Card title={company.name}>
+      {company.about && <p>{company.about}</p>}
+      {company.offers.length > 0 && <ul>{company.offers.map((offer, i) => <li key={i}>{offer.name}</li>)}</ul>}
+      <div className="actions">
+        <a className="button" href="/">View customer page</a>
+        {can(s, ['manager', 'sales']) && <a className="button" href="#orders">Open orders</a>}
+      </div>
+    </Card>}
     <Checklist s={s} /><DowntimeNotices larder={larder} />
     <div className="split">
       <Card title="Exceptions" aside={<Chip tone={others.length ? 'warn' : 'good'}>{others.length} open</Chip>}>

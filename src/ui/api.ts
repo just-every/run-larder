@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CompanyProfile } from '../company-profile.server'
 
 export type Rec = { id: string; version: number; [key: string]: any }
-export type LarderState = { version: number; actor: { id: string; name: string; role: string }; [key: string]: any }
+export type LarderState = { version: number; actor: { id: string; name: string; role: string }; companyProfile?: CompanyProfile | null; [key: string]: any }
 export type Run = (type: string, payload: object) => Promise<any | false>
 
 type Reply = { ok: true; result: any; version: number } | { ok: false; error: { code: string; message: string; details?: unknown } }

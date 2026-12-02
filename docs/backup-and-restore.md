@@ -27,7 +27,10 @@ rer import --input exports/installation.rer --yes
 rer dev
 ```
 
-When Larder opens on the restored records, confirm the owner on **Finish setup** once more; every record, movement and team member is back.
+Sign in as the owner and complete **Finish setup** if prompted. The backup restores
+records, movements, the company contact page and staff identities. Staff need a
+fresh invitation. Invite each person at their existing email so they retain their
+role and history when they accept.
 
 `rer reset --yes` deletes this computer's Larder data, so export first. `rer import` refuses an installation that already has records, and checks the whole file before it writes anything. Private settings such as the session secret stay in this folder's private settings file and are not in the backup.
 
