@@ -6294,7 +6294,7 @@
       },
       "acknowledged": {
         "src/routes/__root.tsx": {
-          "sha256": "082aa83686434d11e56234cec80bc28051a73b31fa4c454b90dce86038e2bd9c",
+          "sha256": "c4d7c50e69c67950ad01d08cf973d575393b8a0e9f52925717db7da326787d0c",
           "mode": "100644"
         }
       }

@@ -38,6 +38,15 @@ async function enter(page: Page) {
   }
 }
 
+test('HTTP-001 the local app keeps raw company setup files private', async ({ request }) => {
+  for (const file of ['branding.json', 'first-run.json']) {
+    for (const query of ['', '?import', '?raw']) {
+      const response = await request.get(`${origin}/src/${file}${query}`)
+      expect([403, 404], file + query).toContain(response.status())
+    }
+  }
+})
+
 test('HTTP-001 MRP-001 public Lobby, health and docs stay separate from private app and exports', async ({ page, context }) => {
   const site = process.env.LARDER_SITE_URL
   if (!site) throw new Error('Set LARDER_SITE_URL to the built run site preview.')

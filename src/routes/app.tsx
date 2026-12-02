@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { name as applicationName } from '../branding.json'
+import { applicationName } from '../application-name'
 import { HydrationUnit } from '../base/hydration/unit'
 import { LarderApp } from '../ui/app'
 

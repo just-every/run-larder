@@ -1,7 +1,7 @@
 // The app's frame from the owner's pick: a charcoal top bar and labelled rail with the workshop's white line
 // drawing, and the planner strip that says what agents have prepared for a person to approve.
 import { useEffect, useState } from 'react'
-import { name as applicationName } from '../branding.json'
+import { applicationName } from '../application-name'
 import { personName, rows, type Rec } from './api'
 import { destinations, type Larder } from './app'
 import { Icon } from './icons'

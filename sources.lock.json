@@ -201,7 +201,7 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "c93de1cf2ac23cfd6198a58e71d4e1e25afb784577fcf8f5b193dfe624364dfc",
+      "sha256": "22ec10efb2a10d5687aa631f67072ec9f06e7b2de0a07d07194cba35f35ee05f",
       "executable": false
     },
     "CHANGELOG.md": {
@@ -1602,6 +1602,10 @@
     },
     "src/agent-door/tools.ts": {
       "sha256": "df5298711b0607a3ba7a078307b66c5243c447e2cb4a102c6b351739e174fe91",
+      "executable": false
+    },
+    "src/application-name.ts": {
+      "sha256": "73bbb76e55aff81512d84d83b0d0d204f78e3fadc24d878f62569c67ab500c54",
       "executable": false
     },
     "src/auth.server.ts": {
@@ -4693,11 +4697,11 @@
       "executable": false
     },
     "src/routes/__root.tsx": {
-      "sha256": "082aa83686434d11e56234cec80bc28051a73b31fa4c454b90dce86038e2bd9c",
+      "sha256": "c4d7c50e69c67950ad01d08cf973d575393b8a0e9f52925717db7da326787d0c",
       "executable": false
     },
     "src/routes/app.tsx": {
-      "sha256": "c18872b24a8d133e2301bd1469f389bbfd50ee44f3c2153a1707e4f9d8f3c708",
+      "sha256": "090daec34b6d88eecddf26642a69855770efa49e67aa99f8fcdc9452df88d56b",
       "executable": false
     },
     "src/server.dev.ts": {
@@ -5117,7 +5121,7 @@
       "executable": false
     },
     "src/ui/shell.tsx": {
-      "sha256": "a7decf64d54bc6966a202ab906bca608024f1054e653c99571d3b83df18ab859",
+      "sha256": "a7b63a685f647782c22145a9277b86622662a78a97192da53748f5c2003f18bf",
       "executable": false
     },
     "src/ui/source-history.tsx": {
@@ -5445,7 +5449,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "dffebdbd0857e8c5a86fff4c7eedbaa4362cde2a1649579173e9b37c11607aaf",
+      "sha256": "852370cea585e590c21a5129b593544979c5f4be3b4db3ad1831b8ce696d15ac",
       "executable": false
     },
     "tests/browser/maintenance.spec.ts": {
@@ -5541,7 +5545,7 @@
       "executable": false
     },
     "vite.config.ts": {
-      "sha256": "a959e9518b587ad915e24ee7e75ba55613b87c2f50064240de2302bbcb8de9b2",
+      "sha256": "c8731e4e1e60c60f8edf3a750251be285d175406c9565d5543606b14d45f08f2",
       "executable": false
     },
     "vite.site.config.ts": {
