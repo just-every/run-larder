@@ -655,3 +655,38 @@ test('AUD migration refuses missing consent, guessed rates, incompatible records
   assert.equal((await h.request('/auth/signout', { method: 'POST', body: {} })).status, 204)
   assert.equal((await prepare(source, input, owner)).status, 401)
 })
+
+test('LARDER-020 partial cancellation keeps the same bin after an installation restore', async t => {
+  const h = await installation({ publicCommands: true, now: '2026-10-29T12:00:00.000Z' })
+  t.after(() => h.close())
+  const w = await workshop(h)
+  await h.command('transfer.create', { itemId: w.board.id, fromLocationId: w.loc.id, toLocationId: w.store.id, quantity: '2', reason: 'Stage two boards' })
+  const quote = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-11-03', lines: [{ itemId: w.board.id, quantity: '4', unitPrice: '89' }] })
+  await h.command('so.confirm', { orderId: quote.id, version: quote.version, reserve: false })
+  await h.command('so.reserve', { orderId: quote.id, locationId: w.loc.id })
+  const order = await h.command('so.reserve', { orderId: quote.id, locationId: w.store.id })
+  // UUIDs do not encode allocation time. Make their lexical order the reverse
+  // of the two explicit reservations, independent of the random IDs this run.
+  await h.db.prepare('UPDATE larder_reservations SET id=CASE WHEN location_id=? THEN ? ELSE ? END WHERE demand_id=?')
+    .bind(w.loc.id, 'ffffffff-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000002', order.id).run()
+  const reservations = async () => (await h.state()).reservations.filter(r => r.demandId === order.id)
+  const before = await reservations()
+  assert.deepEqual(before.map(r => [r.locationId, r.quantity]), [[w.loc.id, '2'], [w.store.id, '2']])
+  const run = async (...args) => {
+    const result = await h.rer(...args)
+    assert.equal(result.code, 0, result.stdout + result.stderr)
+  }
+  const cancel = () => h.command('so.cancelLine', { orderId: order.id, version: order.version, lineId: order.lines[0].id, quantity: '2',
+    customerApproval: { name: 'Buyer', reference: 'Confirmed reduction', approvedOn: '2026-10-29' } })
+  await run('export', '--output', 'exports/bins.rer')
+  await cancel()
+  const kept = await reservations()
+  assert.deepEqual(kept, [before[0]])
+  await run('reset', '--yes')
+  await run('import', '--input', 'exports/bins.rer', '--yes')
+  await h.signInOwner()
+  const restored = await reservations()
+  await cancel()
+  assert.deepEqual(await reservations(), kept, 'The same partial cancellation must release the same bin')
+  assert.deepEqual(restored, before, 'The restore must retain allocation order')
+})

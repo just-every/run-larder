@@ -187,3 +187,19 @@ test('MOVE-007 rehearsed Odoo move-in reconciles stock value to the cent, blocks
   assert.ok(refused.error.details.blocking.some(b => /shipment/.test(b)), JSON.stringify(refused.error.details))
   await h.invariant()
 })
+
+test('LARDER-016 a manager can undo an unused owner import and the journal identifies the person who undid it', async t => {
+  const h = await installation()
+  t.after(() => h.close())
+  const manager = await h.person('manager@example.test', 'manager')
+  const files = await odooFiles(['res.partner.csv'])
+  const preview = await h.command('import.preview', { label: 'Contact move-in', files })
+  const batch = await h.command('import.commit', { importId: preview.id, version: preview.version, acceptRejected: preview.rejected.length })
+  assert.ok((await h.state()).parties.length > 0)
+  const payload = { importId: batch.id, version: batch.version, reason: 'Wrong contact list' }
+  const undone = await manager.run('import.undo', payload)
+  assert.equal(undone.undoneBy, manager.id)
+  assert.equal(undone.committedBy, batch.committedBy)
+  assert.equal(undone.status, 'undone')
+  assert.equal((await h.state()).parties.length, 0)
+})

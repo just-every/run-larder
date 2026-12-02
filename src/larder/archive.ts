@@ -7,7 +7,7 @@ import type { Bindings } from '../auth.server'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { Problem, fail, forbidden } from './problem'
 import { positions } from './stock'
-import { authority, load } from './storage'
+import { authority, load, reservationInsertSql } from './storage'
 import { movementView } from './view'
 import { collections, type Actor } from './model'
 import { archiveContent, readArchiveRequest, currencyDeclarations, checkMigration } from './currency-migration'
@@ -79,7 +79,7 @@ export async function restore(env: Bindings, actor: Actor, request: Request) {
     statements.push(db.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?)').bind(kind, r.id, data.version, JSON.stringify(data)))
   }
   for (const m of content.movements) statements.push(db.prepare('INSERT INTO larder_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(m.id, m.sequence, m.itemId, m.locationId, m.status, m.lotId, Number(m.quantity), Number(m.unitCost), m.kind, m.documentKind, m.documentId, m.reversesId, m.actorId, m.commandId, m.importId, m.reason, m.createdAt))
-  for (const r of content.reservations) statements.push(db.prepare('INSERT INTO larder_reservations VALUES(?,?,?,?,?,?,?)').bind(r.id, r.demandKind, r.demandId, r.lineId, r.itemId, r.locationId, Number(r.quantity)))
+  for (const r of content.reservations) statements.push(db.prepare(reservationInsertSql).bind(r.id, r.demandKind, r.demandId, r.lineId, r.itemId, r.locationId, Number(r.quantity)))
   // Import retained facts directly, preserving cursors; never invoke an event
   // producer or execute the commands that originally produced them.
   for (const e of content.changeEvents ?? []) {

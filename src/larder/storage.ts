@@ -48,7 +48,7 @@ export async function load(db: D1Database): Promise<State> {
     db.prepare('SELECT version FROM larder_meta WHERE id=1'),
     db.prepare("SELECT kind,data FROM larder_records ORDER BY kind,json_extract(data,'$.createdAt'),id"),
     db.prepare('SELECT * FROM larder_movements ORDER BY sequence'),
-    db.prepare('SELECT * FROM larder_reservations ORDER BY rowid'),
+    db.prepare('SELECT * FROM larder_reservations ORDER BY allocation_order'),
   ])
   const s = { version: out[0].results[0].version, movements: [], reservations: [] } as unknown as State
   for (const k of collections) s[k] = []
@@ -68,6 +68,11 @@ export async function saved(db: D1Database, commandId: string, digest: string, a
   if (migration && JSON.parse(migration.data).originalCommandIds.includes(commandId)) fail('CURRENCY_MIGRATION', 'This action predates the currency migration. Its original AUD outcome remains in the archive; replay is refused.')
   return JSON.parse(r.result)
 }
+
+// All writers append in allocation order inside their existing D1 batch.
+export const reservationInsertSql = `INSERT INTO larder_reservations
+  (id,demand_kind,demand_id,line_id,item_id,location_id,quantity,allocation_order)
+  VALUES(?,?,?,?,?,?,?,(SELECT COALESCE(MAX(allocation_order),0)+1 FROM larder_reservations))`
 
 const n = (v: bigint) => Number(v)
 
@@ -89,7 +94,7 @@ export function changes(db: D1Database, c: Context, before: State): D1PreparedSt
     out.push(db.prepare('INSERT INTO larder_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(m.id, m.sequence, m.itemId, m.locationId, m.status, m.lotId, n(m.quantity), n(m.unitCost), m.kind, m.documentKind, m.documentId, m.reversesId, m.actorId, m.commandId, m.importId, m.reason, m.createdAt))
   for (const r of c.s.reservations) {
     const o = oldR.get(r.id)
-    if (!o) out.push(db.prepare('INSERT INTO larder_reservations VALUES(?,?,?,?,?,?,?)').bind(r.id, r.demandKind, r.demandId, r.lineId, r.itemId, r.locationId, n(r.quantity)))
+    if (!o) out.push(db.prepare(reservationInsertSql).bind(r.id, r.demandKind, r.demandId, r.lineId, r.itemId, r.locationId, n(r.quantity)))
     else if (r.quantity > o.quantity) out.push(db.prepare('UPDATE larder_reservations SET quantity=? WHERE id=?').bind(n(r.quantity), r.id))
   }
   for (const a of c.attachments) out.push(db.prepare('INSERT INTO larder_attachments VALUES(?,?,?,?,?,?,?,?)').bind(a.id, a.name, a.contentType, a.size, a.sha256, a.bytes, a.createdBy, a.createdAt))

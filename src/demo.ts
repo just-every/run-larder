@@ -1,5 +1,6 @@
 import type { Bindings } from './auth.server'
 import { collections } from './larder/model'
+import { reservationInsertSql } from './larder/storage'
 import { workshop } from './demo/workshop'
 import { canonicalJson, sha256 } from './modules/import-kit/src/d1/index'
 
@@ -29,7 +30,7 @@ export async function seedDemo(env: Bindings, { ownerEmail, now }: { ownerEmail:
   for (const p of team) statements.push(env.DB.prepare("INSERT INTO oa_operators(id,email,display_name,role,status,created_at) VALUES(?,?,?,'member','active',?) ON CONFLICT DO NOTHING").bind(p.id, p.email, p.name, p.joinedAt))
   for (const kind of collections) for (const r of s[kind]) statements.push(env.DB.prepare('INSERT INTO larder_records(kind,id,version,data) VALUES(?,?,?,?) ON CONFLICT DO NOTHING').bind(kind, r.id, r.version, JSON.stringify(r)))
   for (const m of s.movements) statements.push(env.DB.prepare('INSERT INTO larder_movements VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(m.id, m.sequence, m.itemId, m.locationId, m.status, m.lotId, Number(m.quantity), Number(m.unitCost), m.kind, m.documentKind, m.documentId, m.reversesId, m.actorId, m.commandId, m.importId, m.reason, m.createdAt))
-  for (const r of s.reservations) statements.push(env.DB.prepare('INSERT INTO larder_reservations VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(r.id, r.demandKind, r.demandId, r.lineId, r.itemId, r.locationId, Number(r.quantity)))
+  for (const r of s.reservations) statements.push(env.DB.prepare(reservationInsertSql + ' ON CONFLICT DO NOTHING').bind(r.id, r.demandKind, r.demandId, r.lineId, r.itemId, r.locationId, Number(r.quantity)))
   for (const a of attachments) statements.push(env.DB.prepare('INSERT INTO larder_attachments VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(a.id, a.name, a.contentType, a.size, a.sha256, a.bytes, a.createdBy, a.createdAt))
   for (const k of commands) statements.push(env.DB.prepare('INSERT INTO larder_commands VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(k.id, k.actorId, k.type, sha256(canonicalJson({ type: k.type, payload: k.payload })), JSON.stringify(k.result), k.createdAt))
   statements.push(env.DB.prepare('INSERT INTO oa_first_run(singleton,completed_by,completed_at) VALUES(1,?,?) ON CONFLICT DO NOTHING').bind(owner.id, now.getTime()))

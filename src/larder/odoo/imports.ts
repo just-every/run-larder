@@ -8,7 +8,7 @@ import { auditInsertSql, auditParams, type AuditEntry } from '../audit'
 import { decimal, format } from '../decimal'
 import { fail } from '../problem'
 import { allow, approver } from '../roles'
-import { authority, load } from '../storage'
+import { authority } from '../storage'
 import { valuationBases } from '../warehouse'
 import { collections, bump, date, fresh, get, list, oneOf, row, text, type Context, type Row, type State } from '../model'
 import { applyPlan } from './apply'
@@ -169,10 +169,13 @@ export async function publishImport(env: Bindings, c: Context, before: State, ty
     },
     matchesCount(n) { return sql('(SELECT COUNT(*) FROM larder_import_graphs)=?', n) },
   }
+  // The kit binds a job to the role that published it. The undo still uses
+  // the current person's session/role predicate and records their own ID.
+  const publishingRole = undo ? get(before, 'approvals', batch.approvalId, 'move-in approval').role : c.actor.role
   const context: D1ImportContext = {
     destination: 'larder', namespace: 'odoo', mappingVersion: batch.mappingVersion, operationKey: 'larder:' + batch.id, batchSize: 1000,
     storage: { database: db, targets },
-    authorization: { principalId: 'role:' + c.actor.role, predicate: () => ({ sql: a.sql, params: a.params }) },
+    authorization: { principalId: 'role:' + publishingRole, predicate: () => ({ sql: a.sql, params: a.params }) },
   }
   if (undo) {
     const job = await db.prepare('SELECT id FROM ik_jobs WHERE operation_key=?').bind(context.operationKey).first<{ id: string }>()

@@ -353,7 +353,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "98f62a30c86295ed9a443af5eb25f73464cf967d1282d00007fe2803c32714f1",
+      "sha256": "deacfd935f7322fa9c2805eef9c4cefc49fc1c6bc2647bf4db4068aada903256",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -474,6 +474,10 @@
     },
     "migrations/core/0029_business_retired.sql": {
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
+      "executable": false
+    },
+    "migrations/core/0030_reservation_order.sql": {
+      "sha256": "5ccf96e65398824f447849d86e16adbf6f26a506006b8bd1da3ce111818ffac8",
       "executable": false
     },
     "MOVE-IN.md": {
@@ -1493,7 +1497,7 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "e3a25808a6a4bac7ab9ab3fc47ae3b820e9d91367d20fc62907780f2ea32f571",
+      "sha256": "55d2162c7cc69ecd89daf6d1a8c276fcd5b36b509f4c7460b3cad9b00b7ca2b5",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
@@ -1757,7 +1761,7 @@
       "executable": false
     },
     "src/demo.ts": {
-      "sha256": "4ea5ebbf01c5ca93729ed2355c9a15abd2a43a19ffb21e5d75a92ec3930a5b04",
+      "sha256": "a7c8004a94da8e089977947a051cdfae85fdd5294e2799a47ffbff7683a90947",
       "executable": false
     },
     "src/demo/workshop.ts": {
@@ -1801,7 +1805,7 @@
       "executable": false
     },
     "src/larder/archive.ts": {
-      "sha256": "0fd17327817b045be7d410a58e1497fff3f7ac9b5a4f0aaa2f682589c4334a28",
+      "sha256": "2edb5636781a2929278e20f9ef13665daca6f50e3d47dbcb4bd73b4e0329e260",
       "executable": false
     },
     "src/larder/attachments.ts": {
@@ -2117,7 +2121,7 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "eeaaf83ff9549a8c1e4b22f14f440401f0a0c214f9ec69ff4ac390d9413fc659",
+      "sha256": "6152b2169c6b22f790cc0471226472843f144d72d01c1e86bb066a18693a68ce",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -2373,7 +2377,7 @@
       "executable": false
     },
     "src/larder/storage.ts": {
-      "sha256": "815cad5af85c61abef62c354c86c2919508f6b6ca3e9cfb156f334549f0fa323",
+      "sha256": "53dfc33025902dd02a21099b8441ac21dddb523076aaa94358792a9feadf4f85",
       "executable": false
     },
     "src/larder/subcontract-custody.ts": {
@@ -5209,11 +5213,15 @@
       "executable": false
     },
     "tests/api/backup.test.mjs": {
-      "sha256": "67e50f4cd86998cae7495c9ea47acc62e62b40ba201e69219de6f18be462102b",
+      "sha256": "70e1e2f836523ebc756275cca6ee14f464feeffb7b29757237bffdd29046a32b",
       "executable": false
     },
     "tests/api/bom-bulk.test.mjs": {
       "sha256": "a40f581e65519b1cbf27e3605e5070f5ffa6330ba873ddd23130dfbbd8758bf2",
+      "executable": false
+    },
+    "tests/api/branding-setup.test.mjs": {
+      "sha256": "52ceef3542a14197b362b60765d1162b974da345e4713aba85dfd8f43a69fce7",
       "executable": false
     },
     "tests/api/catalog.test.mjs": {
@@ -5281,7 +5289,7 @@
       "executable": false
     },
     "tests/api/move-in.test.mjs": {
-      "sha256": "ca005165a0c399ec702519d049772e84ae0adf2955fdbe030af4735c055f0328",
+      "sha256": "e1ca77314ba3f0e69f82ebacb91d18298e71fdc9b06a4c1d545b0dc6c4e88ef3",
       "executable": false
     },
     "tests/api/mrp-feasibility.test.mjs": {

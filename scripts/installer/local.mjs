@@ -12,11 +12,16 @@ import { verificationTarget } from './verification.mjs';
 export { selectLocalState };
 const lifecycle = operatorInstaller({
  database: 'foundation', features: model.features,
- async prepare({ root, input, store }) {
+ async prepare(context) {
+  const { root, input, store } = context;
   // export and import run prepare without answers; the saved branding stays.
   if (input.APP_NAME === undefined && input.PRIMARY_COLOR === undefined) return;
   await store.step('Saving application branding');
-  await writeFile(join(root, 'src/branding.json'), JSON.stringify({ name: input.APP_NAME, primaryColor: input.PRIMARY_COLOR }, null, 2) + '\n');
+  const { APP_NAME, ...runtimeInputs } = input;
+  await writeFile(join(root, 'src/branding.json'), JSON.stringify({ name: APP_NAME, primaryColor: input.PRIMARY_COLOR }, null, 2) + '\n');
+  // Larder reads its public name from this JSON, including embedded quotes.
+  // Only pass runtime settings on to the private dotenv writer.
+  context.input = runtimeInputs;
  },
 });
 export const adapter = lifecycle;
