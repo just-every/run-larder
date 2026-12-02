@@ -1,6 +1,7 @@
 import { canonicalJson } from '../../modules/import-kit/src/d1/index'
 import { saveItem } from '../catalogue'
 import { decimal, exactDivide, format, SCALE, times } from '../decimal'
+import { saleExtension } from '../sales-money'
 import { roles } from '../roles'
 import { normalizeRouting } from '../routing'
 import { validateBomGraph } from '../bom-explosion'
@@ -24,6 +25,18 @@ function amount(value: unknown, field: string, positive = false) {
   return decimal(raw.includes('.') ? raw.replace(/0+$/, '').replace(/\.$/, '') : raw, field, { positive })
 }
 
+function indexedRows(tables: Map<string, SourceRow[]>) {
+  return groupBy([...tables.values()].flat(), r => qualified(r.entity, r.sourceId))
+}
+
+function checkTotals(row: Record<string, unknown>, expected: bigint, label: string) {
+  decimal(format(expected), label + ' value')
+  for (const field of ['total', 'total_in_base_currency']) {
+    if (row[field] != null && amount(row[field], field) !== expected)
+      problem(`The source ${label} ${field} does not reconcile to the native USD value.`)
+  }
+}
+
 function sourceDay(value: unknown, field: string) {
   if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT.*(?:Z|[+-]\d\d:\d\d)$/.test(value) || !Number.isFinite(Date.parse(value)))
     return problem(`${field} needs a date and explicit UTC offset.`)
@@ -41,7 +54,26 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
   const done = new Set<SourceRow>()
   const prior = new Set(s.imports.filter(b => b.kit === 'katana' && ['committed', 'restored'].includes(b.status)).flatMap(b => (b.plan.carried as typeof carried).map(r => `${r.entity}:${r.sourceId}`)))
   const known = new Map<string, Row>()
-  for (const kind of ['items', 'locations', 'parties'] as const) for (const r of s[kind]) if (r.sourceId?.startsWith('katana:')) known.set(r.sourceId, r)
+  // Katana IDs are local to a factory. A later file cannot establish the
+  // identity of an earlier customer, item or location by its numeric ID alone.
+  const incoming = indexedRows(capture.tables)
+  const originals = new Map<string, Map<string, SourceRow[]>>()
+  for (const kind of ['items', 'locations', 'parties'] as const) for (const record of s[kind]) {
+    if (!incoming.has(record.sourceId)) continue
+    const batch = s.imports.find(b => b.id === record.importId && b.kit === 'katana')
+    if (!batch || !['committed', 'restored'].includes(batch.status)) continue
+    let old = originals.get(batch.id)
+    if (!old) {
+      old = indexedRows(readCapture(batch.files).tables)
+      originals.set(batch.id, old)
+    }
+    const sameSource = (id: string) => {
+      const rows = incoming.get(id), previous = old.get(id)
+      return rows?.length === 1 && previous?.length === 1 && !rows[0]!.parentMismatch
+        && canonicalJson(rows[0]!.data) === canonicalJson(previous[0]!.data)
+    }
+    if (sameSource(record.sourceId) && (!record.katanaParentId || sameSource(record.katanaParentId))) known.set(record.sourceId, record)
+  }
   const found = (kind: string, id: unknown) => known.get(qualified(kind, id)) ?? problem(`Referenced ${kind} ID ${sourceKey(id) || '(missing)'} was not carried.`)
   const carry = (r: SourceRow, targetId: string) => {
     done.add(r)
@@ -65,14 +97,17 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
   }
   const tables = new Map<string, SourceRow[]>()
   for (const [entity, raw] of capture.tables) {
-    const seen = new Set<string>(), rows: SourceRow[] = []
+    const byId = groupBy(raw, r => r.sourceId), rows: SourceRow[] = []
     for (const r of raw) {
       if (!r.data || typeof r.data !== 'object' || Array.isArray(r.data) || !r.sourceId || r.sourceId.split('/').includes('')) reject(r, 'Missing or invalid Katana record identity.')
-      else if (seen.has(r.sourceId)) reject(r, 'Repeated source ID in these capture files.')
+      else if (r.parentMismatch) reject(r, 'The embedded row identifies a different parent from its enclosing Katana record.')
+      else if (byId.get(r.sourceId)!.length > 1) {
+        known.delete(source(r))
+        reject(r, 'Repeated source ID in these capture files. Resolve the identity before importing it or its dependants.')
+      }
       else if (prior.has(`${entity}:${r.sourceId}`)) reject(r, 'This source ID was already carried by an earlier move-in.')
       else if (r.data.deleted_at) reject(r, 'Soft-deleted in Katana.')
       else rows.push(r)
-      seen.add(r.sourceId)
     }
     tables.set(entity, rows)
   }
@@ -156,6 +191,8 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
     })
     const { id: _id, createdAt: _at, createdBy: _by, ...item } = data
     const link = add('items', r, { ...item, katanaParentId: source(parent), katanaBatchTracked: p.batch_tracked === true, katanaSequential: p.operations_in_sequence === true, katanaNotes: typeof p.additional_info === 'string' ? p.additional_info : '' })
+    // saveItem also staged this item in the catalogue used by graph validation.
+    data.id = link.id
     if (!mappedParents.has(parent)) mappedParents.set(parent, link.id)
     retained(r, 'sku product_id material_id config_attributes sales_price archived_at type')
   })
@@ -170,17 +207,12 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
   }
 
   // All ingredients in a variant's recipe move together. A partial recipe would change what a job consumes.
-  const recipes = new Map<string, SourceRow[]>()
-  for (const r of rows('bom_rows')) {
-    const key = sourceKey(r.data.product_variant_id)
-    const group = recipes.get(key) ?? []
-    if (!recipes.has(key)) recipes.set(key, group)
-    group.push(r)
-  }
-  const routes = groupBy(rows('product_operation_rows'), r => sourceKey(r.data.product_variant_id))
+  const byVariant = (kind: string) => groupBy(capture.tables.get(kind) ?? [], r => sourceKey(r.data?.product_variant_id))
+  const recipes = byVariant('bom_rows'), routes = byVariant('product_operation_rows')
   const boms: { id: string; data: Row; group: SourceRow[]; operations: SourceRow[] }[] = []
   for (const [variant, group] of recipes) {
     try {
+      if ([...group, ...(routes.get(variant) ?? [])].some(r => done.has(r))) problem('An ingredient or operation was excluded. Resolve the whole recipe before publishing it.')
       const item = found('variants', variant)
       if (item.kind !== 'make' || item.archived) problem('The recipe owner is not an active made item.')
       if (s.boms.some(b => b.itemId === item.id)) problem('A native BOM already exists for this item.')
@@ -207,7 +239,7 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
       boms.push({ id, group, operations, data: { id, version: 1, sourceId, itemId: item.id, revision: 1, status: 'active', components, routing, note: 'Current Katana recipe at move-in' } })
     } catch (e) {
       if (!(e instanceof Problem)) throw e
-      for (const r of group) reject(r, e.message)
+      for (const r of group) if (!done.has(r)) reject(r, e.message)
     }
   }
   try {
@@ -277,7 +309,7 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
   for (const r of rows('batch_stocks')) if (!done.has(r)) reject(r, 'Its matching inventory opening could not be carried or is missing.')
 
   // Import only order states whose physical history can be accounted for without posting a new shipment or receipt.
-  const groupLines = (kind: string, parent: string) => groupBy(rows(kind), r => sourceKey(r.data[parent]))
+  const groupLines = (kind: string, parent: string) => groupBy(capture.tables.get(kind) ?? [], r => sourceKey(r.data?.[parent]))
   const saleLines = groupLines('sales_order_rows', 'sales_order_id'), buyLines = groupLines('purchase_order_rows', 'purchase_order_id')
   const fulfillments = groupLines('sales_order_fulfillments', 'sales_order_id')
   const fulfillLines = new Map<string, SourceRow[]>()
@@ -299,6 +331,11 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
     if (!status) return problem('This order status has no safe live equivalent.')
     if (!sale && d.entity_type !== 'regular') return problem('Outsourced purchasing needs a subcontract move-in.')
     if (d.currency !== 'USD' || (d.conversion_rate != null && amount(d.conversion_rate, 'FX rate') !== SCALE)) return problem('This order needs an exact currency and base-value migration.')
+    const billing = sale ? d.invoicing_status : d.billing_status
+    if (billing != null && String(billing).toUpperCase() !== (sale ? 'NOT_INVOICED' : 'NOT_BILLED'))
+      return problem('This order needs its existing invoices or bills before it can become a live order.')
+    if (d.shipping_fee != null && (d.shipping_fee.tax_rate_id != null || amount(d.shipping_fee.amount, 'shipping fee') !== 0n))
+      return problem('The shipping fee or its tax cannot be carried on this order.')
     const place = found('locations', d.location_id)
     const party = found(sale ? 'customers' : 'suppliers', sale ? d.customer_id : d.supplier_id)
     const reference = text(d.order_no, 'order number', 120)
@@ -306,9 +343,9 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
     if (refs.has(ref) || refs.has(reference)) return problem('That order number is already in use.')
     const children = (sale ? saleLines : buyLines).get(r.sourceId) ?? []
     const inline = (sale ? d.sales_order_rows : d.purchase_order_rows) ?? []
-    if (!children.length || (inline.length && inline.length !== children.length) || inline.some((l: any) => !children.some(x => x.sourceId === sourceKey(l?.id)))) return problem('Include every order line with its matching parent ID.')
-    const deliveries = fulfillments.get(r.sourceId) ?? []
-    if (deliveries.some(f => f.data.status !== 'DELIVERED')) return problem('Open picks or shipments need their exact stock custody and allocations.')
+    if (children.some(l => done.has(l)) || !children.length || (inline.length && inline.length !== children.length) || inline.some((l: any) => !children.some(x => x.sourceId === sourceKey(l?.id)))) return problem('Include every order line with its matching parent ID.')
+    const deliveries = sale ? fulfillments.get(r.sourceId) ?? [] : []
+    if (deliveries.some(f => done.has(f) || f.data.status !== 'DELIVERED')) return problem('Open picks or shipments need their exact stock custody and allocations.')
     if (sale && status === 'part shipped' && !deliveries.length) return problem('The partial order is missing its delivered fulfillments.')
     const quantities = new Map<string, bigint>()
     for (const f of deliveries) {
@@ -327,12 +364,22 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
       if (sale && (data.product_availability === 'PICKED' || data.batch_transactions?.length || data.traceability?.length)) return problem('A picked line needs its exact lot and stock custody.')
       if (hasValue(data.total_discount) && amount(data.total_discount, 'discount') !== 0n) return problem('Line discounts need their own commercial mapping.')
       const qty = amount(data.quantity, 'ordered quantity', true), price = amount(data.price_per_unit, 'unit price')
+      if (data.tax_rate_id != null || (data.landed_cost != null && amount(data.landed_cost, 'landed cost') !== 0n))
+        return problem('Tax or landed cost needs its own commercial mapping.')
+      if ((data.currency != null && data.currency !== 'USD') || (data.conversion_rate != null && amount(data.conversion_rate, 'line FX rate') !== SCALE))
+        return problem('The order line currency or conversion rate conflicts with the declared USD basis.')
+      if (data.price_per_unit_in_base_currency != null && amount(data.price_per_unit_in_base_currency, 'base unit price') !== price)
+        return problem('The source base-currency price differs from the USD unit price.')
+      if (!sale && data.purchase_uom && String(data.purchase_uom).trim().toLowerCase() !== item.baseUnit && data.purchase_uom_conversion_rate == null)
+        return problem('A purchase unit different from the stock unit needs its recorded conversion rate.')
       const factor = sale || data.purchase_uom_conversion_rate == null ? SCALE : amount(data.purchase_uom_conversion_rate, 'purchase UOM conversion', true)
       if (qty * factor % SCALE !== 0n) return problem('A purchase quantity cannot be converted exactly.')
       const baseQty = times(qty, factor), unitPrice = exactDivide(price, factor)
       if (unitPrice === null) return problem('The purchase price does not convert exactly per base unit.')
       amount(format(baseQty), 'quantity in stock units', true)
       amount(format(unitPrice), 'price in stock units')
+      const extension = sale ? saleExtension(baseQty, format(unitPrice)) : times(baseQty, unitPrice)
+      checkTotals(data, extension, 'order line')
       if (data.received_date) sourceDay(data.received_date, 'received date')
       const fulfilled = sale ? quantities.get(l.sourceId) ?? 0n : data.received_date ? baseQty : 0n
       if (fulfilled > baseQty) return problem('Delivered or received quantity exceeds ordered quantity.')
@@ -346,10 +393,12 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
     const when = sourceDay(sale ? d.delivery_date : d.expected_arrival_date, sale ? 'promised date' : 'expected date')
     const noteText = typeof d.additional_info === 'string' ? d.additional_info : ''
     const created = d.order_created_date ?? null
+    const total = lines.reduce((sum, l) => sum + (sale ? saleExtension(decimal(l.quantity), l.unitPrice) : times(decimal(l.quantity), decimal(l.unitPrice))), 0n)
+    checkTotals(d, total, 'order')
     const order = add(sale ? 'salesOrders' : 'purchaseOrders', r, { reference, locationId: place.id, lines, status, currency: 'USD', sourceReference: reference,
       katanaOrderCreatedAt: created, katanaDueAt: sale ? d.delivery_date : d.expected_arrival_date,
       ...(sale ? { customerId: party.id, customerReference: d.customer_ref ?? '', promiseDate: when, note: noteText, channel: typeof d.source === 'string' ? d.source : 'direct' } :
-        { supplierId: party.id, supplierSnapshot: { id: party.id, name: party.name, terms: party.terms }, expectedDate: when, reason: noteText, requiredBy: '', history: [], supplierReference: '', confirmedDate: '', exposure: format(lines.reduce((sum, l) => sum + times(amount(l.quantity, 'quantity'), amount(l.unitPrice, 'price')), 0n)) }),
+        { supplierId: party.id, supplierSnapshot: { id: party.id, name: party.name, terms: party.terms }, expectedDate: when, reason: noteText, requiredBy: '', history: [], supplierReference: '', confirmedDate: '', exposure: format(total) }),
     })
     refs.add(ref)
     for (const l of children) { carry(l, recordId(source(l))); retained(l, 'sales_order_id purchase_order_id variant_id location_id quantity price_per_unit purchase_uom purchase_uom_conversion_rate received_date') }
@@ -373,6 +422,9 @@ export function mapKatana(s: State, files: File[], options: Options, team: Team,
     operators: 'Shop-floor operators in this endpoint have no sign-in email or transferable access identity.',
   }
   for (const [kind, entries] of tables) for (const r of entries) if (!done.has(r)) reject(r, unsupported[kind] ?? 'This Katana endpoint has no Larder mapping.')
+  for (const [entity, tally] of Object.entries(capture.receipt)) {
+    if (tally.input !== tally.carried + tally.notCarried) fail('KIT_RECONCILIATION', `Unbalanced Katana receipt for ${entity}.`)
+  }
   return { records, openings, members, linkedPeople, receipt: capture.receipt, carried, rejected, notes }
 }
 

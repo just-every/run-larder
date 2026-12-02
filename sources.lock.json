@@ -545,7 +545,7 @@
       "executable": false
     },
     "MOVE-IN.md": {
-      "sha256": "e3581f26cdc70ce07e0f7e91d361fb5ebd7c443348472124073493eb0dc92c16",
+      "sha256": "8d29d070ef21304a630e8009afdaed440894eac05aa8556c51b5c65a9d38b9fc",
       "executable": false
     },
     "ONBOARDING.md": {
@@ -1857,7 +1857,7 @@
       "executable": false
     },
     "src/larder/api.ts": {
-      "sha256": "62fc2ea5d487b9be159f2d88b3a7e67e62bc0b762126221819add9ae1a777f00",
+      "sha256": "eb537cde18fc44c6106cf70112c0c04e0338b20b62f9daa7d592dcbc4fd9a443",
       "executable": false
     },
     "src/larder/approval-policy.ts": {
@@ -2125,15 +2125,15 @@
       "executable": false
     },
     "src/larder/katana/capture.ts": {
-      "sha256": "f1d6302f1a530aa3b0ada03a3fbf298fe0ef78c8f7d488096b4886499f273a84",
+      "sha256": "540e8fc3d59769ce48cb65ec840e98cb333b17a2fa7897dd81293844b6dcebc2",
       "executable": false
     },
     "src/larder/katana/import.ts": {
-      "sha256": "0e56ee9d7a3ae9729540d12632999b06a579adbeb0dc62c14a659922bc86f79c",
+      "sha256": "d6af29eb7e1a5708b5920623cb5a4feaa258e0ebf4fbc05e62272d2a40faf600",
       "executable": false
     },
     "src/larder/katana/map.ts": {
-      "sha256": "53027ceb2956ea9707a88ff161420a3fbcc5ec5ce0e8d528bea5da69a2ac5b4e",
+      "sha256": "6fa4e390747ac7e397696e2f6c576aca8da347aefe3121a94a608d4881c9360f",
       "executable": false
     },
     "src/larder/kits.ts": {
@@ -2197,7 +2197,7 @@
       "executable": false
     },
     "src/larder/odoo/imports.ts": {
-      "sha256": "162c4dde92a67fdd57e64bee73d2f003274e405fe66566c0c78a6c8aa37a4287",
+      "sha256": "0d69ca063b49c25adb4544a00e4b7a32833f0eb964e541156c447e0056b3c021",
       "executable": false
     },
     "src/larder/odoo/map.ts": {
@@ -2321,7 +2321,7 @@
       "executable": false
     },
     "src/larder/retention.ts": {
-      "sha256": "a56ff27e03ac59401621bdfaf6e2bfc89eba25dfd85dd4d39cf202fb075f7736",
+      "sha256": "8c017ad606e650c3ac3e3fe903b065a0ee82b8c4b0aefe7e6d4946876842721a",
       "executable": false
     },
     "src/larder/reversal.ts": {
@@ -5350,6 +5350,10 @@
     },
     "tests/api/inventory.test.mjs": {
       "sha256": "b3d4570347d36aa9c773d488b462a6e8d9d6b3db09c7aee4805bb6038874c0b1",
+      "executable": false
+    },
+    "tests/api/katana-integrity.test.mjs": {
+      "sha256": "b9e86ef494cca54af00267f7e92bde78aa39cd2ab73915169f1cc0150bbca6e6",
       "executable": false
     },
     "tests/api/katana.test.mjs": {

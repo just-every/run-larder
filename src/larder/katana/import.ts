@@ -42,12 +42,26 @@ export function previewKatana(c: Context, p: any, team: Team) {
   }
   const captureId = sha256(canonicalJson({ files: files.map(({ name, sha256 }) => [name, sha256]), options }))
   const same = c.s.imports.find(b => b.kit === 'katana' && b.captureId === captureId && ['committed', 'restored'].includes(b.status))
-  if (same) return same
+  if (same) {
+    checkRestoredTeam(same, team)
+    return same
+  }
   const data = { kit: 'katana', label: text(p.label, 'label', 200), mappingVersion: KATANA_MAPPING, files, options, captureId, hasUsers: files.some(f => f.model === 'users') }
   const { plan, valuation, fingerprint } = stageKatana(c.s, data, team, c.now)
   const preview = c.s.imports.find(b => b.kit === 'katana' && b.captureId === captureId && b.fingerprint === fingerprint && b.status === 'previewed')
   if (preview) return preview
   return row(c, 'imports', { ...data, plan, valuation, fingerprint, receipt: plan.receipt, carried: plan.carried, counts: Object.fromEntries(Object.entries(plan.receipt).map(([entity, n]) => [entity, n.carried])), rejected: plan.rejected, notes: plan.notes, skipped: [], unsupported: [], status: 'previewed', preparedBy: c.actor.id })
+}
+
+// A business archive preserves role history but cannot restore native sign-ins.
+export function checkRestoredTeam(batch: Row, team: Team) {
+  if (batch.status !== 'restored' || !batch.hasUsers) return
+  const people = new Map(team.existing.map(p => [p.id, p]))
+  const missing = [...batch.plan.members, ...batch.plan.linkedPeople].filter(p => {
+    const person = people.get(p.id)
+    return person?.status !== 'active' || person.email !== p.email
+  })
+  if (missing.length) fail('RESTORED_TEAM', 'This historical receipt includes people whose native accounts were not restored. Recover the installation checkpoint or reconcile these identities with the owner.', { sourceIds: missing.map(p => p.sourceId) })
 }
 
 export function applyKatana(c: Context, batch: Row, plan: KatanaPlan) {

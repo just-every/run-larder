@@ -14,7 +14,7 @@ import { collections, bump, date, fresh, get, list, oneOf, row, text, type Conte
 import { applyPlan } from './apply'
 import { mapOdoo, usdCurrency, type Currency, type OdooFile } from './map'
 import { valuate } from './valuation'
-import { applyKatana, previewKatana, stageKatana } from '../katana/import'
+import { applyKatana, checkRestoredTeam, previewKatana, stageKatana } from '../katana/import'
 import { isScoped } from '../scope'
 import type { KatanaPlan, Team } from '../katana/map'
 
@@ -88,6 +88,7 @@ export function imports(c: Context, type: string, p: any, team: Team = { existin
       if (batch.kit === 'katana') {
         if (isScoped(c.actor)) forbidden('Katana move-in needs unrestricted import access.')
         if (batch.hasUsers && (c.actor.role !== 'owner' || c.actor.agentDoor)) forbidden('The installation owner must review and commit Katana user identities.')
+        checkRestoredTeam(batch, team)
         if (['committed', 'restored'].includes(batch.status) && [batch.version, batch.version - 1].includes(p.version)) return batch
       }
       fresh(batch, p.version)

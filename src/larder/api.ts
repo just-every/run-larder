@@ -123,7 +123,7 @@ const handlers = [warehouseLogistics, business, quoteReview, serviceKeys, retent
 async function people(env: Bindings, actor: Actor) {
   const named = (await env.DB.prepare(`SELECT o.id,o.display_name AS name,${roleSql} AS role FROM oa_operators o WHERE o.status='active'`).all()).results
   const operators = actor.role === 'owner' ? (await env.DB.prepare(`SELECT o.id,o.email,o.display_name AS name,o.status,${roleSql} AS role FROM oa_operators o ORDER BY o.created_at`).all()).results : []
-  const commands = (await env.DB.prepare("SELECT c.id,c.actor_id AS actorId,c.type,c.created_at AS createdAt,CASE WHEN a.command_id IS NOT NULL THEN a.agent_name || ' for ' || a.sponsor_name ELSE NULL END AS attribution FROM larder_commands c LEFT JOIN larder_command_agents a ON a.command_id=c.id ORDER BY c.created_at DESC LIMIT 200").all()).results
+  const commands = (await env.DB.prepare("SELECT c.id,c.actor_id AS actorId,c.type,c.created_at AS createdAt,CASE WHEN a.command_id IS NOT NULL THEN a.agent_name || ' for ' || a.sponsor_name ELSE NULL END AS attribution FROM larder_commands c LEFT JOIN larder_command_agents a ON a.command_id=c.id WHERE c.type!='import.katana.replay' ORDER BY c.created_at DESC LIMIT 200").all()).results
   return { people: named, operators, commands }
 }
 
@@ -236,7 +236,22 @@ export async function executeCommand(env: Bindings, actor: Actor, body: any, aut
     const katana = type === 'import.katana.preview' || (type === 'import.commit' && s.imports.some(b => b.id === payload.importId && b.kit === 'katana'))
     if (result === undefined && type.startsWith('import.')) result = imports(c, type, payload, katana ? await nativeTeam(env) : undefined)
     if (result === undefined) fail('COMMAND', 'Unknown command type.')
-    if (katana && before.imports.some(b => b.id === result!.id && b.version === result!.version)) return respond({ ok: true, result, version: before.version })
+    if (katana && before.imports.some(b => b.id === result!.id && b.version === result!.version)) {
+      // Bind this command ID without publishing a second business activity. Keep
+      // only the review snapshot needed by the current-role response projection.
+      const guard = authority(actor)
+      const { files, plan, options: _options, ...receipt } = result!
+      const review = { ...receipt, files: files.map(({ content: _content, ...meta }: any) => meta),
+        plan: { members: plan.members, linkedPeople: plan.linkedPeople } }
+      const snapshot = { ok: true, result: review, version: before.version }
+      await env.DB.prepare(`INSERT INTO larder_commands SELECT ?,?,'import.katana.replay',?,?,?
+        WHERE (${guard.sql}) AND (SELECT version FROM larder_meta WHERE id=1)=?
+        ON CONFLICT(id) DO NOTHING`).bind(commandId, actor.id, digest, JSON.stringify(snapshot), c.now, ...guard.params, before.version).run()
+      const recorded = await saved(env.DB, commandId, digest, actor)
+      if (recorded) return respond(recorded)
+      if ((await load(env.DB)).version !== before.version) continue
+      throw new Problem('AUTH', 'Your session or role changed. Sign in again.', null, 401)
+    }
     enforceScope(c, before)
     if (!c.people && s.schedulePolicies.length && recoveryInputsChanged(before, s)) c.people = (await people(env, actor)).people as any
     observeRecovery(c, before, type, payload)

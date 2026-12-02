@@ -86,7 +86,7 @@ export function retention(c: Context, type: string, p: any): Row | undefined {
   if (party.contactErasedAt) fail('STATE', 'This contact has already been anonymized.')
   const plan = c.erasure ?? fail('INPUT', 'Review the contact erasure first.')
   const reason = scrubPersonalValues(text(p.reason, 'reason', 400), plan.values)
-  bump(party, { name: tombstone, email: '', ...(party.sourceId?.startsWith('katana:') ? { katanaPhone: '', katanaComment: '' } : {}), contactErasedAt: c.now })
+  bump(party, { name: tombstone, email: '', contactErasedAt: c.now })
   return row(c, 'contactErasures', { id: c.commandId, subjectId: party.id, scope: 'contact name and email', reason, consent: true, reviewedVersion: p.reviewedVersion, outcomes: preview.outcomes, retained: preview.retained })
 }
 
