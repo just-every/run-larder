@@ -94,7 +94,7 @@ export async function authResponse(request: Request, original: Bindings): Promis
    if (error.error === 'mail_unavailable') response = Response.json({ error: 'mail_off' }, response)
   }
   if (response && url.pathname === '/auth/settings/identity' && request.method === 'GET' && response.status === 200 && response.headers.get('content-type')?.includes(['text', 'html'].join('/'))) {
-   response = new Response((await response.text()).replace('<h2>Provider setup</h2>', '<h2>Provider setup</h2><p>Your identity provider and its hosting may charge under their own plans. Review those fees before enabling provider sign-in. Larder charges no connection or upgrade fee.</p>'), response)
+   response = new Response((await response.text()).replace('<h2>Provider setup</h2>', `<h2>Provider setup</h2><p>Your identity provider and its hosting may charge under their own plans. Review those fees before enabling provider sign-in. ${escape(branding.name)} charges no connection or upgrade fee.</p>`), response)
   }
   return fontDocumentResponse(response)
  }

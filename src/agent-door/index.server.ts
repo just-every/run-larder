@@ -1,4 +1,5 @@
 import { createAgentDoor, type Trust } from '../modules/agent-door/index.ts'
+import branding from '../branding.json'
 import type { Bindings } from '../auth.server'
 import { larderPeople } from './people'
 import { tools } from './tools'
@@ -11,7 +12,7 @@ function trust(env: Bindings): Trust | null {
 }
 export { larderBusinessSettings } from './business-settings.server'
 export function larderAgentDoor(env: Bindings) {
-  return createAgentDoor({ seed: 'larder', name: 'Larder', specialist: 'manufacturing planner', db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env),
+  return createAgentDoor({ seed: 'larder', name: branding.name, specialist: 'manufacturing planner', db: env.DB, origin: env.AUTH_ORIGIN, trust: trust(env),
     capabilities: ['tools', 'policy', 'pause', 'audit', 'idempotency'],
     people: larderPeople(env), tools: tools(env), resources: resources(env),
     notTools: [
