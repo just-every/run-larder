@@ -327,6 +327,10 @@ test('CAP-008 controlled nesting offcuts require their own certificate, inspecti
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
   await settled(page); await page.setViewportSize({ width: 1440, height: 1000 })
   const state = async () => (await (await page.request.get(origin + '/api/larder/state')).json())
+  if (!(await state()).schedulePolicies.length) {
+    const start = new Date().toISOString()
+    await command(page, 'schedule.protect', { asOf: start, days: 14, freezeUntil: start, manualLocks: [], reason: 'Review lot changes against the current plan' })
+  }
   const capture = async (name: string, region: ReturnType<typeof card>) => {
     if (!process.env.LARDER_SCREENSHOTS) return
     await mkdir(process.env.LARDER_SCREENSHOTS, { recursive: true })

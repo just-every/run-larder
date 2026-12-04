@@ -56,8 +56,6 @@ List new Markdown in `docs/site.json` as a page or GitHub-only file.
 
 ## About Larder
 
-## Work on Larder
-
 Read [CONTRACT.md](CONTRACT.md), [ACCEPTANCE.md](ACCEPTANCE.md), [API.md](API.md)
 and [MOVE-IN.md](MOVE-IN.md) before changing behavior. See [ADAPT.md](ADAPT.md)
 for the brand and operational defaults and [ADAPTING.md](ADAPTING.md) for the

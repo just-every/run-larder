@@ -205,7 +205,7 @@
       "executable": false
     },
     "AGENTS.md": {
-      "sha256": "1047e497c770ea24aa86c7eddaee8fcf0b6361930e3f3c9043c601349b7e18d2",
+      "sha256": "8f420f1c68c8d1842a0b368caf067358c5e7ae4e5bedd2cc579cf72edbe5c6de",
       "executable": false
     },
     "API.md": {
@@ -217,7 +217,7 @@
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "96224eb873624c65606b28964992de6c29db512c7ee6e7ce2fd96945f5ecac91",
+      "sha256": "207b157ece200fa7af5873ddc96def0355809cdee51b104c10fac131e9109409",
       "executable": false
     },
     "CONTRACT.md": {
@@ -2517,7 +2517,7 @@
       "executable": false
     },
     "src/larder/scheduling/fingerprint.ts": {
-      "sha256": "d07da4aa64d786f1b3ee181b672aee7576d3bb8bebb051d83b6684b75c17d4b0",
+      "sha256": "d881cfd5fc5a767da814daeb8ba3b29ece0de74f3c6497695ff5159a3410dc35",
       "executable": false
     },
     "src/larder/scheduling/finite.ts": {
@@ -5521,7 +5521,7 @@
       "executable": false
     },
     "tests/api/flows.test.mjs": {
-      "sha256": "73af3b71fa74ce29f786f92b770040989aa18e039a03ea29acb7c86c42adefc4",
+      "sha256": "bcdcde07e1442236b1ce0990d727fc1c547592a0a97c435f0aa74e99edc55f3b",
       "executable": false
     },
     "tests/api/follow-up.test.mjs": {
@@ -5633,7 +5633,7 @@
       "executable": false
     },
     "tests/api/subcontract.test.mjs": {
-      "sha256": "585391e5ba21427380cb4497b53d606765ded6c8ef8f2f9f41277e508e29ff4b",
+      "sha256": "58beceac6d4eedb177c30b827a73a3120a85d7b659772f70c9253445703d084d",
       "executable": false
     },
     "tests/api/supplier-replies.test.mjs": {
@@ -5665,7 +5665,7 @@
       "executable": false
     },
     "tests/api/work-transfers.test.mjs": {
-      "sha256": "76be976d1948a4786dec000260d4303410be206da9cbc527f1e18cf81e157fbc",
+      "sha256": "81843e35c7036a4addab2a9a609a9086771e42f0bb4abf45f48c9c7415d068dd",
       "executable": false
     },
     "tests/api/worker.ts": {
@@ -5793,11 +5793,11 @@
       "executable": false
     },
     "tests/browser/quality.spec.ts": {
-      "sha256": "230f7f21a7e43e9bddb93f6521853aa4a711ecfb21fc0a248198f8e15b3218b7",
+      "sha256": "61b58cba47cae24ce2138542b88319722a472ebc0421264241f3ebcf4c302501",
       "executable": false
     },
     "tests/browser/receiving.spec.ts": {
-      "sha256": "d965037b007bd95b366836e65ffdcd6b7101e21d8c9532cd892cf549b24e1e07",
+      "sha256": "070d8331fc21c3c70eb6b9a47e4fba2528dc4b19feacd0b78243acfa12417f0b",
       "executable": false
     },
     "tests/browser/resale-certificates.spec.ts": {

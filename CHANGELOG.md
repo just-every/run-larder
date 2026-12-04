@@ -5,6 +5,7 @@
 - Pins RER 0.2.190 and refreshes the shared company-agent door. The tool catalogue describes the existing native permissions and policy classes.
 - Setup accepts optional company details for Today and an opt-in public quote contact page. Migration 0030 adds the company profile table.
 - Inherits Base’s agent instructions for setup, adaptation, local proof and taking updates.
+- Uses the stored record shape in schedule review, so receipts, nesting, subcontracting and work transfers can post when optional record fields are absent.
 
 ## 0.1.6
 

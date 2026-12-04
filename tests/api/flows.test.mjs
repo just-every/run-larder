@@ -2050,7 +2050,10 @@ const checkControlledSourceRecoveryRequiresCurrentEvidenceQuarantines = ['CAP-00
     }
   }
   const h = await installation({ now: '2026-10-25T12:00:00.000Z' }); t.after(() => h.close())
+  const start = '2026-10-25T12:00:00Z'
+  await h.command('schedule.protect', { asOf: start, days: 14, freezeUntil: start, manualLocks: [], reason: 'Review stock changes against the current plan' })
   const f = await nestingWorkshop(h, undefined, true)
+  assert.ok((await h.state()).schedulePlans.some(plan => plan.event?.type === 'receipt.create'))
   const warehouse = await h.person(['synthetic-larder-2002', 'example.test'].join('@'), 'warehouse')
   const agent = await h.person(['synthetic-larder-2003', 'example.test'].join('@'), 'agent')
   await h.command('certificate.requirements', { itemId: f.sheet.id, types: ['coa'], note: 'Exact lot certificate required' })
@@ -2092,6 +2095,7 @@ const checkControlledSourceRecoveryRequiresCurrentEvidenceQuarantines = ['CAP-00
   assert.equal(s.certificates.some(d => d.lotId === recovered.id), false)
   assert.equal(s.inspections.some(i => i.subjectId === recovered.id), false)
   for (const key of ['scheduleBookings', 'schedulePolicies', 'salesOrders']) assert.deepEqual(s[key], before[key], key)
+  assert.ok(s.schedulePlans.some(plan => plan.event?.commandId === posted.commandId && plan.automation?.status === 'review'))
   assert.deepEqual((await h.send('nest.approve', payload, { commandId: posted.commandId })).body, posted.body)
   assert.deepEqual((await h.state()).movements, s.movements)
   const release = { itemId: f.sheet.id, locationId: f.loc.id, lotId: recovered.id, quantity: '2', decision: 'release', reason: 'Own recovery evidence reviewed' }
