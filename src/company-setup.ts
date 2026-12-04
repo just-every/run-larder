@@ -28,7 +28,7 @@ export function projectCompanySetup(content: FirstRunContent | undefined, brandN
   if (!content) return { withdrawQuotePage: false }
   const publicPage = content.publishQuotePage === true
   const email = publicPage ? text(content.email, 254) : ''
-  const suppliedHours = object(content.hours)
+  const suppliedHours = object(publicPage ? content.hours : undefined)
   const profile: CompanyProfile = {
     name: text(content.name, 120) || brandName,
     publicPage,

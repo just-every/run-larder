@@ -1893,7 +1893,7 @@
       "executable": false
     },
     "src/company-setup.ts": {
-      "sha256": "86bcc183cd6e9575f18d794de31752bdb266631c478741c8c1ca89dcef05c0f9",
+      "sha256": "85e266ad451526a4b47299e3f56f53f07897e20ff06e41eb7106bdbf7653a1fb",
       "executable": false
     },
     "src/demo.ts": {
@@ -5869,7 +5869,7 @@
       "executable": false
     },
     "tests/runtime.mjs": {
-      "sha256": "215efd221252de5b4588f93496768269b9d9bd721fe7d48bc2ae109e525d8c17",
+      "sha256": "ab0adf20ea14eb7acf77d24458d461aaa3839905d69681fc68b3e8da86c0dca5",
       "executable": false
     },
     "tsconfig.json": {

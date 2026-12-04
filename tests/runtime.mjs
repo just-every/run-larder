@@ -50,6 +50,12 @@ const privateAddress = 'Synthetic Ashgrove contact address'
 const excluded = /Synthetic Ashgrove contact address|ASHGROVE-INTERNAL-001|ASHGROVE-PRIVATE-PERSON|812345\.67/
 const seededOffer = { name: 'Custom milling', description: 'Made to drawing' }
 const businessMailbox = 'workshop-quotes@example.test'
+const publicHours = ['08:12-11:43']
+const publicTimeZone = 'Europe/Andorra'
+const replacementContact = {
+  email: 'replacement@example.test', hours: { fri: ['16:17-18:19'] }, timeZone: 'Pacific/Chatham',
+}
+const replacementValues = [replacementContact.email, ...replacementContact.hours.fri, replacementContact.timeZone]
 
 function build(cwd) {
   execFileSync(process.execPath, [join(cwd, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { cwd, env })
@@ -67,7 +73,14 @@ async function assertBundleProjection(cwd) {
     for (const asset of (await readdir(output, { recursive: true })).filter(path => path.endsWith('.js'))) {
       const bytes = await readFile(join(output, asset), 'utf8')
       assert.doesNotMatch(bytes, excluded, asset)
-      if (target === 'client') assert.doesNotMatch(bytes, /workshop-quotes@example\.test|Made to drawing/, asset)
+      for (const value of replacementValues) {
+        assert.ok(!bytes.includes(value), `${target}/${asset} embeds opted-out contact value ${value}`)
+      }
+      if (target === 'client') {
+        for (const value of [businessMailbox, seededOffer.description, ...publicHours, publicTimeZone]) {
+          assert.ok(!bytes.includes(value), `${target}/${asset} embeds profile value ${value}`)
+        }
+      }
     }
   }
 }
@@ -124,6 +137,7 @@ try {
   const token = 'synthetic-branding-bootstrap-token-0123456789'
   const publicContent = {
     name, address: privateAddress, publishQuotePage: true, email: businessMailbox,
+    hours: { mon: publicHours }, timeZone: publicTimeZone,
     people: [{ name: 'ASHGROVE-PRIVATE-PERSON' }],
     offers: [{ ...seededOffer, sku: 'ASHGROVE-INTERNAL-001', price: 812345.67 }],
   }
@@ -141,6 +155,8 @@ try {
   const quoteHtml = await quotePage.text()
   assert.match(quoteHtml, /Custom milling/)
   assert.match(quoteHtml, /href="mailto:workshop-quotes@example\.test\?subject=Quote%20enquiry"/)
+  assert.ok(quoteHtml.includes(`<dt>Monday</dt><dd>${publicHours[0]}</dd>`))
+  assert.ok(quoteHtml.includes(`<p>${publicTimeZone}</p>`))
   assert.match(quoteHtml, /href="\/signin\?returnTo=%2Fapp"/)
   assert.doesNotMatch(quoteHtml, excluded)
   assert.equal((await fetch(origin, { method: 'POST' })).status, 405)
@@ -203,23 +219,36 @@ try {
     await stop()
     await writeFirstRun(branded, content)
     build(branded)
+    await assertBundleProjection(branded)
     await start(branded, bindings)
   }
   await reload({ name, about: 'Do not overwrite the existing profile' })
   assert.equal((await fetch(origin)).headers.get('x-rer-document'), 'company-home')
   assert.deepEqual((await readState()).companyProfile, state.companyProfile)
 
-  await reload({ name, publishQuotePage: false, email: 'replacement@example.test' })
+  await reload({ name, about: 'Do not overwrite the existing profile', publishQuotePage: false, ...replacementContact })
   const withdrawn = await fetch(origin)
   assert.equal(withdrawn.status, 200)
   assert.notEqual(withdrawn.headers.get('x-rer-document'), 'company-home')
-  assert.doesNotMatch(await withdrawn.text(), /workshop-quotes@example\.test|replacement@example\.test|Custom milling/)
+  const lobbyHtml = await withdrawn.text()
+  for (const value of [businessMailbox, seededOffer.name, ...publicHours, publicTimeZone, ...replacementValues]) {
+    assert.ok(!lobbyHtml.includes(value), `Lobby exposes withdrawn profile value ${value}`)
+  }
   const retained = { ...state.companyProfile, publicPage: false }
   assert.deepEqual((await readState()).companyProfile, retained)
   await reload(publicContent)
   assert.notEqual((await fetch(origin)).headers.get('x-rer-document'), 'company-home')
   assert.deepEqual((await readState()).companyProfile, retained)
-  console.log('Company setup passed against emitted Workers: confirmation gate, bundle projection, omission, explicit withdrawal and replay.')
+  await stop()
+  const [{ results: [{ profile }] }] = JSON.parse(execFileSync(process.execPath, [
+    ...wrangler, 'd1', 'execute', 'foundation', '--local', '--persist-to', persist, '--config', config,
+    '--command', 'SELECT profile FROM larder_company_profile WHERE singleton = 1', '--json',
+  ], { encoding: 'utf8', env }))
+  assert.deepEqual(JSON.parse(profile), {
+    ...retained, email: businessMailbox, phone: '', website: '',
+    hours: [{ day: 'mon', ranges: publicHours }], timeZone: publicTimeZone,
+  })
+  console.log('Company setup passed against emitted Workers: confirmation gate, bundle projection, publication consent for contact and hours, withdrawal and retained schedule on replay.')
 } finally {
   await stop()
   if (branded) await rm(branded, { recursive: true, force: true })
