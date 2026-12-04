@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- Pins RER 0.2.194 and refreshes the shared company-agent door conformance checks.
+- No database migrations since 0.1.7.
+
 ## 0.1.7
 
 - Pins RER 0.2.191 and refreshes the shared company-agent door. The tool catalogue describes the existing native permissions and policy classes.

@@ -1,10 +1,8 @@
 {
-  "version": "0.1.7",
-  "previousVersion": "0.1.6",
-  "publicReleaseNotes": "Pins RER 0.2.191, adds the shared owner-mail smoke route, applies optional company first content during setup, refreshes the existing company-agent door and carries Base’s agent instructions.",
-  "migrations": [
-    "migrations/core/0030_company_profile.sql"
-  ],
+  "version": "0.1.8",
+  "previousVersion": "0.1.7",
+  "publicReleaseNotes": "Pins RER 0.2.194 and refreshes the shared company-agent door conformance checks. This update has no database migrations.",
+  "migrations": [],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve your branding, first-run answers and applied migrations when merging. Back up and rehearse migration 0030 on restored data before taking the release live. It adds the company profile table. Keep filled first-run and branding files private. Supply company answers for the Today page and explicitly opt in to publish or opt out to withdraw the quote page. See OPERATIONS.md to restore the previous Worker while retaining migration 0030 and its table."
+  "agentUpdateInstructions": "Preserve your branding, first-run answers and applied migrations when merging. Back up your installation and verify the updated checkout before switching. Keep the v0.1.7 source and backup together for put-back. Migration 0030 already ships in v0.1.7 and remains applied."
 }
