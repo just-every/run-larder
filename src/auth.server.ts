@@ -5,7 +5,7 @@ import { firstRunResponse } from './base/setup'
 import { fontHead } from './base/font-head'
 import { fontDocumentResponse } from './base/font-response'
 import { themeFrame } from './base/theme-frame'
-import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
+import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, normalizeEmail, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
 import branding from 'virtual:larder-branding'
 import { installationTheme } from './installation-brand'
@@ -81,7 +81,7 @@ export async function authResponse(request: Request, original: Bindings): Promis
   const shared = { db: env.DB, authConfig: authConfig(env), clientIp: (req: Request) => req.headers.get('CF-Connecting-IP') ?? '' }
   if (env.RER_OWNER_CLAIM_PUBLIC_KEYS) return createOwnerClaimHandler({ ...shared,
    issuer: env.RER_OWNER_CLAIM_ISSUER ?? '', installationId: env.RER_OWNER_CLAIM_INSTALLATION_ID ?? '',
-   appOrigin: env.AUTH_ORIGIN, expectedEmail: env.OWNER_EMAIL, publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS),
+   appOrigin: env.AUTH_ORIGIN, expectedEmail: normalizeEmail(env.OWNER_EMAIL), publicKeys: JSON.parse(env.RER_OWNER_CLAIM_PUBLIC_KEYS),
   })(request)
   return createIdpOwnerClaimHandler(shared)(request)
  }

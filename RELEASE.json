@@ -2,6 +2,29 @@
   "version": "0.1.8",
   "previousVersion": "0.1.7",
   "publicReleaseNotes": "Pins RER 0.2.194, refreshes the company-agent door checks and applies 0031_owner_mail_proof.sql for verified owner mailbox authority. For v0.1.7 put-back, retain the migration and its ledger and set mail off to keep outbound mail refused.",
+  "contractChanges": {
+    "BASE-ACCESS-001": {
+      "change": "changed",
+      "summary": "Business owner claims use the same configured email normalization as operator sign-in.",
+      "was": "The configured owner email had to be lowercase and free of surrounding whitespace for a signed Business claim to complete.",
+      "now": "The Business claim compares the canonical signed address with the trimmed, lowercase configured owner email."
+    },
+    "GOV-006": {
+      "change": "changed",
+      "summary": "Enabled sender proof requires installation-local verification of the current owner's mailbox.",
+      "was": "The managed relay sender check could rely on a previously recorded linked-owner grant.",
+      "now": "Confirmed owner email sign-in, verified provider sign-in or a fresh linked IdP owner claim can establish local mailbox authority for the current owner, address and revision.",
+      "migrationIds": ["0031_owner_mail_proof.sql"]
+    },
+    "GOV-007": {
+      "change": "changed",
+      "summary": "An installation restore requires fresh verification before owner sender proof can succeed.",
+      "was": "Installation archives retained claim history and pending sign-in confirmations without revoking those confirmations on restore.",
+      "now": "Restore retains claim history, clears destination mailbox authority and invalidates pending source confirmations.",
+      "migrationIds": ["0031_owner_mail_proof.sql"]
+    }
+  },
+  "extensionPointChanges": [],
   "migrations": [
     {
       "id": "0031_owner_mail_proof.sql",
