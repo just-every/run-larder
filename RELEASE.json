@@ -1,7 +1,7 @@
 {
   "version": "0.1.7",
   "previousVersion": "0.1.6",
-  "publicReleaseNotes": "Pins RER 0.2.190, applies optional company first content during setup, refreshes the existing company-agent door and carries Base’s agent instructions.",
+  "publicReleaseNotes": "Pins RER 0.2.191, adds the shared owner-mail smoke route, applies optional company first content during setup, refreshes the existing company-agent door and carries Base’s agent instructions.",
   "migrations": [
     "migrations/core/0030_company_profile.sql"
   ],
