@@ -11,6 +11,6 @@ declare module 'virtual:larder-branding' {
 }
 
 declare module 'virtual:larder-first-run' {
-  const firstRun: { content?: import('@runeditrun/rer/modules/first-run').FirstRunContent }
+  const firstRun: ReturnType<typeof import('./company-setup').projectCompanySetup>
   export default firstRun
 }

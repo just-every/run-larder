@@ -2,7 +2,7 @@ import { fontHead } from './base/font-head'
 import { rejectedResponse } from './base/rejected-response'
 import { themeFrame } from './base/theme-frame'
 import { installationBrand, installationTheme } from './installation-brand'
-import type { CompanyProfile } from './company-profile.server'
+import type { CompanyProfile } from './company-setup'
 
 const escape = (value: string) => value.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 const dayNames = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' }

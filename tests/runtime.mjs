@@ -46,7 +46,33 @@ async function stop() {
   }
 }
 
-async function brandedCheckout(name) {
+const privateAddress = 'Synthetic Ashgrove contact address'
+const excluded = /Synthetic Ashgrove contact address|ASHGROVE-INTERNAL-001|ASHGROVE-PRIVATE-PERSON|812345\.67/
+const seededOffer = { name: 'Custom milling', description: 'Made to drawing' }
+const businessMailbox = 'workshop-quotes@example.test'
+
+function build(cwd) {
+  execFileSync(process.execPath, [join(cwd, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { cwd, env })
+}
+
+async function writeFirstRun(cwd, content) {
+  const path = join(cwd, 'src/first-run.json')
+  const declaration = JSON.parse(await readFile(path, 'utf8'))
+  await writeFile(path, JSON.stringify({ ...declaration, content }))
+}
+
+async function assertBundleProjection(cwd) {
+  for (const target of ['client', 'server']) {
+    const output = join(cwd, 'dist', target)
+    for (const asset of (await readdir(output, { recursive: true })).filter(path => path.endsWith('.js'))) {
+      const bytes = await readFile(join(output, asset), 'utf8')
+      assert.doesNotMatch(bytes, excluded, asset)
+      if (target === 'client') assert.doesNotMatch(bytes, /workshop-quotes@example\.test|Made to drawing/, asset)
+    }
+  }
+}
+
+async function brandedCheckout(name, content) {
   const root = process.cwd(), checkout = await mkdtemp(join(tmpdir(), 'larder-branding-'))
   try {
     await cp(root, checkout, { recursive: true, filter: source => {
@@ -56,21 +82,10 @@ async function brandedCheckout(name) {
     await symlink(join(root, 'node_modules'), join(checkout, 'node_modules'), 'dir')
     const path = join(checkout, 'src/branding.json')
     const current = JSON.parse(await readFile(path, 'utf8'))
-    const address = 'Synthetic Ashgrove contact address'
-    await writeFile(path, JSON.stringify({ ...current, name, contact: { address } }))
-    const firstRunPath = join(checkout, 'src/first-run.json')
-    const firstRun = JSON.parse(await readFile(firstRunPath, 'utf8'))
-    await writeFile(firstRunPath, JSON.stringify({ ...firstRun, content: {
-      name, address, publishQuotePage: true, email: 'quotes@example.test',
-      offers: [{ name: 'Custom milling', description: 'Made to drawing', sku: 'ASHGROVE-INTERNAL-001', price: 123.45 }],
-    } }))
-    execFileSync(process.execPath, [join(checkout, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], {
-      cwd: checkout, env,
-    })
-    const assets = join(checkout, 'dist/client/assets')
-    for (const file of (await readdir(assets)).filter(file => file.endsWith('.js'))) {
-      assert.doesNotMatch(await readFile(join(assets, file), 'utf8'), /Synthetic Ashgrove contact address|ASHGROVE-INTERNAL-001/)
-    }
+    await writeFile(path, JSON.stringify({ ...current, name, contact: { address: privateAddress } }))
+    await writeFirstRun(checkout, content)
+    build(checkout)
+    await assertBundleProjection(checkout)
     return checkout
   } catch (error) {
     await rm(checkout, { recursive: true, force: true })
@@ -107,21 +122,27 @@ try {
   await stop()
   const name = 'Ashgrove Precision Fabrication'
   const token = 'synthetic-branding-bootstrap-token-0123456789'
-  branded = await brandedCheckout(name)
-  await start(branded, {
+  const publicContent = {
+    name, address: privateAddress, publishQuotePage: true, email: businessMailbox,
+    people: [{ name: 'ASHGROVE-PRIVATE-PERSON' }],
+    offers: [{ ...seededOffer, sku: 'ASHGROVE-INTERNAL-001', price: 812345.67 }],
+  }
+  branded = await brandedCheckout(name, publicContent)
+  const bindings = {
     AUTH_ORIGIN: origin, AUTH_LOCAL: 'true', OWNER_EMAIL: 'owner@example.test',
     SESSION_SECRET: 'synthetic-branding-session-secret-0123456789',
     INSTALLATION_KEY: 'synthetic-branding-installation-key-0123456789',
     SETUP_TOKEN: token, MAIL_PROVIDER: 'none',
-  })
+  }
+  await start(branded, bindings)
   const quotePage = await fetch(origin)
   assert.equal(quotePage.status, 200)
   assert.equal(quotePage.headers.get('x-rer-document'), 'company-home')
   const quoteHtml = await quotePage.text()
   assert.match(quoteHtml, /Custom milling/)
-  assert.match(quoteHtml, /href="mailto:quotes@example\.test\?subject=Quote%20enquiry"/)
+  assert.match(quoteHtml, /href="mailto:workshop-quotes@example\.test\?subject=Quote%20enquiry"/)
   assert.match(quoteHtml, /href="\/signin\?returnTo=%2Fapp"/)
-  assert.doesNotMatch(quoteHtml, /Synthetic Ashgrove contact address|ASHGROVE-INTERNAL-001|123\.45/)
+  assert.doesNotMatch(quoteHtml, excluded)
   assert.equal((await fetch(origin, { method: 'POST' })).status, 405)
   const quoteHead = await fetch(origin, { method: 'HEAD' })
   assert.equal(quoteHead.headers.get('x-rer-document'), 'company-home')
@@ -142,16 +163,28 @@ try {
   assert.match(await workspace.text(), /Finish setup/)
   const staffHome = await fetch(origin, { headers: { cookie } })
   assert.match(await staffHome.text(), /href="\/app"/)
-  const state = await (await fetch(`${origin}/api/larder/state`, { headers: { cookie } })).json()
-  assert.deepEqual(state.companyProfile.offers, [{ name: 'Custom milling', description: 'Made to drawing' }])
-  assert.deepEqual(state.commands, [])
-  assert.equal(state.companyProfile.publicPage, true)
+  for (const path of ['/state', '/archive', '/v1/catalog']) {
+    const pending = await fetch(origin + '/api/larder' + path, { headers: { cookie } })
+    assert.equal(pending.status, 403)
+    assert.equal(pending.headers.get('cache-control'), 'no-store')
+    assert.equal((await pending.json()).error.code, 'SETUP_REQUIRED')
+  }
+  const beforeConfirmation = await fetch(origin + '/app', { headers: { cookie }, redirect: 'manual' })
+  assert.equal(beforeConfirmation.headers.get('location'), '/setup')
+  const readState = async () => {
+    const response = await fetch(origin + '/api/larder/state', { headers: { cookie } })
+    assert.equal(response.status, 200)
+    return response.json()
+  }
   const setup = await fetch(`${origin}/setup`, {
     method: 'POST', redirect: 'manual',
     headers: { origin, cookie, 'content-type': 'application/x-www-form-urlencoded' },
     body: new URLSearchParams({ confirm: 'yes' }),
   })
   assert.equal(setup.status, 303)
+  const state = await readState()
+  assert.deepEqual(state.companyProfile, { name, about: '', offers: [seededOffer], publicPage: true })
+  assert.deepEqual(state.commands, [])
   const app = await fetch(`${origin}/app`, { headers: { cookie }, redirect: 'manual' })
   assert.equal(app.status, 200)
   const appHtml = await app.text()
@@ -165,6 +198,28 @@ try {
   const agentsHtml = await agents.text()
   assert.ok(agentsHtml.includes(`<a href="/app">${name}</a>`))
   assert.equal(agentsHtml.includes('>Larder<'), false)
+
+  const reload = async content => {
+    await stop()
+    await writeFirstRun(branded, content)
+    build(branded)
+    await start(branded, bindings)
+  }
+  await reload({ name, about: 'Do not overwrite the existing profile' })
+  assert.equal((await fetch(origin)).headers.get('x-rer-document'), 'company-home')
+  assert.deepEqual((await readState()).companyProfile, state.companyProfile)
+
+  await reload({ name, publishQuotePage: false, email: 'replacement@example.test' })
+  const withdrawn = await fetch(origin)
+  assert.equal(withdrawn.status, 200)
+  assert.notEqual(withdrawn.headers.get('x-rer-document'), 'company-home')
+  assert.doesNotMatch(await withdrawn.text(), /workshop-quotes@example\.test|replacement@example\.test|Custom milling/)
+  const retained = { ...state.companyProfile, publicPage: false }
+  assert.deepEqual((await readState()).companyProfile, retained)
+  await reload(publicContent)
+  assert.notEqual((await fetch(origin)).headers.get('x-rer-document'), 'company-home')
+  assert.deepEqual((await readState()).companyProfile, retained)
+  console.log('Company setup passed against emitted Workers: confirmation gate, bundle projection, omission, explicit withdrawal and replay.')
 } finally {
   await stop()
   if (branded) await rm(branded, { recursive: true, force: true })

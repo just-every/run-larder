@@ -155,6 +155,16 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
     const boot = await request('/auth/bootstrap', { method: 'POST', body: { token: setup, displayName: 'Olive Owner' } })
     assert.equal(boot.status, 303, await boot.text())
     owner = boot.headers.getSetCookie().map(v => v.split(';')[0]).join('; ')
+    const confirmSetup = async () => {
+      const confirmed = await fetch(origin + '/setup', {
+        method: 'POST', redirect: 'manual',
+        headers: { origin, cookie: owner, connection: 'close' },
+        body: new URLSearchParams({ confirm: 'yes' }),
+      })
+      assert.equal(confirmed.status, 303, await confirmed.text())
+      assert.equal(confirmed.headers.get('location'), '/app')
+    }
+    await confirmSetup()
     const send = async (type, payload, opts = {}) => {
       const commandId = opts.commandId ?? randomUUID()
       const res = await request('/api/larder/commands', { method: 'POST', body: { commandId, type, payload }, as: opts.as ?? owner })
@@ -204,7 +214,7 @@ export async function installation({ now, modelEdge, modelKey, publicCommands = 
         await mf.ready
         db = await mf.getD1Database('DB')
       }
-    }, async signInOwner() {
+    }, confirmSetup, async signInOwner() {
       const sent = await request('/auth/magic-link', { method: 'POST', as: '', body: { email: bindings().OWNER_EMAIL } })
       assert.equal(sent.status, 202, await sent.text())
       const token = String(mails.at(-1).text).match(/http[^\s]+\/auth\/confirm\?token=([^\s]+)/)

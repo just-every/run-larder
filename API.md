@@ -2,6 +2,10 @@
 
 The browser/API uses native sessions. Company agents enter the shared `/mcp` door with owner-bound Business credentials and signed company policy; see [Company agents](docs/company-agents.md). Existing native `agent` accounts keep their narrow draft/proposal role. Device, integration and import credentials retain their own native doors and purposes.
 
+The owner confirms the installation at `/setup` before private Larder API
+requests can succeed. Before confirmation, authenticated requests receive
+HTTP 403 with `SETUP_REQUIRED`. Unauthenticated requests receive HTTP 401.
+
 - `GET /api/larder/state` — every record, the formatted movement ledger, reservations, positions, availability per item, shortages, weekly forecasts/MPS, the exception queue and owned `followUpCases` (including closed-case history), recent recorded actions and (for the owner) the team.
 - `GET /api/larder/orders/<id>/explanations/delay` — the outstanding delivery schedules past their promised UTC day, with dated material shortages, unallocated late PO candidates, released work and evidence gaps. `GET /api/larder/orders/<id>/explanations/margin` — the order’s quoted, recognized and open-commitment USD margins and their reconciliation on the current order terms, with movement, charge and job references. Both use current native sessions and location scope and return an `asOf` instant. If the underlying delivery balance crosses locations, the explanation has `restricted: true` and omits the balance. Margin additionally requires owner, manager or accounts access without a cost restriction.
 - `GET /api/larder/planning/pegging` — current dated forward/reverse material allocations; see MRP-002 below.

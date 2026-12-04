@@ -13,7 +13,7 @@ import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './au
 import { installedIdentity, installationTheme, installationThemeResponse } from './installation-brand'
 import { larderAgentDoor, larderBusinessSettings } from './agent-door/index.server'
 import { larderResponse, runScheduledLarder } from './larder/api'
-import { applyCompanyProfile, readCompanyProfile } from './company-profile.server'
+import { readCompanyProfile, saveCompanyProfile, withdrawCompanyQuotePage } from './company-profile.server'
 import { companyHome } from './company-home'
 import firstRun from 'virtual:larder-first-run'
 
@@ -38,6 +38,12 @@ const worker = {
     if (asset) return asset
     const bindings = runtimeBindings(env)
     const path = new URL(request.url).pathname
+    // Run on startup and when reading the page, even after restoring a profile
+    // whose earlier first-content receipt has already been recorded.
+    if (firstRun.withdrawQuotePage && bindings.RER_DEMO !== '1' &&
+      (path === '/health' || path === '/' || path === '/api/larder/state')) {
+      await withdrawCompanyQuotePage(bindings.DB)
+    }
     if (path === installationTheme) return installationThemeResponse(request.method)
     if (['/api/rer/business-settings','/rer-business-logo','/rer-business.css'].includes(path)) {
       const business = await larderBusinessSettings(bindings).handle(request)
@@ -66,7 +72,9 @@ const worker = {
   },
 } satisfies ExportedHandler<Bindings>
 
-export default withDemo<Bindings, typeof worker>(withFirstRun<Bindings, typeof worker>(worker, {
-  content: firstRun.content,
-  apply: applyCompanyProfile,
-}), { seed: seedDemo })
+const profile = firstRun.profile
+const installed = profile ? withFirstRun<Bindings, typeof worker>(worker, {
+  content: profile,
+  apply: ({ DB }) => saveCompanyProfile(DB, profile),
+}) : worker
+export default withDemo<Bindings, typeof worker>(installed, { seed: seedDemo })

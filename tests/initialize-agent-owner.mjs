@@ -10,6 +10,12 @@ export default async function ({ request, origin, claim, displayName, returnTo }
   })
   if(bootstrap.status!==303)throw Error('Native owner claim failed')
   const cookie=bootstrap.headers.getSetCookie().map(value=>value.split(';',1)[0]).join('; ')
+  const confirmed = await request(origin + '/setup', {
+    method: 'POST', redirect: 'manual',
+    headers: { Origin: origin, Cookie: cookie, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ confirm: 'yes' }).toString(),
+  })
+  if (confirmed.status !== 303 || confirmed.headers.get('location') !== '/app') throw Error('Native owner setup confirmation failed')
   async function command(type,payload){
     const response=await request(origin+'/api/larder/commands',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({commandId:randomUUID(),type,payload})})
     const value=await response.json()

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { CompanyProfile } from '../company-profile.server'
+import type { WorkspaceCompanyProfile } from '../company-profile.server'
 import type { Scope } from '../larder/scope'
 
 export type Rec = { id: string; version: number; [key: string]: any }
@@ -7,7 +7,7 @@ type SalesInvoiceStatus = { status?: string; canInvoiceAll?: boolean; lines?: { 
 export type LarderState = {
   version: number
   actor: { id: string; name: string; role: string; scope?: Scope }
-  companyProfile: CompanyProfile | null
+  companyProfile: WorkspaceCompanyProfile | null
   salesInvoices?: Record<string, SalesInvoiceStatus | string>
   [key: string]: any
 }

@@ -114,16 +114,30 @@ and detaches when run without a terminal, unless overridden by a flag. Stop `dev
 ### Set up for a company
 
 A private answers file can include a `company` object alongside `OWNER_EMAIL`.
-Use `name`, `about`, `offers` (each with a `name` and optional `description`),
-and `hours` with a `timeZone`. Staff see the name and offers on Today. Set
-`publishQuotePage` to `true` only with the company's approval to publish that
-description, those offers and hours, and the supplied public `email`, `phone`,
-and `website` at `/`. Customers can contact the company directly. Staff still
-sign in and confirm the owner account through the existing setup flow.
+Supply the company name and use `about`, `offers` (each with a `name` and
+optional `description`), or `hours` with a `timeZone` as needed. Each is
+optional. Staff see the name, description and offers on Today after the owner
+confirms setup at `/setup`. Private workspace requests require that confirmation.
 
-A retry preserves the first saved profile. Without first content, the app
-opens with the Lobby and empty operational records. Staff enter verified
-items, customers, prices and stock through the native workflow or move-in.
+With the company's approval, set `publishQuotePage` to `true` to publish the
+provided quote details at `/`. A public contact alone, such as `email`, is
+enough. To withdraw an existing quote page, repeat setup with
+`company.publishQuotePage` explicitly set to `false`. Hosted changes take
+effect when the approved Worker built with those answers is serving traffic.
+The Lobby takes over and the signed-in profile is preserved. Leaving the
+choice out preserves the existing publication state. Replaying earlier
+answers preserves both the saved profile and a recorded withdrawal.
+
+Run company setup in a private checkout. Keep the answers file mode 0600.
+RER writes the filled `src/first-run.json` and may add contact information to
+`src/branding.json`. Both are tracked seed files. Keep the filled copies
+private and leave them out of commits to the seed. The browser bundle gets
+only public branding. The Worker gets the projected profile fields it uses,
+including approved public contact fields. Keep company-specific Worker
+artifacts private, along with exported profiles and original answers.
+
+Without first content, the app starts with the Lobby and an empty operational
+ledger. Staff enter verified records through the native workflow or move-in.
 
 ```sh
 rer verify

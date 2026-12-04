@@ -26,7 +26,7 @@ const stable = value => Array.isArray(value) ? value.map(stable) : value && type
 test('LARDER-020 an installation backup restores into a reset installation', async t => {
   const h = await installation({ publicCommands: true, now: '2026-10-29T12:00:00.000Z' }); t.after(() => h.close())
   const companyProfile = {
-    name: 'Workshop Co', about: 'Made to order', offers: [{ name: 'Serving board', description: '' }],
+    name: 'Workshop Co', publicPage: false, about: 'Made to order', offers: [{ name: 'Serving board', description: '' }],
     email: 'orders@example.test', phone: '', website: '', timeZone: 'America/New_York', hours: [],
   }
   await h.db.batch([
@@ -163,8 +163,14 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
     .filter(row => held.has(row.id)).map(row => ({ operator_id: row.id, operator_version: row.version })))
   assert.equal((await h.request('/api/larder/state')).status, 401, 'Old sessions are not restored')
   await h.signInOwner()
+  const pendingSetup = await h.request('/api/larder/state')
+  assert.equal(pendingSetup.status, 403)
+  assert.equal((await pendingSetup.json()).error.code, 'SETUP_REQUIRED')
+  await h.confirmSetup()
   const after = await h.invariant(), restored = await businessArchive(h)
-  assert.deepEqual(after.companyProfile, companyProfile)
+  const { name, about, offers, publicPage } = companyProfile
+  assert.deepEqual(after.companyProfile, { name, about, offers, publicPage })
+  assert.deepEqual(JSON.parse((await rows(h.db, 'larder_company_profile'))[0].profile), companyProfile)
   assert.deepEqual(restored, archive, 'All persisted collections, commands, links and attachment digests round trip')
   assert.deepEqual(await journal(h), eventJournal, 'Public installation backup preserves journal identities and cursors without re-emission')
   assert.equal(h.outboundCount(), outboundBeforeBackup + 1, 'Only the explicit fresh sign-in requested mail; restore has no provider effect')

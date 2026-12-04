@@ -88,6 +88,29 @@ applied migration bytes. Export the supported Larder records and attachments,
 restore into empty resources, establish a fresh native owner, then re-export
 and compare every record and attachment before routing traffic.
 
+### Restore the previous Worker after 0.1.7
+
+Migration `0030_company_profile.sql` adds a table that the v0.1.6 Worker can
+ignore. For a code rollback, pause writes and export the current installation.
+Record the current and previous Worker version IDs, the identity of the bound
+D1 database and the applied entry for 0030. Check that the previous version has
+the expected origin, database and sign-in settings.
+
+In the owner's Cloudflare dashboard, open the installation Worker and its
+**Deployments** tab. Roll back to the retained, known-good v0.1.6 Worker version
+and its assets on the same Worker. Keep the current D1 database and bindings.
+Retain `larder_company_profile` and the 0030 entry in the deployment migration
+ledger (`d1_migrations`, or `_rer_deploy_migrations` on an older installation).
+Use the retained version for this rollback. An ordinary deploy from the old
+checkout declares a shorter migration history.
+
+Check `/health`, sign in again as the owner using the installation's normal
+sign-in method, and open an existing stock ledger entry. Compare its item,
+location, movement identity and quantity with the pre-rollback read. Recheck
+the 0030 table and migration entry, then resume writes. To return to 0.1.7 or a
+later version, deploy with the full migration history intact. The runner can
+then recognize 0030 as already applied.
+
 The generated private INSTALLATION_KEY seals dependency signing keys. Keep its
 private custody with installation recovery settings. Migration
 ./migrations/core/0019_dependency_keys_sealed.sql upgrades existing dependency

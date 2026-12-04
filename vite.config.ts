@@ -6,6 +6,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { archiveOutputGuard } from '@runeditrun/rer/archive-output'
+import { projectCompanySetup } from './src/company-setup'
 
 // Only `vite dev` loads the local-only entry and the checkout's dev key; a build
 // keeps src/server.ts and never sees either (rer build checks its output).
@@ -43,7 +44,10 @@ const privateSetupFiles: Plugin = {
     }
     if (id === '\0' + firstRunModule && this.environment.config.consumer === 'server') {
       this.addWatchFile(firstRunPath)
-      return `export default ${JSON.stringify(JSON.parse(readFileSync(firstRunPath, 'utf8')))}`
+      this.addWatchFile(brandingPath)
+      const { content } = JSON.parse(readFileSync(firstRunPath, 'utf8'))
+      const { name } = JSON.parse(readFileSync(brandingPath, 'utf8'))
+      return `export default ${JSON.stringify(projectCompanySetup(content, name))}`
     }
   },
 }

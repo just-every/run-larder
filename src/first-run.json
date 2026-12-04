@@ -1,9 +1,9 @@
 {
   "opens": "the staff workspace at /app and the optional public quote contact page at /",
   "takes": {
-    "about": { "label": "company description" },
-    "offers": { "label": "offers for quote enquiries (names and descriptions)" },
-    "hours": { "label": "contact hours" },
-    "publishQuotePage": { "label": "publish these details on the public quote page", "default": false }
+    "about": { "label": "company description", "optional": true },
+    "offers": { "label": "offers for quote enquiries (names and descriptions)", "optional": true },
+    "hours": { "label": "contact hours", "optional": true },
+    "publishQuotePage": { "label": "publish these details on the public quote page", "optional": true }
   }
 }

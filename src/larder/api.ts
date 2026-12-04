@@ -1,5 +1,6 @@
 import { changeEventQuery } from './change-events'
-import { readCompanyProfile } from '../company-profile.server'
+import { baseFirstRun } from '../base/setup-state'
+import { readWorkspaceCompanyProfile } from '../company-profile.server'
 import { larderBusinessPresentation } from '../agent-door/business-settings.server'
 import { business } from './business'
 import { commercialDocument } from '../ui/commercial-document.server'
@@ -405,6 +406,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
   if (!url.pathname.startsWith('/api/larder/')) return null
   try {
     const env = runtimeBindings(original), actor = await current(request, env)
+    if (!await baseFirstRun(env.DB)) throw new Problem('SETUP_REQUIRED', 'The owner must confirm setup before the workspace opens.', null, 403)
     const path = url.pathname.slice('/api/larder'.length)
     if (request.method === 'POST' && path === '/commands') return await command(env, actor, request)
     if (path !== '/state' && blindSessions(await load(env.DB), actor).length) forbidden('Downloads are unavailable during your assigned blind count.')
@@ -427,7 +429,7 @@ export async function larderResponse(request: Request, original: Bindings): Prom
       return json(stateView(s, actor, {
         ...await people(env, actor),
         businessName: await larderBusinessPresentation(env).resolve('display_name', ''),
-        companyProfile: await readCompanyProfile(env.DB),
+        companyProfile: await readWorkspaceCompanyProfile(env.DB),
       }))
     }
     // GOV-001: a scoped member reads these through their scope (see scope-view.ts); the audit, archive, handoff,

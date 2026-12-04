@@ -1,3 +1,4 @@
+import { baseFirstRun } from '../base/setup-state'
 import type { Bindings } from '../auth.server'
 import { executeCommand } from '../larder/api'
 import { load, roleSql, authority } from '../larder/storage'
@@ -12,6 +13,7 @@ import type { Actor } from '../larder/model'
 export async function nativeActor(env: Bindings, person: Person, ctx?: ToolContext): Promise<Actor> {
   const operator = await env.DB.prepare(`SELECT o.id,o.display_name AS name,o.version,${roleSql} AS role FROM oa_operators o WHERE o.id=? AND o.status='active'`).bind(person.id).first<{ id: string; name: string; version: number; role: string }>()
   if (!operator || !person.active) throw new ToolRefusal('unauthenticated')
+  if (!await baseFirstRun(env.DB)) throw new ToolRefusal('setup_required')
   const s = await load(env.DB), member = s.roles.find(r => r.id === person.id), custom = s.customRoles.find(r => r.id === member?.customRoleId)
   const actor: Actor = { id: operator.id, name: operator.name, role: operator.role, operatorVersion: operator.version, sessionId: '', scope: effectiveScope(member, custom, s.locations) }
   if (ctx) {

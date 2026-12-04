@@ -6,5 +6,5 @@
     "migrations/core/0030_company_profile.sql"
   ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve your branding, first-run answers and applied migrations when merging. Back up and rehearse migration 0030 on restored data before taking the release live. It adds the company profile table. Supply company answers for the Today page and choose whether to make the quote contact page public."
+  "agentUpdateInstructions": "Preserve your branding, first-run answers and applied migrations when merging. Back up and rehearse migration 0030 on restored data before taking the release live. It adds the company profile table. Keep filled first-run and branding files private. Supply company answers for the Today page and explicitly opt in to publish or opt out to withdraw the quote page. See OPERATIONS.md to restore the previous Worker while retaining migration 0030 and its table."
 }
