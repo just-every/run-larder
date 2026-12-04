@@ -6,6 +6,8 @@ import { safeReturnTo, normalizeEmail, emailDomain } from '../policy.mjs';
 import { requireOrigin, requireLoopback, readCookie, sessionCookie } from '../http.mjs';
 import { devAdmitted } from '../dev-admission.mjs';
 import { emailAllowed, isActiveOperator } from './roles.mjs';
+import { verifiedPrincipalMailbox } from '@runeditrun/rer/internal/modules/operator-auth/accounts/owner-mailbox.mjs';
+import { demoEffectsEnabled } from '../../demo/effects.mjs';
 
 export function oaSessions({ config, store, clock }) {
   const hash = (purpose, token) => hashToken(config.SESSION_SECRET, purpose, token);
@@ -43,6 +45,7 @@ function personOf(operator, ownerFlag = operator.role === 'owner' && operator.st
 
 export function createOaAccounts({ config, store, clock, sessions, rolePolicy }) {
   const visible = operator => operator && emailAllowed(operator.email, config.allowList) ? personOf(operator) : null;
+  const mailbox = (person, principal) => demoEffectsEnabled() ? undefined : verifiedPrincipalMailbox(config, person, principal, clock);
   return {
     async identityEnabled() { return !!(await store.first('SELECT idp_sign_in FROM oa_auth_settings WHERE singleton=1'))?.idp_sign_in; },
     async currentBoundSubject({ personId, issuer }) {
@@ -56,12 +59,12 @@ export function createOaAccounts({ config, store, clock, sessions, rolePolicy })
     },
     async issueSession({ person, principal, returnTo }) {
       const session = await sessions.newSession('oidc');
-      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock() });
+      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock(), verifiedOwnerEmail: mailbox(person, principal) });
       return record ? sessions.completed(session, record, returnTo) : null;
     },
     async bindAndIssueSession({ person, principal, returnTo }) {
       const session = await sessions.newSession('oidc');
-      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, associated: principal.associatedEmail !== undefined, establish: true, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock() });
+      const record = await store.issueBound({ issuer: principal.issuer, subject: principal.subject, sid: principal.sid ?? null, associated: principal.associatedEmail !== undefined, establish: true, expectedGeneration: principal.providerGeneration ?? null, providerPin: principal.providerPin, operatorId: person.id, expectedVersion: person.version, session, now: clock(), verifiedOwnerEmail: mailbox(person, principal) });
       return record ? sessions.completed(session, record, returnTo) : null;
     },
     async acceptInvitation({ person, principal, returnTo }) {

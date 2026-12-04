@@ -213,11 +213,11 @@
       "executable": false
     },
     "base-copies.json": {
-      "sha256": "af478d42ec2b71f12f7a18cca3a029a39fc1dced58bbb1d2ed9f95e089570069",
+      "sha256": "d1522af2bc416097e7c7b1fca91ab778d1c1356f7b2b178704ea50d29fa9e6d8",
       "executable": false
     },
     "CHANGELOG.md": {
-      "sha256": "dd3402d552fa2d41abf5869cd55cf268eed17f13a4d7f9e29ed868b056de23ac",
+      "sha256": "48d0ed195db9b37b0d745660c2a29e718efefd2821ffd9f6a8489ac4cb207e34",
       "executable": false
     },
     "CONTRACT.md": {
@@ -465,7 +465,7 @@
       "executable": false
     },
     "management/integration/deployment-spec.json": {
-      "sha256": "6b92ae1b76173c1a821a6a063d37610293980b7771eb8dc407f4acee79f1dd02",
+      "sha256": "57d01cab9355ec76ad68c34885fd94c4120763136d996e6eac0ee2e5d4e58359",
       "executable": false
     },
     "migrations/core/0001_owner.sql": {
@@ -590,6 +590,10 @@
     },
     "migrations/core/0030_company_profile.sql": {
       "sha256": "1648220fc6f52967f1c4ff03c4aa3a21903d2d4f7f24e73f619a072f88dbbab6",
+      "executable": false
+    },
+    "migrations/core/0031_owner_mail_proof.sql": {
+      "sha256": "bbcd6f2ee9238327359d7b15daaaa1f065506ec061b1773617a658b342b56d42",
       "executable": false
     },
     "MOVE-IN.md": {
@@ -865,7 +869,7 @@
       "executable": false
     },
     "RELEASE.json": {
-      "sha256": "e223ab9dfbd8f47b787e33b4ad0dad7af83be7a61eff32c3528c951d135166dd",
+      "sha256": "6bd7086560b40efec495863bd4291be27623fda102e64a7b8d7b2c4d25d96041",
       "executable": false
     },
     "rer-project.json": {
@@ -1613,11 +1617,11 @@
       "executable": false
     },
     "scripts/installer/local.mjs": {
-      "sha256": "3737727284ab2ae8124d45814064e2e57a02dd337b5d3b1115caa2f522a4223a",
+      "sha256": "2bba098a7a286f6f78e18f02d9b2fa197f87ad9606b4b516d017cfe1e2c2b153",
       "executable": false
     },
     "scripts/installer/portability-policy.mjs": {
-      "sha256": "0a71f56bc7912f3c47c85dc34ba5e599b9eab07bd3917454091b8c1d0b68df10",
+      "sha256": "f6ed9236cb1c231bdbcee6f27b5d10554acace0b3128e644c45a65f2b206cbfe",
       "executable": false
     },
     "scripts/installer/seed.mjs": {
@@ -4469,7 +4473,7 @@
       "executable": false
     },
     "src/modules/operator-auth/accounts/oa.mjs": {
-      "sha256": "84508f8c507d12d3df4cd0d683baa8bbd5a3b60522bd08d31cf49ebb92a72aa1",
+      "sha256": "d3bf00309db65c1981f88247506f8a03b04cce85d2fd79b7f3f8b4bad2c83932",
       "executable": false
     },
     "src/modules/operator-auth/accounts/one-click.mjs": {
@@ -4549,7 +4553,7 @@
       "executable": false
     },
     "src/modules/operator-auth/accounts/store.mjs": {
-      "sha256": "463f7e544eefa86035e9c23d72d60e04101834c6337738b9cbf7ffed23d2bb44",
+      "sha256": "71822aae9bc8955afa915fad42759db735ef00f59f6ba3b18a0115031074daf4",
       "executable": false
     },
     "src/modules/operator-auth/branding.mjs": {
@@ -4681,7 +4685,7 @@
       "executable": false
     },
     "src/modules/operator-auth/identity/email-link/index.mjs": {
-      "sha256": "11219256c68c79178865a59bb19c489539591d403656b4cddad16b3ac64d2fea",
+      "sha256": "9fa5c758c603127bc67558c070e8d1f933e002c30f43b4143df502e37f71790d",
       "executable": false
     },
     "src/modules/operator-auth/identity/email-link/message.mjs": {
@@ -4841,7 +4845,7 @@
       "executable": false
     },
     "src/modules/operator-auth/service.mjs": {
-      "sha256": "95223f5a274744470b1aeee735d9cc0a843d060f2f9579c4008816a476ba3d52",
+      "sha256": "190f86b0c4750de437f26e8bfdb0ddde96aab4bb52cc691429847f387528800c",
       "executable": false
     },
     "src/modules/operator-auth/signin/index.d.mts": {
@@ -4885,7 +4889,7 @@
       "executable": false
     },
     "src/modules/owner-claim/transaction.mjs": {
-      "sha256": "56f9cf605a5a4afae2be22012e84035e661fb38c07612ec7d4f8cdc39526aa54",
+      "sha256": "cc871358d4a26234a1f8ec4fd687edea2d9b9e449e5b1c039d49d5228f4234c4",
       "executable": false
     },
     "src/modules/owner-claim/verify.d.mts": {

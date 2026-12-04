@@ -192,6 +192,12 @@
       "name": "0030_company_profile.sql",
       "sha256": "1648220fc6f52967f1c4ff03c4aa3a21903d2d4f7f24e73f619a072f88dbbab6",
       "sql": "-- Installation presentation, separate from the operational ledger and owner identity.\nCREATE TABLE larder_company_profile (\n  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),\n  profile TEXT NOT NULL CHECK (json_valid(profile)),\n  source TEXT NOT NULL CHECK (source = 'rer setup'),\n  applied_at TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0031_owner_mail_proof.sql",
+      "sha256": "bbcd6f2ee9238327359d7b15daaaa1f065506ec061b1773617a658b342b56d42",
+      "sql": "-- Replay reservations shared with Base operator-auth.\nCREATE TABLE IF NOT EXISTS oa_limits (\n key TEXT PRIMARY KEY, window INTEGER NOT NULL, count INTEGER NOT NULL\n);\n-- Written only when a verified sign-in commits for the claimed active owner.\nCREATE TABLE IF NOT EXISTS oa_owner_mailboxes (\n operator_id TEXT PRIMARY KEY REFERENCES \"oa_operators\"(id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL, email TEXT NOT NULL\n);\nCREATE TRIGGER IF NOT EXISTS oa_owner_mailbox_address_changed AFTER UPDATE OF email ON \"oa_operators\"\n WHEN NEW.email IS NOT OLD.email\n BEGIN DELETE FROM oa_owner_mailboxes WHERE operator_id=NEW.id; END;\nCREATE VIEW IF NOT EXISTS oa_mail_proof_owner AS\n SELECT o.id,o.version,o.email FROM oa_bootstrap b JOIN oa_operators o ON o.id=b.claim_id\n WHERE o.role='owner' AND o.status='active';\nCREATE TABLE IF NOT EXISTS oc_idp_grants (\n issuer TEXT NOT NULL, client_id TEXT NOT NULL, jti TEXT NOT NULL, subject TEXT NOT NULL, sector_id TEXT NOT NULL,\n PRIMARY KEY(issuer,client_id), UNIQUE(issuer,jti)\n);\n-- Installation-local proof of the current owner mailbox. Never backfill\n-- this table from a consumed claim or grant ledger. Apply after owner-mailboxes.\nCREATE TABLE IF NOT EXISTS oa_local_mail_authority (\n operator_id TEXT PRIMARY KEY REFERENCES oa_owner_mailboxes(operator_id) ON DELETE CASCADE,\n operator_version INTEGER NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

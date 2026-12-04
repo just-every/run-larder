@@ -1,8 +1,13 @@
 {
   "version": "0.1.8",
   "previousVersion": "0.1.7",
-  "publicReleaseNotes": "Pins RER 0.2.194 and refreshes the shared company-agent door conformance checks. This update has no database migrations.",
-  "migrations": [],
+  "publicReleaseNotes": "Pins RER 0.2.194, refreshes the company-agent door checks and applies 0031_owner_mail_proof.sql for verified owner mailbox authority. For v0.1.7 put-back, retain the migration and its ledger and set mail off to keep outbound mail refused.",
+  "migrations": [
+    {
+      "id": "0031_owner_mail_proof.sql",
+      "buyerSteps": "Apply this additive migration to the existing D1 before starting the updated Worker. Confirm a fresh emailed owner sign-in link before testing enabled mail. Retain the migration and ledger on put-back."
+    }
+  ],
   "breaking": false,
   "agentUpdateInstructions": "Preserve your branding, first-run answers and applied migrations when merging. Back up your installation and verify the updated checkout before switching. Keep the v0.1.7 source and backup together for put-back. Migration 0030 already ships in v0.1.7 and remains applied."
 }

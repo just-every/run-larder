@@ -1,5 +1,7 @@
 import { providerPinFence } from '../operator-auth/accounts/provider-pin.mjs';
 import { OwnerClaimError } from './verify.mjs';
+import { localGrantStatements } from '@runeditrun/rer/internal/modules/owner-claim/mail-authority.mjs';
+import { demoEffectsEnabled } from '../demo/effects.mjs';
 
 // The existing bootstrap performs its limit batch before its admission batch.
 // Keep both real SQL batches, but defer the first until admission so losers do
@@ -74,7 +76,8 @@ export function bootstrapTransaction(db, claim, config, clock) {
           db.prepare("INSERT INTO oa_provider_session_pins(session_id,provider_id,issuer,client_id,linked_at) SELECT ?,provider_id,issuer,client_id,linked_at FROM oa_identity_providers WHERE provider_id='auth' AND status='linked'").bind(session),
           db.prepare('INSERT INTO oa_provider_sessions(session_id,issuer,subject,sid,generation) SELECT ?,?,?,?,generation FROM oa_auth_settings WHERE singleton=1').bind(session,claim.identity.issuer,claim.identity.subject,claim.identity.sid),
         ] : [];
-        const results = await db.batch([start, ...[...limits, ...statements].map(s => db.prepare(s.sql).bind(...s.args)), ...identity, finish]);
+        const mail = demoEffectsEnabled() ? [] : await localGrantStatements(db, claim, config, session);
+        const results = await db.batch([start, ...[...limits, ...statements].map(s => db.prepare(s.sql).bind(...s.args)), ...identity, finish, ...mail]);
         committed = true;
         return results.slice(1 + limits.length, 1 + limits.length + statements.length);
       } catch {

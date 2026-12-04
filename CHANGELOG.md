@@ -3,7 +3,7 @@
 ## 0.1.8
 
 - Pins RER 0.2.194 and refreshes the shared company-agent door conformance checks.
-- No database migrations since 0.1.7.
+- Applies `0031_owner_mail_proof.sql` so the current owner can establish installation-local mailbox proof through verified sign-in. Restores require a fresh owner confirmation. For v0.1.7 put-back, retain the migration and its ledger and set mail off to keep outbound mail refused.
 
 ## 0.1.7
 

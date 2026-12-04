@@ -6190,7 +6190,31 @@
         "modules/operator-auth/tests/vendor/axe-core/axe.min.js",
         "modules/operator-auth/tests/vendor/axe-core/provenance.json",
         "modules/operator-auth/tests/worker.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/operator-auth/accounts/store.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8",
+        "src/modules/operator-auth/accounts/oa.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8",
+        "src/modules/operator-auth/service.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8",
+        "src/modules/operator-auth/identity/email-link/index.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "src/modules/operator-auth/accounts/store.mjs": {
+          "sha256": "71822aae9bc8955afa915fad42759db735ef00f59f6ba3b18a0115031074daf4",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/accounts/oa.mjs": {
+          "sha256": "d3bf00309db65c1981f88247506f8a03b04cce85d2fd79b7f3f8b4bad2c83932",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/service.mjs": {
+          "sha256": "190f86b0c4750de437f26e8bfdb0ddde96aab4bb52cc691429847f387528800c",
+          "mode": "100644"
+        },
+        "src/modules/operator-auth/identity/email-link/index.mjs": {
+          "sha256": "9fa5c758c603127bc67558c070e8d1f933e002c30f43b4143df502e37f71790d",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/modules/owner-claim",
@@ -6242,7 +6266,16 @@
         "modules/owner-claim/transaction.mjs",
         "modules/owner-claim/verify.d.mts",
         "modules/owner-claim/verify.mjs"
-      ]
+      ],
+      "adapted": {
+        "src/modules/owner-claim/transaction.mjs": "e881e6f66ce7cd737d17dbeb945995aab83c30d8"
+      },
+      "acknowledged": {
+        "src/modules/owner-claim/transaction.mjs": {
+          "sha256": "cc871358d4a26234a1f8ec4fd687edea2d9b9e449e5b1c039d49d5228f4234c4",
+          "mode": "100644"
+        }
+      }
     },
     {
       "path": "src/router.tsx",

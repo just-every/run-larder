@@ -14,6 +14,8 @@ import { constantEqual } from './crypto.mjs';
 import { normalizeEmail } from './policy.mjs';
 import { requirePost, requireLoopback, readCookie, sessionCookie } from './http.mjs';
 import { AuthStore } from './accounts/store.mjs';
+import { verifiedLinkMailbox } from '@runeditrun/rer/internal/modules/operator-auth/accounts/owner-mailbox.mjs';
+import { demoEffectsEnabled } from '../demo/effects.mjs';
 import { administration, displayName } from './accounts/admin.mjs';
 import { emailAllowed, isActiveOperator, defaultRolePolicy } from './accounts/roles.mjs';
 import { oaSessions, createOaAccounts } from './accounts/oa.mjs';
@@ -69,9 +71,11 @@ export function createOperatorAuth(options) {
       revokeLink: (id, now) => store.run('UPDATE oa_tokens SET revoked_at=? WHERE id=?', [now, id]),
       revokeStepUp: id => store.run('UPDATE oa_step_up_challenges SET expires_at=0 WHERE id=?', [id]),
       async consumeLink({ digest, approval, now }) {
-        await requireRoute({ email: approval.link.email, role: approval.link.role, status: approval.link.kind === 'invite' ? 'invited' : 'active' });
+        const { link } = approval;
+        await requireRoute({ email: link.email, role: link.role, status: link.kind === 'invite' ? 'invited' : 'active' });
         const session = await newSession();
-        const record = await store.consume(digest, now, session, config.allowList, approval.issuer);
+        const mailbox = demoEffectsEnabled() ? undefined : verifiedLinkMailbox(config, link, link.role === 'owner');
+        const record = await store.consume(digest, now, session, config.allowList, approval.issuer, null, mailbox);
         return completed(session, record, record?.returnTo);
       },
     } });
