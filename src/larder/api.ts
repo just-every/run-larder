@@ -1,4 +1,5 @@
 import { changeEventQuery } from './change-events'
+import { readCompanyProfile } from '../company-profile.server'
 import { larderBusinessPresentation } from '../agent-door/business-settings.server'
 import { business } from './business'
 import { commercialDocument } from '../ui/commercial-document.server'
@@ -421,7 +422,14 @@ export async function larderResponse(request: Request, original: Bindings): Prom
     if (path === '/retention/contact') return json(retentionPreview(await load(env.DB), actor, url.searchParams.get('partyId'), commandTime()))
     const mailReview = /^\/order-mail\/(quote|purchase-order)\/([^/]+)$/.exec(path)
     if (mailReview) return json(reviewOrderMail(await load(env.DB), actor, mailReview[1], mailReview[2]))
-    if (path === '/state') { const s = await load(env.DB); return json(stateView(s, actor, { ...await people(env, actor), businessName: await larderBusinessPresentation(env).resolve('display_name','') })) }
+    if (path === '/state') {
+      const s = await load(env.DB)
+      return json(stateView(s, actor, {
+        ...await people(env, actor),
+        businessName: await larderBusinessPresentation(env).resolve('display_name', ''),
+        companyProfile: await readCompanyProfile(env.DB),
+      }))
+    }
     // GOV-001: a scoped member reads these through their scope (see scope-view.ts); the audit, archive, handoff,
     // imports and attachment doors need an unscoped person.
     const scope = scopeOf(actor), scoped = isScoped(actor), read = async <T>(compute: (s: any) => T | Promise<T>) => scopedRead(await load(env.DB), scope, compute)

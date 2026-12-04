@@ -1,7 +1,7 @@
 import type { Larder } from './app'
 import { rows } from './api'
 import { usTimeZones } from '../larder/business'
-import branding from '../branding.json'
+import branding from 'virtual:larder-branding'
 import { Card, Choose, Field, Form, text } from './controls'
 
 const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']

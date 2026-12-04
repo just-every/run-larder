@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+- Pins RER 0.2.190 and refreshes the shared company-agent door. The tool catalogue describes the existing native permissions and policy classes.
+- Setup accepts optional company details for Today and an opt-in public quote contact page. Migration 0030 adds the company profile table.
+- Inherits Base’s agent instructions for setup, adaptation, local proof and taking updates.
+
 ## 0.1.6
 
 - The signed-in header, navigation label, planner strip and browser titles use the application name entered during setup, with long names wrapping cleanly on desktop and mobile.

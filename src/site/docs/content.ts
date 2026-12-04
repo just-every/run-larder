@@ -2,14 +2,13 @@
 // A link to a page that is not listed, a missing file or a page without a title fails the run site build.
 import { Marked, type Tokens } from 'marked'
 import site from '../../../docs/site.json'
-import rulings from '../../../RULINGS.md?raw'
 import { runRequirements, startLine } from '../../base/run-site'
 import run from '../run-data'
 
 export type DocsPage = { slug: string; title: string; lead: string; html: string; toc: { id: string; text: string }[]; section: string }
 export type DocsSection = { title: string; pages: { slug: string; title: string; lead: string }[] }
 
-const files: Record<string, string> = { ...import.meta.glob('../../../docs/**/*.md', { query: '?raw', import: 'default', eager: true }), '../../../docs/../RULINGS.md': rulings }
+const files: Record<string, string> = import.meta.glob('../../../docs/**/*.md', { query: '?raw', import: 'default', eager: true })
 const source = (file: string) => {
   const text = files[`../../../docs/${file}`]
   if (text === undefined) throw new Error(`Docs: docs/${file} is listed in docs/site.json but missing.`)

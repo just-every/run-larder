@@ -6,7 +6,7 @@ import { fontDocumentResponse } from './base/font-response'
 import { themeFrame } from './base/theme-frame'
 import { createOperatorAuth, createAuthHandler, createSignInHandler, devGate, devNotFound, type AuthConfig } from './modules/operator-auth/index.mjs'
 import { operatorMail } from './mail.server.mjs'
-import branding from './branding.json'
+import branding from 'virtual:larder-branding'
 import { installationTheme } from './installation-brand'
 
 const theme = { href: installationTheme, productName: branding.name, accentColor: branding.primaryColor }

@@ -1,5 +1,5 @@
 import type { Bindings } from '../auth.server'
-import branding from '../branding.json'
+import branding from 'virtual:larder-branding'
 import { operatorMail } from '../mail.server.mjs'
 import { sendDevelopment } from '../modules/mail/src/development/index.mjs'
 import type { MailMessage, MailSender } from '../modules/operator-auth/index.mjs'

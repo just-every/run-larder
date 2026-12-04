@@ -25,6 +25,15 @@ const stable = value => Array.isArray(value) ? value.map(stable) : value && type
 
 test('LARDER-020 an installation backup restores into a reset installation', async t => {
   const h = await installation({ publicCommands: true, now: '2026-10-29T12:00:00.000Z' }); t.after(() => h.close())
+  const companyProfile = {
+    name: 'Workshop Co', about: 'Made to order', offers: [{ name: 'Serving board', description: '' }],
+    email: 'orders@example.test', phone: '', website: '', timeZone: 'America/New_York', hours: [],
+  }
+  await h.db.batch([
+    h.db.prepare("INSERT INTO larder_company_profile VALUES (1, ?, 'rer setup', ?)").bind(JSON.stringify(companyProfile), '2026-10-29T12:00:00.000Z'),
+    h.db.prepare('CREATE TABLE rer_first_run (hash TEXT PRIMARY KEY NOT NULL, applied_at TEXT NOT NULL)'),
+    h.db.prepare("INSERT INTO rer_first_run VALUES ('fixture', '2026-10-29T12:00:00.000Z')"),
+  ])
   const w = await workshop(h)
   await h.command('transfer.create', { itemId: w.timber.id, fromLocationId: w.loc.id, toLocationId: w.store.id, quantity: '2', reason: 'Dispatch stock' })
   const q = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-10-28', lines: [{ itemId: w.board.id, quantity: '2', unitPrice: '89' }] })
@@ -117,6 +126,9 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   const file = join(h.commandRoot, 'exports/installation.rer'), bytes = await readFile(file)
   // Change an archived physical quantity while retaining the original checksum.
   const damaged = bytes.toString('utf8').trimEnd().split('\n').map(line => JSON.parse(line))
+  const exportedTables = damaged.find(record => record.kind === 'manifest').tables
+  assert.equal(exportedTables.find(table => table.name === 'larder_company_profile').count, 1)
+  assert.equal(exportedTables.some(table => table.name === 'rer_first_run'), false)
   const movement = damaged.flatMap(record => record.items ?? []).find(item => item.table === 'larder_movements')
   assert.ok(movement, 'Export contains the persisted stock ledger')
   movement.row.quantity += 1000000
@@ -139,11 +151,20 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   assert.deepEqual(await tables(h.db), [], 'Damaged import leaves the empty destination untouched')
   await run('import', '--input', 'exports/installation.rer', '--yes')
   // Preserve the original all-table comparison before a fresh sign-in adds its
-  // authentication audit. All business comparisons below use HTTP.
-  for (const name of names) assert.deepEqual(await rows(h.db, name), persisted[name], name)
+  // authentication audit. Restored members retain their IDs but must accept a
+  // fresh invitation before they regain access on this installation.
+  const held = new Set([agent.id, buyer.id])
+  const expectedOperators = persisted.oa_operators.map(row =>
+    held.has(row.id) ? { ...row, status: 'inactive', version: row.version + 1 } : row)
+  for (const name of names) {
+    assert.deepEqual(await rows(h.db, name), name === 'oa_operators' ? expectedOperators : persisted[name], name)
+  }
+  assert.deepEqual(await rows(h.db, 'oa_invitation_cancellations'), expectedOperators
+    .filter(row => held.has(row.id)).map(row => ({ operator_id: row.id, operator_version: row.version })))
   assert.equal((await h.request('/api/larder/state')).status, 401, 'Old sessions are not restored')
   await h.signInOwner()
   const after = await h.invariant(), restored = await businessArchive(h)
+  assert.deepEqual(after.companyProfile, companyProfile)
   assert.deepEqual(restored, archive, 'All persisted collections, commands, links and attachment digests round trip')
   assert.deepEqual(await journal(h), eventJournal, 'Public installation backup preserves journal identities and cursors without re-emission')
   assert.equal(h.outboundCount(), outboundBeforeBackup + 1, 'Only the explicit fresh sign-in requested mail; restore has no provider effect')
@@ -186,7 +207,11 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   // within that timestamp is unspecified; compare every complete command by ID.
   for (const state of [beforeBusiness, afterBusiness])
     for (const key of ['commands', 'people', 'operators']) state[key] = [...state[key]].sort((a, b) => a.id.localeCompare(b.id))
-  assert.deepEqual(afterBusiness, beforeBusiness, 'Every position and retained exception reconciles after command restore')
+  assert.deepEqual(afterBusiness, {
+    ...beforeBusiness,
+    people: beforeBusiness.people.filter(row => !held.has(row.id)),
+    operators: beforeBusiness.operators.map(row => held.has(row.id) ? { ...row, status: 'inactive' } : row),
+  }, 'Every position and retained exception reconciles while restored members are held')
   assert.equal(after.shipments.find(s => s.id === sh.id).orderId, order.id)
   const shipped = after.movements.find(m => m.documentId === sh.id && m.kind === 'shipment')
   assert.ok(shipped, 'Restored shipment retains its physical movement')
@@ -202,6 +227,18 @@ test('LARDER-020 an installation backup restores into a reset installation', asy
   }
   await h.restart()
   assert.deepEqual(await h.invariant(), after, 'Restoration persists across a Worker restart')
+  const bypass = await h.request('/auth/operator/status', {
+    method: 'POST', body: { operatorId: buyer.id, status: 'active' },
+  })
+  assert.equal(bypass.status, 409)
+  assert.equal((await bypass.json()).error, 'invitation_required')
+  for (const operator of before.operators.filter(row => held.has(row.id))) {
+    const admitted = await h.person(operator.email)
+    assert.equal(admitted.id, operator.id)
+    assert.equal((await h.state(admitted.cookie)).actor.role, operator.role)
+  }
+  assert.deepEqual(await rows(h.db, 'oa_invitation_cancellations'), [])
+  assert.deepEqual(await businessArchive(h), archive, 'Re-inviting the same people preserves their historical actions')
 })
 
 // MOVE-008: every existing business collection, source originals and portable

@@ -1,5 +1,5 @@
 import { createAgentDoor, type Trust } from '../modules/agent-door/index.ts'
-import branding from '../branding.json'
+import branding from 'virtual:larder-branding'
 import type { Bindings } from '../auth.server'
 import { larderPeople } from './people'
 import { tools } from './tools'

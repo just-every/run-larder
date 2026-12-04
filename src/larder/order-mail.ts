@@ -1,5 +1,5 @@
 import type { Bindings } from '../auth.server'
-import branding from '../branding.json'
+import branding from 'virtual:larder-branding'
 import { orderMailRecipient, sendOrderDocument } from './order-mail-transport.mjs'
 import { canonicalJson, sha256 } from '../modules/import-kit/src/d1/index'
 import { keepAttachment } from './attachments'

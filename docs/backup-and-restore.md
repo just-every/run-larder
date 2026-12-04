@@ -31,7 +31,7 @@ rer setup --owner-email you@example.com
 rer dev
 ```
 
-Use the original owner mailbox and the [unattended local owner setup](https://github.com/just-every/run-larder/blob/main/RUN-LOCALLY.md#unattended-local-owner-setup) procedure in an agent shell. Re-enter private settings and sign in again. When Larder opens on the restored records, confirm the owner on **Finish setup** once more; every record, movement and team member is back.
+Use the original owner mailbox and the [unattended local owner setup](https://github.com/just-every/run-larder/blob/main/RUN-LOCALLY.md#unattended-local-owner-setup) procedure in an agent shell. Re-enter private settings and sign in again. When Larder opens on the restored records, confirm the owner on **Finish setup** once more; the archive restores the business records, movements, company presentation and staff identities. Re-invite staff at their existing email to restore access to their role and history.
 
 `rer reset --yes` deletes this computer's Larder data, so export first. `rer import` refuses an installation that already has records, and checks the whole file before it writes anything. Private settings such as the session secret stay in this folder's private settings file and are not in the backup.
 

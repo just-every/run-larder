@@ -82,10 +82,8 @@ After `RER_READY`, `dev` prints `RER_SIGNED_IN EMAIL` and `RER_OPEN URL`.
 Open that URL on this computer: the app opens signed in as the owner and
 finishes first-run setup at `/setup`. Treat the line as a credential.
 `dev --as PERSONA` starts as a persona or signed out; legacy `dev --login`
-uses the same automatic sign-in. Until first-run completion is stored durably,
-app routes send the signed-in owner to `/setup`; signed-out visitors sign in and
-return there. Once complete, `/setup` opens the app or settings. Local runs send
-no email.
+uses the same automatic sign-in. The signed-in owner confirms the account at `/setup`. Once setup is complete,
+`/setup` opens the app. Local runs send no email.
 
 The saved local port is used; a first setup saves the first free port from 8787. Explicit ports are decimal
 integers from 1 through 65535 and must be free; a busy requested port fails
@@ -112,6 +110,20 @@ live editing with HMR. It stays in the foreground in an interactive terminal
 and detaches when run without a terminal, unless overridden by a flag. Stop `dev` with
 `rer dev --stop` or Ctrl-C, and stop `preview` with
 `rer preview --stop` before build or verification.
+
+### Set up for a company
+
+A private answers file can include a `company` object alongside `OWNER_EMAIL`.
+Use `name`, `about`, `offers` (each with a `name` and optional `description`),
+and `hours` with a `timeZone`. Staff see the name and offers on Today. Set
+`publishQuotePage` to `true` only with the company's approval to publish that
+description, those offers and hours, and the supplied public `email`, `phone`,
+and `website` at `/`. Customers can contact the company directly. Staff still
+sign in and confirm the owner account through the existing setup flow.
+
+A retry preserves the first saved profile. Without first content, the app
+opens with the Lobby and empty operational records. Staff enter verified
+items, customers, prices and stock through the native workflow or move-in.
 
 ```sh
 rer verify
@@ -150,9 +162,9 @@ Unknown documents and missing assets return real 404s. Keep Queue/Cron handlers
 and named Worker exports in `src/server.ts`; the dispatcher only selects HTTP
 ownership.
 
-The edition has two homepages. An installed instance's `/` is the Lobby, served
-by `src/server.ts` from `src/base/lobby.ts` with `GET /setup/state`: Sign in, or
-Finish setup until the owner confirms first-run setup. Its name and accent come
+The installed instance serves the Lobby at `/` unless the company has opted
+into its public quote contact page. The Lobby reads `GET /setup/state` to show
+the sign-in or first-run action. The installation name and accent come
 from `src/branding.json` through `src/installation-brand.ts`. The run site's
 identity lives in `src/identity.ts`. The run site (`src/site/pages.tsx`; the
 landing in `src/site/landing/`, the guides rendered from `docs/*.md` and

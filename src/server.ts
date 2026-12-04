@@ -1,4 +1,5 @@
 import { withDemo } from './modules/demo/index.mjs'
+import { withFirstRun } from '@runeditrun/rer/modules/first-run'
 import { seedDemo } from './demo'
 import start from '@tanstack/react-start/server-entry'
 import { Hono } from 'hono'
@@ -6,12 +7,15 @@ import { dispatch } from './base/dispatch'
 import { staticAssetResponse } from './base/static-assets'
 import { deploymentHealth } from './base/deployment-health'
 import { lobbyResponse } from './base/lobby'
-import { setupStateResponse } from './base/setup-state'
+import { admitted, setupStateResponse } from './base/setup-state'
 import { rejectedResponse } from './base/rejected-response'
-import { authResponse, runtimeBindings, type Bindings } from './auth.server'
+import { authResponse, operatorAuth, runtimeBindings, type Bindings } from './auth.server'
 import { installedIdentity, installationTheme, installationThemeResponse } from './installation-brand'
 import { larderAgentDoor, larderBusinessSettings } from './agent-door/index.server'
 import { larderResponse, runScheduledLarder } from './larder/api'
+import { applyCompanyProfile, readCompanyProfile } from './company-profile.server'
+import { companyHome } from './company-home'
+import firstRun from 'virtual:larder-first-run'
 
 const api = new Hono<{ Bindings: Bindings }>()
 api.get('/health', (context) => context.json({ status: 'ok', ...deploymentHealth(context.env) }))
@@ -25,7 +29,7 @@ function noTransform(response: Response): Response {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
 }
 
-export default withDemo({
+const worker = {
   async scheduled(_controller, env) {
     await runScheduledLarder(env)
   },
@@ -47,12 +51,22 @@ export default withDemo({
     if (larder) return larder
     const auth = await authResponse(request, env)
     if (auth) return auth
-    // The installed variant: the Lobby at / and the public claim state it reads.
-    // Local dev serves the saved origin's data at its own port (RER_DEV_ORIGIN).
-    const state = await setupStateResponse(request, runtimeBindings(env))
+    const state = await setupStateResponse(request, bindings)
     if (state) return state
+    if (path === '/' && admitted(request, bindings.AUTH_ORIGIN)) {
+      const company = await readCompanyProfile(bindings.DB)
+      if (company?.publicPage) {
+        const signedIn = request.headers.has('cookie') && !!await operatorAuth(bindings).getSession(request)
+        return companyHome(request, company, signedIn)
+      }
+    }
     const lobby = await lobbyResponse(request, bindings, installedIdentity)
     if (lobby) return lobby
     return dispatch(request, () => api.fetch(request, env, execution), async () => noTransform(await start.fetch(request)))
   },
-} satisfies ExportedHandler<Bindings>, { seed: seedDemo })
+} satisfies ExportedHandler<Bindings>
+
+export default withDemo<Bindings, typeof worker>(withFirstRun<Bindings, typeof worker>(worker, {
+  content: firstRun.content,
+  apply: applyCompanyProfile,
+}), { seed: seedDemo })

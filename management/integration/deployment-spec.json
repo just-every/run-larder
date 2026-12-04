@@ -186,6 +186,12 @@
       "name": "0029_business_retired.sql",
       "sha256": "1bfc79bfe6432e03a4eba9843ab10fae6a501e7ac5b9fd98caf42054c9f36c0c",
       "sql": "-- Value-free tombstones of people erased from the installation: domain-separated SHA-256 digests of the roster\n-- address and the Business member id, with the invite number they had. Never a name, address or id.\nCREATE TABLE bs_retired (\n  digest TEXT PRIMARY KEY,\n  invite INTEGER NOT NULL CHECK(invite >= 0),\n  erasure_id TEXT NOT NULL\n);\n"
+    },
+    {
+      "binding": "DB",
+      "name": "0030_company_profile.sql",
+      "sha256": "1648220fc6f52967f1c4ff03c4aa3a21903d2d4f7f24e73f619a072f88dbbab6",
+      "sql": "-- Installation presentation, separate from the operational ledger and owner identity.\nCREATE TABLE larder_company_profile (\n  singleton INTEGER PRIMARY KEY CHECK (singleton = 1),\n  profile TEXT NOT NULL CHECK (json_valid(profile)),\n  source TEXT NOT NULL CHECK (source = 'rer setup'),\n  applied_at TEXT NOT NULL\n);\n"
     }
   ],
   "compatibilityDate": "2026-09-08",

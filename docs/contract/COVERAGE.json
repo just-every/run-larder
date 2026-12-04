@@ -1545,9 +1545,9 @@
       "file": "CONTRACT.md",
       "line": 102,
       "text": "CT policy ruling, 27 October 2026: APPROVE WITH RIDERS.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-1"
+        "DEMAND-001"
       ]
     },
     {
@@ -2233,9 +2233,9 @@
       "file": "CONTRACT.md",
       "line": 110,
       "text": "Under ct approval of 23 October 2026, only the owner prepares and approves this reservation transfer, with recorded reasons.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-2"
+        "DEMAND-005"
       ]
     },
     {
@@ -3041,18 +3041,20 @@
       "file": "CONTRACT.md",
       "line": 122,
       "text": "A buyer or manager approves or rejects one with a reason against the current version and UTC day (a cancel only the manager or owner; never an agent): an approved expedite or deferral is a recorded request that changes no supplier date, stock or reservation and sends nothing, an approved cancel trims only the unallocated outstanding quantity and its exposure, and every decision keeps an approval record and audit entry.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "MRP-002",
+        "MRP-007"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 122,
       "text": "Ruled by ct (22 October 2026): the owner decides as well; an approval records the exact recommendation inputs it was given for (the recommendation, the state version and the UTC day it was read on, with a digest) and is refused when they changed; a cancel whose value (cancelled quantity at the line price) is at or above the owner's spend threshold needs the GOV-002 signatures on the exact cancellation.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-3"
+        "MRP-002",
+        "MRP-007"
       ]
     },
     {
@@ -3276,9 +3278,9 @@
       "file": "CONTRACT.md",
       "line": 126,
       "text": "Authority (ct ruling, 22 October 2026): owner, manager or planner sets, narrows or removes protection with a recorded reason and history, which moves no work.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-4"
+        "MRP-004"
       ]
     },
     {
@@ -3393,9 +3395,9 @@
       "file": "CONTRACT.md",
       "line": 128,
       "text": "**MRP-005 — Supply-change act leg.** (Carved from MRP-002 on ct's ruling of 22 October 2026.) The original MRP-002 sentence, preserved word for word: \"Cancelled/late/excess supply produces expedite, defer or cancel recommendations with impact and approval.\" An approved expedite, deferral or cancel updates the PO line's promised date or quantity and reaches the supplier (email or portal) with the decision on record; it depends on BUY-001 supplier terms and the BUY-007 outbound documents and connections.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-5"
+        "MRP-005"
       ]
     },
     {
@@ -4254,9 +4256,9 @@
       "file": "CONTRACT.md",
       "line": 145,
       "text": "Authority (ct ruling, 22 October 2026): owner, manager or planner sets, narrows or removes protection with a recorded reason and history, which moves no work.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-6"
+        "CAP-007"
       ]
     },
     {
@@ -4521,9 +4523,9 @@
       "file": "CONTRACT.md",
       "line": 147,
       "text": "Approved authority (ct ruling, 23 October 2026): only the owner explicitly approves the exact physical nest with an audited reason; a changed nest requires fresh approval.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-7"
+        "CAP-008"
       ]
     },
     {
@@ -4816,9 +4818,9 @@
       "file": "CONTRACT.md",
       "line": 156,
       "text": "Ruled by ct (22 October 2026): the tolerance is 0 percent unless the buyer or a manager sets up to 20 with `po.tolerance` (audited with its reason); a delivery past it is refused (`OVER_RECEIPT`) in one delivery or across deliveries, damaged units counted, and never accepted silently; above 10 percent on an order at or above the owner's spend threshold the setting needs the GOV-002 signatures on the exact setting (a draft is approved with its tolerance among the signed lines); damaged units never reopen a received order, even when rejected afterwards; receiving reserves nothing by itself.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-8"
+        "BUY-002"
       ]
     },
     {
@@ -4879,9 +4881,9 @@
       "file": "CONTRACT.md",
       "line": 158,
       "text": "CT approves the interim policy with riders, 26 October 2026.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-9"
+        "BUY-003"
       ]
     },
     {
@@ -4994,18 +4996,18 @@
       "file": "CONTRACT.md",
       "line": 158,
       "text": "Current remaining work: supplier-category routing, quantity and currency variance decision proof, live bill posting, ledger conversion and connected payment readback through CONN-001 or CONN-002, and complete assertion coverage of the CT decision-input riders.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-9"
+        "BUY-003"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 158,
       "text": "The ruling paragraph above is retained verbatim, including its original Gap inventory.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-9"
+        "BUY-003"
       ]
     },
     {
@@ -5181,9 +5183,9 @@
       "file": "CONTRACT.md",
       "line": 162,
       "text": "CT approves the interim policy with riders, 26 October 2026.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-10"
+        "BUY-005"
       ]
     },
     {
@@ -5307,18 +5309,18 @@
       "file": "CONTRACT.md",
       "line": 162,
       "text": "Current remaining work: completed-production downstream attribution, unsupported return attribution, actual valuation subledger correction, approved ledger journals with reconciliation and provider readback through CONN-001 or CONN-002, and complete assertion coverage of the CT decision-input riders.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-10"
+        "BUY-005"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 162,
       "text": "The ruling paragraph above is retained verbatim, including its original Gap inventory.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-10"
+        "BUY-005"
       ]
     },
     {
@@ -5352,9 +5354,9 @@
       "file": "CONTRACT.md",
       "line": 164,
       "text": "CT approves the interim policy with riders, 26 October 2026.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-11"
+        "BUY-006"
       ]
     },
     {
@@ -5487,18 +5489,18 @@
       "file": "CONTRACT.md",
       "line": 164,
       "text": "Current remaining work: authoritative supplier credit reconciliation and provider readback through CONN-001 or CONN-002, and complete assertion coverage of the CT decision-input riders.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-11"
+        "BUY-006"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 164,
       "text": "The ruling paragraph above is retained verbatim, including its original Gap inventory.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-11"
+        "BUY-006"
       ]
     },
     {
@@ -5541,9 +5543,9 @@
       "file": "CONTRACT.md",
       "line": 168,
       "text": "**BUY-008 — Allocation of accepted receipts to make-path demand.** (Carved from BUY-002 on ct's ruling of 22 October 2026.) The original BUY-002 sentence, preserved word for word: \"Receivers handle partial deliveries, tolerances, damage, supplier documents, lots and inspection, then allocate accepted receipts to pegged work and sales commitments.\" Allocation today reaches only demand the plan pegs directly (a sales line or a released job's component); accepted stock needed only through a make path is listed as skipped.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-12"
+        "BUY-008"
       ]
     },
     {
@@ -5559,9 +5561,9 @@
       "file": "CONTRACT.md",
       "line": 168,
       "text": "*As built (ct ruling, 22 October 2026; the BUY-002 phrase \"never to demand reached only through a make path\" is withdrawn):* `receipt.allocate.job` is a person's act (a manager, a warehouse person or the owner; an agent may propose and never allocates, and nothing allocates automatically) naming the receipt, one released job, the component, the quantity and a reason; a draft, closed, cancelled or quality-held job refuses (`STATE`, `QUALITY_HOLD`; a job is cancelled only while still a draft, so no reservation outlives one), and so does a quantity above what the job still needs.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-12"
+        "BUY-008"
       ]
     },
     {
@@ -5609,9 +5611,9 @@
       "file": "CONTRACT.md",
       "line": 170,
       "text": "**BUY-009 — Requested and supplier-confirmed dates on a PO line.** (Carved from MRP-005 on ct's ruling of 22 October 2026; the rider's original wording:) \"Keep two fields: the line's requested date (set by the approved MRP-002 decision, changes no supplier date) and its supplier-confirmed date.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-13"
+        "BUY-009"
       ]
     },
     {
@@ -6279,9 +6281,9 @@
       "file": "CONTRACT.md",
       "line": 185,
       "text": "Under ct’s 25 October approval, each batch has an owner-approved allocation policy: managers, accounts or the GOV-001 planner prepare inert plans and exact reviews; the owner explicitly approves and posts once.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-14"
+        "FLOOR-006"
       ]
     },
     {
@@ -7678,9 +7680,9 @@
       "file": "CONTRACT.md",
       "line": 215,
       "text": "Batch and wave picking of several reserved orders is STOCK-004 (split on ct's ruling of 23 October 2026).",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-15"
+        "STOCK-001"
       ]
     },
     {
@@ -7804,9 +7806,9 @@
       "file": "CONTRACT.md",
       "line": 220,
       "text": "**STOCK-004 — Batch and wave picking.** (Split from STOCK-001 on ct's ruling of 23 October 2026; the sentence, the pick part of its site scope and its acceptance are STOCK-001's, word for word.) Warehouse staff batch- or wave-pick several reserved orders in one bin-sequenced pick list and sort the picked stock back to each order.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-16"
+        "STOCK-004"
       ]
     },
     {
@@ -7912,9 +7914,9 @@
       "file": "CONTRACT.md",
       "line": 225,
       "text": "Under ct’s 23 October approval, financial decisions are owner-only: policy, evidenced additional service charge, job-to-order cost link, commercial charge and exact closed-job output-lot valuation decisions show the exact entry they change.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-17"
+        "COST-001"
       ]
     },
     {
@@ -8350,9 +8352,10 @@
       "file": "CONTRACT.md",
       "line": 235,
       "text": "CT ruling, 23 October 2026: Larder COST-006 APPROVED + riders: a snapshot schedule exists only while the consenting owner's native sign-in is live and stops on sign-out, expiry, revocation, owner change or restore (restored schedules arrive paused); each due snapshot is attributed to that owner, in-app only, no external send; the screen states that snapshots stop when the owner signs out.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-18"
+        "COST-006",
+        "COST-008"
       ]
     },
     {
@@ -9947,9 +9950,12 @@
       "file": "CONTRACT.md",
       "line": 305,
       "text": "**GOV-001 — Manufacturing roles and permissions.** Owner controls membership, settings and delegation; manager runs operations; sales quotes and promises; planner manages MRP and capacity; buyer controls suppliers and POs; engineer controls revisions; operator executes assigned tasks; warehouse receives/moves/ships; quality inspects/releases/recalls; accounts controls rates, costs and journals; viewer reads permitted records; agent only prepares.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-20"
+        "GOV-001",
+        "GOV-014",
+        "GOV-015",
+        "GOV-016"
       ]
     },
     {
@@ -10152,9 +10158,12 @@
       "file": "CONTRACT.md",
       "line": 305,
       "text": "A custom role is an owner-named copy of one built-in role other than owner or agent that can only be narrowed by location scope, the costs-and-wages restriction or removed approval doors; a member holds exactly one role and removed doors stay removed.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-20"
+        "GOV-001",
+        "GOV-014",
+        "GOV-015",
+        "GOV-016"
       ]
     },
     {
@@ -10244,27 +10253,27 @@
       "file": "CONTRACT.md",
       "line": 307,
       "text": "**Acceptance evidence:** Route a high-value PO and stock write-off through dual approval with a deputy, change the input after one signature and inspect invalidation; deny agent approval and log an owner override; confirm a below-floor (or unknown-margin) sales order and a high-value quarantine release need the policy signatures on exact terms and a below-floor amendment needs the owner override.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-21"
+        "GOV-002"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 307,
       "text": "*As built:* per category the owner sets a USD threshold (margin: a percentage floor over standard cost; unknown never passes), one or two signatures and a signature lifetime; distinct people sign the exact current version, inputs and terms; a changed input, expiry or lost authority voids a signature; deputies sign a principal's seat within a dated delegation of at most 30 days; agents never sign; only the owner overrides, naming an accountable owner or manager and a reason (`src/larder/approval-policy.ts`).",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-21"
+        "GOV-002"
       ]
     },
     {
       "file": "CONTRACT.md",
       "line": 307,
       "text": "Ruled by ct (22 October 2026): only the owner sets thresholds; signers come from the door's approving roles, never the preparer, an agent, a viewer or an operator; a signature lives 1 to 43,200 minutes; a deputy holds only the principal's own authority for that door (a deputy cannot name a deputy for a seat they hold only by delegation), for at most 30 days and revocably; a change to a threshold, signature count or lifetime never revalidates or voids a signature already given on exact terms, a decision already holding a valid signature completes under the policy it began under and the change applies to the next decision; every threshold, deputy and override change is recorded in the audit (GOV-004) with actor, reason and exact before and after; and one person never supplies two signatures on one decision, directly or as principal and deputy in either order.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-21"
+        "GOV-002"
       ]
     },
     {
@@ -10468,9 +10477,9 @@
       "file": "CONTRACT.md",
       "line": 313,
       "text": "CT retains explicit native-owner consent to the exact current contact-erasure review, indefinite preservation of production and financial trace records and documents, and explicit audited owner release of a current legal hold without erasure.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-22"
+        "GOV-005"
       ]
     },
     {
@@ -10504,9 +10513,9 @@
       "file": "CONTRACT.md",
       "line": 313,
       "text": "This ruling adopts no Mallet credential or customer-media policy and accepts no completion.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-22"
+        "GOV-005"
       ]
     },
     {
@@ -10599,9 +10608,9 @@
       "file": "CONTRACT.md",
       "line": 321,
       "text": "*As built (ct ruling, 22 October 2026):* the owner sets the threshold in whole minutes (`approval.policy` with `thresholdMinutes`), one or two signatures and a signature lifetime.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-23"
+        "GOV-009"
       ]
     },
     {
@@ -10638,9 +10647,9 @@
       "file": "CONTRACT.md",
       "line": 321,
       "text": "**Acceptance evidence:** Set a two-signature schedule threshold; route an above-threshold reschedule adoption and a grant through dual approval with a deputy; change the plan after one signature and inspect invalidation; refuse a grant exceeding the cap; deny agent approval; log an owner override.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-23"
+        "GOV-009"
       ]
     },
     {
@@ -10744,9 +10753,9 @@
       "file": "CONTRACT.md",
       "line": 329,
       "text": "One exception, mirroring the Blotter ERASURE-002 ruling: an erasure request for a data subject may replace that person's personal values inside entries with a tombstone through the erasure door only; the entry, actor id, time, command, record link and the fact of replacement stay, and the replacement is itself audited.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-24"
+        "GOV-013"
       ]
     },
     {
@@ -10771,9 +10780,9 @@
       "file": "CONTRACT.md",
       "line": 329,
       "text": "*As built (ct ruling, 22 October 2026):* the owner alone passes `erasure.audit` for one data subject, a person invited to the installation or a party; the replaced values are the person's email, display name and every name they appear under in the audit, or the party's email and name, wherever they sit in an entry's before, after, reason, evidence or actor name.",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-24"
+        "GOV-013"
       ]
     },
     {
@@ -10798,9 +10807,9 @@
       "file": "CONTRACT.md",
       "line": 329,
       "text": "Confirmed by ct on 22 October 2026 with two riders, both built: the erasure request is itself retained as a record (request id, date, subject id, scope `audit`, the owner who ran it, entry count) that never holds the erased values (the owner's free-text reference and reason are scrubbed of them), read from the audit's retention block, the export and the owner's state; the audit entry of the replacement names the door (`erasure.audit`), never the values; and when the sole owner is the subject the door still runs, is audited, and the person's entries read by actor id with the tombstone in place of their name (an erased person's later work names them again only if they act again).",
-      "to": "rulings",
+      "to": "clause",
       "ids": [
-        "RL-24"
+        "GOV-013"
       ]
     },
     {
@@ -12354,9 +12363,9 @@
       ],
       "also": [
         {
-          "to": "rulings",
+          "to": "clause",
           "ids": [
-            "RL-1"
+            "DEMAND-001"
           ]
         },
         {
@@ -12511,7 +12520,7 @@
       "line": 542,
       "cell": "gap",
       "text": "Pending unissued released jobs and one owned source material lot are supported through the command API. Shared setup observations now support an optional isolated single-operation finite comparison with one shared setup, original-job links, displacement and explicit infeasibility. It does not book capacity. Combined finite setup booking, broader batch stages and quality-controlled source recovery remain. Grouping, original-file import, exact allocation review, owner approval and cancellation now have work-order page controls. Recovered offcuts retain the source lot dates, including expiry and retest, through archive restore; the owner-approved nesting HTTP journey asserts the actual nested dates. Owner-only exact audited physical nesting approval is approved by ct; changed nests need fresh approval, with no shared setup-booking authority. Combined finite setup booking and the remaining batch and quality behavior are unproved.",
-      "to": "gap",
+      "to": "clause",
       "ids": [
         "CAP-008"
       ]
@@ -13090,9 +13099,9 @@
       ],
       "also": [
         {
-          "to": "rulings",
+          "to": "clause",
           "ids": [
-            "RL-22"
+            "GOV-005"
           ]
         },
         {

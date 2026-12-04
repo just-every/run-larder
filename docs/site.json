@@ -48,6 +48,10 @@
         {
           "slug": "company-agents",
           "file": "company-agents.md"
+        },
+        {
+          "slug": "agent-tools",
+          "file": "agents.md"
         }
       ]
     },
@@ -65,10 +69,6 @@
         {
           "slug": "done-audit",
           "file": "contract/DONE-AUDIT.md"
-        },
-        {
-          "slug": "rulings",
-          "file": "../RULINGS.md"
         },
         {
           "slug": "source-formats",

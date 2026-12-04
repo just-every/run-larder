@@ -1,6 +1,6 @@
 import type { EditionIdentity } from './base/identity'
 import { ink } from './base/theme-frame'
-import branding from './branding.json'
+import branding from 'virtual:larder-branding'
 import { identity } from './identity'
 
 const config: { name: string; primaryColor: string; todayHeading?: string; stockIntro?: string; categoryLabel?: string; quoteFooter?: string } = branding

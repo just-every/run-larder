@@ -719,13 +719,8 @@ function covCurrent(text) {
       if (rule) rules.add(rule);
     }
   }
-  const rulings = new Set();
-  for (const { text: value } of covVisibleLines(read('RULINGS.md') ?? '')) {
-    const id = /^#{1,6}\s+(RL-\d+)\b/.exec(value)?.[1];
-    if (id) rulings.add(id);
-  }
   const intro = covScope({ files: { 'CONTRACT.md': text } }).some(entry => entry.intro);
-  return { ids, gaps: new Set(parsed.clauses.filter(clause => clause.gap).map(clause => clause.id)), from, sections, register, base, rules, rulings, intro };
+  return { ids, gaps: new Set(parsed.clauses.filter(clause => clause.gap).map(clause => clause.id)), from, sections, register, base, rules, intro };
 }
 function covRepeated(entry, contractEntries) {
   const text = covNormalize(entry.text);
@@ -793,7 +788,6 @@ function covDestination(destination, fragment, source, context, problems, label)
     case 'register': ids(current.register); break;
     case 'base': ids(current.base); break;
     case 'door-rule': ids(current.rules); break;
-    case 'rulings': ids(current.rulings); break;
     case 'section':
       if (destination.section === 'intro' ? !current.intro : !current.sections.has(destination.section) || !covSections.has(destination.section)) fail(`Unknown section destination ${JSON.stringify(destination.section)}.`);
       break;

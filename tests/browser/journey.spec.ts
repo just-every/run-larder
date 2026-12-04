@@ -52,6 +52,12 @@ test('HTTP-001 MRP-001 public Lobby, health and docs stay separate from private 
     expect((await denied.json()).error.code).toBe('AUTH')
     expect(denied.headers()['cache-control']).toContain('no-store')
   }
+  for (const file of ['branding.json', 'first-run.json']) {
+    for (const query of ['', '?import', '?raw']) {
+      const source = await context.request.get(`${origin}/src/${file}${query}`)
+      expect([403, 404], file + query).toContain(source.status())
+    }
+  }
   const app = await context.request.get(origin + '/app', { maxRedirects: 0 })
   expect(app.status()).toBe(303)
   expect(app.headers().location).toMatch(/^\/signin\?returnTo=/)

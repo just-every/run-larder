@@ -1,8 +1,10 @@
 {
-  "version": "0.1.6",
-  "previousVersion": "0.1.5",
-  "publicReleaseNotes": "The signed-in header, navigation label, planner strip, agent door and browser titles use the company name from src/branding.json, with long names wrapping on desktop and mobile. Updates the pinned RER CLI to 0.2.160. The FLOOR-006 browser journey checks each output lot's allocation, destination and disposition after a reload.",
-  "migrations": [],
+  "version": "0.1.7",
+  "previousVersion": "0.1.6",
+  "publicReleaseNotes": "Pins RER 0.2.190, applies optional company first content during setup, refreshes the existing company-agent door and carries Base’s agent instructions.",
+  "migrations": [
+    "migrations/core/0030_company_profile.sql"
+  ],
   "breaking": false,
-  "agentUpdateInstructions": "Preserve src/branding.json, update to v0.1.6 with the exact rer 0.2.160 pin, and rebuild. No database migrations are required."
+  "agentUpdateInstructions": "Preserve your branding, first-run answers and applied migrations when merging. Back up and rehearse migration 0030 on restored data before taking the release live. It adds the company profile table. Supply company answers for the Today page and choose whether to make the quote contact page public."
 }

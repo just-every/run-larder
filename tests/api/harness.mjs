@@ -14,6 +14,7 @@ import assert from 'node:assert/strict'
 const bundleOptions = {
   entryPoints: ['tests/api/worker.ts'], bundle: true, write: false, format: 'esm', platform: 'neutral',
   mainFields: ['browser', 'module', 'main'], target: 'es2022',
+  alias: { 'virtual:larder-branding': resolve('src/branding.json') },
   external: ['node:*', 'cloudflare:*'], loader: { '.css': 'text', '.svg': 'text' },
 }
 let bundle
