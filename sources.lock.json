@@ -5397,7 +5397,7 @@
       "executable": false
     },
     "src/ui/supplier-terms.tsx": {
-      "sha256": "08a77773c72b3a6ec141f6715aaa3d888b90c0c1b771eaf1dec51cb7f6f51857",
+      "sha256": "7b37d1c495f7eeccb5eb602f7a25b96dfab39115d82316fd63c0b1a9db2f88d6",
       "executable": false
     },
     "src/ui/supply-changes.tsx": {
@@ -5753,7 +5753,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "3dbb3d5b051c0958a3e0e57f9e9202758e79afdf552e210843c6062f3797fd8d",
+      "sha256": "1b7bf105b762b28a0247ec12c63a249b779653325a0b00a4ee2aefc1f7e9e6f4",
       "executable": false
     },
     "tests/browser/katana-move-in.spec.ts": {

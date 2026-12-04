@@ -19,8 +19,9 @@ async function shot(page: Page, name: string) {
 async function waitForRecords(page: Page) {
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
 }
-async function act(page: Page, click: () => Promise<unknown>) {
-  const reply = page.waitForResponse(r => r.url() === `${origin}/api/larder/commands` && r.request().method() === 'POST')
+async function act(page: Page, click: () => Promise<unknown>, type?: string) {
+  const reply = page.waitForResponse(r => r.url() === `${origin}/api/larder/commands` && r.request().method() === 'POST'
+    && (!type || r.request().postDataJSON()?.type === type))
   await click()
   const body = await (await reply).json()
   expect(body.ok, JSON.stringify(body.error)).toBe(true)
@@ -295,6 +296,8 @@ test('BUY-001 buyers maintain two suppliers, select feasible scheduled terms and
     await compare.getByLabel('Quote item', { exact: true }).selectOption(item.id)
     await compare.getByLabel('Required base quantity', { exact: true }).fill('7')
     await compare.getByLabel('Material required by', { exact: true }).fill(day(5))
+    // A separate workspace action lands while the buyer has this comparison open.
+    await command('location.save', { name: `Receiving preparation ${tag}` })
     await compare.getByRole('button', { name: 'Compare quotes', exact: true }).click()
     const fastRow = compare.getByRole('row').filter({ hasText: vendors[0].name }), slowRow = compare.getByRole('row').filter({ hasText: vendors[1].name })
     await expect(fastRow).toContainText('Feasible'); await expect(fastRow).toContainText('$14.40'); await expect(fastRow).toContainText('12')
@@ -302,8 +305,11 @@ test('BUY-001 buyers maintain two suppliers, select feasible scheduled terms and
     await compare.getByLabel('Purchase reason', { exact: true }).fill('Two scheduled workshop deliveries')
     await compare.getByLabel('Delivery schedule', { exact: true }).fill(`${day(2)}=6, ${day(4)}=6`)
     await shot(page, 'BUY-001-comparison')
-    const draft = await act(page, () => compare.getByRole('button', { name: `Select ${vendors[0].name}`, exact: true }).click())
+    const select = fastRow.getByRole('button', { name: `Select ${vendors[0].name}`, exact: true })
+    await expect(select).toBeEnabled()
+    const draft = await act(page, () => select.click(), 'po.selectQuote')
     await expect(page.getByRole('button', { name: 'Approve purchase order', exact: true })).toBeVisible()
+    expect(draft.supplierId).toBe(vendors[0].id)
     expect(draft.lines.map((l: any) => l.expectedDate)).toEqual([day(2),day(4)])
     await act(page, () => page.getByRole('button', { name: 'Approve purchase order', exact: true }).click())
     const frozen = (await state(page)).approvals.find((a: any) => a.subjectId === draft.id).terms

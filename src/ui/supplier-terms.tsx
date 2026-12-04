@@ -44,6 +44,8 @@ export function SupplierTerms({ larder }: { larder: Larder }) {
       const res = await fetch('/api/larder/purchasing/quotes?' + new URLSearchParams({ itemId: text(d, 'itemId'), quantity: text(d, 'quantity'), requiredBy: text(d, 'requiredBy') }))
       const body: any = await res.json()
       if (!res.ok) throw new Error(body.error?.message ?? 'Quotes could not load.')
+      // Reconcile the workspace snapshot before offering the newly compared quotes.
+      if (body.version !== s.version) await larder.refresh()
       setComparison(body)
     } catch (e) { setError((e as Error).message) } finally { setLoading(false) }
     return false
