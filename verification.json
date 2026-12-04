@@ -23,7 +23,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node tests/browser/run.mjs --shard=1/2"
+        "PWTEST_SHARD_WEIGHTS=2:1:1 node tests/browser/run.mjs --shard=1/3"
       ]
     },
     {
@@ -31,7 +31,15 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node tests/browser/run.mjs --shard=2/2"
+        "PWTEST_SHARD_WEIGHTS=2:1:1 node tests/browser/run.mjs --shard=2/3"
+      ]
+    },
+    {
+      "name": "browser-3",
+      "browser": true,
+      "hosted": false,
+      "commands": [
+        "PWTEST_SHARD_WEIGHTS=2:1:1 node tests/browser/run.mjs --shard=3/3"
       ]
     }
   ],
@@ -59,7 +67,7 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node tests/browser/run.mjs --shard=1/2"
+        "PWTEST_SHARD_WEIGHTS=2:1:1 node tests/browser/run.mjs --shard=1/3"
       ]
     },
     {
@@ -67,7 +75,15 @@
       "browser": true,
       "hosted": false,
       "commands": [
-        "node tests/browser/run.mjs --shard=2/2"
+        "PWTEST_SHARD_WEIGHTS=2:1:1 node tests/browser/run.mjs --shard=2/3"
+      ]
+    },
+    {
+      "name": "nightly-browser-3",
+      "browser": true,
+      "hosted": false,
+      "commands": [
+        "PWTEST_SHARD_WEIGHTS=2:1:1 node tests/browser/run.mjs --shard=3/3"
       ]
     }
   ],

@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
           part=${SHARD#nightly-}
           case "$part" in
-            foundation|api|browser-1|browser-2) ;;
+            foundation|api|browser-1|browser-2|browser-3) ;;
             *) printf 'Unknown Larder partition: %s\n' "$SHARD" >&2; exit 1 ;;
           esac
           printf 'part=%s\n' "$part" >> "$GITHUB_OUTPUT"
@@ -202,14 +202,13 @@ jobs:
           set -euo pipefail
           pnpm run test:larder | tee "$RUNNER_TEMP/larder-api.tap"
           node scripts/check-test-budget.mjs api < "$RUNNER_TEMP/larder-api.tap"
-      # The two real installations run the entire browser suite with one worker
-      # each. Their setup/dev lifecycle cannot consume another job's build.
-      - name: Verify browser partition one
-        if: steps.partition.outputs.part == 'browser-1'
-        run: node tests/browser/run.mjs --shard=1/2
-      - name: Verify browser partition two
-        if: steps.partition.outputs.part == 'browser-2'
-        run: node tests/browser/run.mjs --shard=2/2
+      # Each partition starts its own installation and runs with one worker.
+      # The plan keeps the first half together and divides the longer second half.
+      - name: Verify the browser partition
+        if: startsWith(steps.partition.outputs.part, 'browser-')
+        env:
+          SEED_VERIFY_SHARD: ${{ matrix.name }}
+        run: node scripts/verify-app.mjs
 
   light:
     needs: plan
