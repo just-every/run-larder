@@ -87,7 +87,10 @@ export async function stopDev(root, runtime) {
   // Signal only the foreground process this journey started. Its custody
   // handler stops its own children; a shared stop command can hit other lanes.
   if (runtime.process.exitCode === null && runtime.process.signalCode === null) runtime.process.kill('SIGTERM')
-  const settled = await Promise.race([runtime.done.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 15000))])
+  let timer
+  const deadline = new Promise(resolve => { timer = setTimeout(() => resolve(false), 15000) })
+  const settled = await Promise.race([runtime.done.then(() => true), deadline])
+    .finally(() => clearTimeout(timer))
   if (!settled) throw new Error('Owned runtime did not stop after SIGTERM.')
 }
 
