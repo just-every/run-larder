@@ -5829,7 +5829,7 @@
       "executable": false
     },
     "tests/browser/runtime.mjs": {
-      "sha256": "1d600a61e9c41d92b78849a63ca94073587afe1fb98c235c5b1f32bc70590a18",
+      "sha256": "2f9643df0e1bb0e473cab862d66fd184b2330842b6d4e6c6d27c9cae85245190",
       "executable": false
     },
     "tests/browser/sales-invoicing.spec.ts": {
