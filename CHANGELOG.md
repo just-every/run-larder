@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8
+
+- Pins RER 0.2.208 so self-hosted deployments carry all six Business pairing settings.
+- Refreshes the shared agent door and business settings.
+
 ## 0.1.7
 
 - Pins RER 0.2.191 and refreshes the shared company-agent door. The tool catalogue describes the existing native permissions and policy classes.
