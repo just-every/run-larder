@@ -1,7 +1,7 @@
 {
   "version": "0.1.8",
   "previousVersion": "0.1.7",
-  "publicReleaseNotes": "Business can verify the active Larder owner before opening a paired installation. The check requires a signed request for that installation. Larder now honors revocation of Business access tokens and uses rer 0.2.238. 0031 adds the installer grant table. Installer grants stay out of backups. 0032 records revoked access tokens.",
+  "publicReleaseNotes": "Business can verify the active Larder owner before opening a paired installation. The check requires a signed request for that installation. Larder now honors revocation of Business access tokens and uses rer 0.2.239. 0031 adds the installer grant table. Installer grants stay out of backups. 0032 records revoked access tokens.",
   "migrations": [
     "migrations/core/0031_agent_installer_grants.sql",
     "migrations/core/0032_agent_access_revocations.sql"
