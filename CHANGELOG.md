@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8 (12 Dec 2026)
+
+- Business can verify the active Larder owner before opening a paired installation. The check requires a signed request for that installation. Larder now honors revocation of Business access tokens and uses rer 0.2.238.
+- 0031 adds the installer grant table. Installer grants stay out of backups. 0032 records revoked access tokens.
+- Back up the installation and rehearse the listed migrations on a restored copy before switching Workers. Keep resource identities, settings, pairing and applied migrations. Restore all unexpired access denials, including any issued after the backup. If that is impossible, keep Business bearer access closed until those tokens expire. An older Worker cannot enforce these denials. Never restore installer grants.
+
 ## 0.1.7
 
 - Pins RER 0.2.191 and refreshes the shared company-agent door. The tool catalogue describes the existing native permissions and policy classes.

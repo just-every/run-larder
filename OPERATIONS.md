@@ -116,3 +116,15 @@ private custody with installation recovery settings. Migration
 ./migrations/core/0019_dependency_keys_sealed.sql upgrades existing dependency
 records without changing earlier SQL. Rotate custody through the supported
 deploy command and retain the old key until re-sealing is confirmed.
+
+## Restore after a Business access revocation
+
+Keep the migration ledger and the current settings with the installation.
+Full installation backups include `agent_door_access_revocations`. Before
+reopening Business access on a restored copy, retain every unexpired denial
+from the original store, including those recorded since the backup. Compare
+the issuer, origin, business, installation, token ID and expiry. If a denial
+is missing, keep Business bearer access closed until the token expires.
+Earlier Workers do not enforce this table. Keep enforcement in place through
+the last expiry before reverting code. Installer grants stay out of archives
+and require new authorization on the destination.
