@@ -159,12 +159,21 @@
 /* Sales order queue */
 .sales-head, .sales-head > div, .sales-bulk { display: flex; flex-flow: row wrap; align-items: center; gap: 10px; }
 .sales-head { justify-content: space-between; }
-.sales-tool { scroll-margin-top: 16px; }
-.sales-tool:focus-visible { outline: 2px solid var(--rer-focus); outline-offset: 3px; }
+.sales-tools { display: contents; }
+.sales-tool { position: relative; scroll-margin-top: 16px; }
+.sales-tool > .card + .card { margin-top: 12px; }
+.sales-tool > .card:first-of-type .card-head { padding-right: 80px; min-height: 40px; }
+.sales-close { position: absolute; top: 16px; right: 16px; }
 .sales-list { font-size: 14px; }
-.sales-filters { display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
-.sales-filters .form-grid { grid-template-columns: 1fr .75fr 1.14fr 1.16fr; gap: 10px; align-items: end; }
-.sales-filters .form-grid:last-child { grid-template-columns: .85fr 1.15fr; }
+.sales-filters { margin-bottom: 20px; }
+.sales-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 185px)) auto; justify-content: start; align-items: end; gap: 12px; }
+.sales-toolbar .button { min-height: 42px; }
+.sales-toolbar .button::after { content: ''; width: 6px; height: 6px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(45deg); margin: 0 2px 3px 4px; }
+.sales-toolbar .button[aria-expanded=true]::after { transform: rotate(225deg); margin-block: 3px 0; }
+#sales-options:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 12px; margin-top: 12px; padding: 14px; background: var(--tint); border-radius: var(--radius); }
+.sales-constraints { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.sales-constraints .chip { white-space: normal; overflow-wrap: anywhere; }
+.sales-constraints .button { font-size: 13px; }
 .sales-filters :is(select, input) { font-size: 14px; padding-inline-start: 9px; }
 .sales-list .sales-selection { margin-bottom: 16px; padding: 12px; background: var(--tint); border-radius: var(--radius); }
 .sales-list td summary { margin-top: 4px; cursor: pointer; font-size: 13px; }
@@ -184,12 +193,13 @@
   .sales-list td:first-child { min-width: 136px; }
   .sales-list td:nth-child(5) { min-width: 210px; }
 }
-@media (max-width: 1350px) {
-  .sales-filters { grid-template-columns: minmax(0, 1fr); }
-  .sales-filters .form-grid, .sales-filters .form-grid:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 599px) {
+  .sales-head > div { gap: 6px; }
+  .sales-head .button, .sales-toolbar .button { padding-inline: 10px; font-size: 14px; }
+  .sales-toolbar { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  #sales-options:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; }
   .sales-filters .field span { font-size: 12px; }
+  .larder .sales-filters .field select { font-size: 13px; padding-inline: 7px 25px; background-position: right 13px center, right 7px center; }
   .sales-list .material-toggle { min-height: 40px; }
   .sales-list .material-row section { padding: 10px; }
 }

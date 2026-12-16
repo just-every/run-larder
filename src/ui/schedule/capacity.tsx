@@ -58,7 +58,7 @@ function CalendarEditor({ larder, kind }: { larder: Larder; kind: 'machine' | 'l
   </Card>
 }
 
-export function Capacity({ larder, ref }: { larder: Larder; ref: Ref<HTMLElement> }) {
+export function Capacity({ larder, ref }: { larder: Larder; ref: Ref<HTMLDetailsElement> }) {
   const s = larder.state!, [start, setStart] = useState(() => new Date().toISOString()), [days, setDays] = useState(14), [plan, setPlan] = useState<any>(), [error, setError] = useState(''), [filter, setFilter] = useState('all')
   useEffect(() => {
     const controller = new AbortController(); setPlan(undefined); setError('')
@@ -68,7 +68,24 @@ export function Capacity({ larder, ref }: { larder: Larder; ref: Ref<HTMLElement
   const jobs = (plan?.jobs ?? []).filter((j: any) => filter === 'all' || (filter === 'late' ? j.late : j.unscheduled))
   const today = new Date().toISOString().slice(0, 10)
   const firstBlocked = plan?.unscheduled?.[0]
-  return <section ref={ref} tabIndex={-1} className="capacity" aria-label="Finite capacity planning">
+  const pending = rows(s, 'proposals').some(p => p.status === 'awaiting approval' && p.context?.capacity && p.snapshotVersion + 1 === s.version)
+  const reviews = rows(s, 'schedulePlans').filter(p => p.kind !== 'quote-promise' && p.status === 'review').length
+  return <details id="capacity-tools" ref={ref} className="capacity-tools" onKeyDown={e => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !e.currentTarget.open) return
+    e.currentTarget.open = false
+    e.currentTarget.querySelector('summary')?.focus()
+  }}>
+    <summary className="card">
+      <span><strong>Finite capacity plan</strong><small>Move work, review scenarios and manage calendars</small></span>
+      <span className="capacity-summary">
+        {error ? <span className="warn-text">{error}</span> : plan
+          ? <>{plan.horizonDays} {plan.horizonDays === 1 ? 'day' : 'days'} · {plan.counts.late} late · {plan.counts.unscheduled} unscheduled</>
+          : 'Calculating finite capacity…'}
+        {pending && <span className="chip warn">Move awaiting approval</span>}
+        {reviews > 0 && <span className="chip warn">{reviews} to review</span>}
+      </span>
+    </summary>
+    <section className="capacity" aria-label="Finite capacity planning">
     <Card className="finite-plan" title="Finite capacity plan" aside={plan && <span className="muted">{plan.horizonDays} {plan.horizonDays === 1 ? 'day' : 'days'} · {plan.operations.length} scheduled {plan.operations.length === 1 ? 'operation' : 'operations'}</span>}>
       <p className="muted">Based on saved machine and labor calendars. This projection leaves customer promises, assignments and bookings unchanged.</p>
       <div className="finite-window">
@@ -134,5 +151,6 @@ export function Capacity({ larder, ref }: { larder: Larder; ref: Ref<HTMLElement
       <Choose label="Rate labor calendar" name="labor" options={rows(s, 'laborCalendars').map(r => ({ value: r.id, label: r.name }))} />
       <Field label="Hourly wage USD" name="wage" inputMode="decimal" /><Field label="Hourly burden USD" name="burden" inputMode="decimal" /><Area label="Labor rate reason" name="reason" />
     </Form>{rows(s, 'laborRates').map(r => <p key={r.id}>{rows(s, 'laborCalendars').find(l => l.id === r.laborId)?.name}: wage {r.hourlyRate} USD/hour; burden {r.burdenRate} USD/hour.</p>)}<a href="/api/larder/scheduling/labor-costs">Recorded operation labor costing evidence (JSON)</a><p>No payroll or automatic cost posting. Captured operation time remains costing evidence.</p></Card>}
-  </section>
+    </section>
+  </details>
 }

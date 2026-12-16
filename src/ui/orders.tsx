@@ -5,7 +5,7 @@ import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
 import { ScanPanel } from './scan'
 import { serialHint, serialTracked } from './serials'
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, fileBase64, options, readLines, text } from './controls'
@@ -44,11 +44,8 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   const clearSelection = () => setSelectedOrders([])
   const statuses = useOrderStatusList(s, 'sales', clearSelection)
   const [expanded, setExpanded] = useState<string[]>([])
-  function showTool(tool: HTMLDivElement | null) {
-    tool?.focus({ preventScroll: true })
-    tool?.scrollIntoView()
-  }
-  const wave = useRef<HTMLDivElement>(null), quote = useRef<HTMLDivElement>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersButton = useRef<HTMLButtonElement>(null)
   const [channel, setChannel] = useState('all')
   const order = id ? byId(s, 'salesOrders', id) : undefined
   if (order) return <OrderWorkspace key={order.id} larder={larder} order={order} />
@@ -59,27 +56,48 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   async function invoiceAll() {
     if (await larder.run('so.invoice', { orders: selected.map(o => ({ orderId: o.id, version: o.version })) })) clearSelection()
   }
+  const constraints = [
+    ...statuses.constraints,
+    channel !== 'all' && `Channel · ${channels.find(c => c.value === channel)?.label}`,
+    invoiceFilter !== 'all' && `Invoice · ${invoiceFilter}`,
+  ].filter(Boolean)
+  function clearFilters() {
+    statuses.clearFilters()
+    setChannel('all')
+    setInvoiceFilter('all')
+    filtersButton.current?.focus()
+  }
   return <div className="page">
-    <header className="page-head sales-head">
-      <h1>Sales orders</h1>
-      <div>
-        {can(s, ['manager', 'warehouse']) && <button className="button" type="button" onClick={() => showTool(wave.current)}>Wave picking</button>}
-        {can(s, ['manager', 'sales']) && <button className="button primary" type="button" onClick={() => showTool(quote.current)}>New quote</button>}
-      </div>
-    </header>
+    <SalesTools larder={larder} />
     <Card className="sales-list" title="Open and recent orders" aside={<div className="sales-bulk">
       <span role="status" className="muted">{list.length} of {rows(s, 'salesOrders').length} orders</span>
       {list.some(eligible) && <button type="button" className="button" disabled={larder.busy || !selected.length} onClick={invoiceAll}>Invoice all</button>}
     </div>}>
-      <div className="sales-filters">
-        {statuses.controls}
-        <div className="form-grid">
+      <div className="sales-filters" onKeyDown={e => {
+        if (e.key === 'Escape' && filtersOpen) {
+          setFiltersOpen(false)
+          filtersButton.current?.focus()
+        }
+      }}>
+        <div className="sales-toolbar">
+          {statuses.sortField}
+          {statuses.productionField}
+          <button type="button" className="button" ref={filtersButton} aria-expanded={filtersOpen} aria-controls="sales-options"
+            onClick={() => setFiltersOpen(open => !open)}>Filters</button>
+        </div>
+        <div id="sales-options" hidden={!filtersOpen}>
+          {statuses.materialField}
+          {statuses.rankField}
           <Choose label="Sales channel" name="sales-channel" value={channel} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setChannel(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All channels' }, ...channels]} />
           <Choose label="Invoice status" name="invoice-status" value={invoiceFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => { setInvoiceFilter(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All' }, ...invoiceStatuses.map(value => ({ value, label: value }))]} />
         </div>
+        {constraints.length > 0 && <div className="sales-constraints">
+          {constraints.map(label => <span className="chip" key={String(label)}>{label}</span>)}
+          <button className="button" type="button" onClick={clearFilters}>Clear filters</button>
+        </div>}
       </div>
       {selected.length > 0 && <p className="sales-selection" role="status">{selected.length} selected · Each selected order will receive a local invoice.</p>}
-      {list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or import open orders in Settings → Move in.'}</Empty> :
+      {list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Quotes and imported orders will appear here.'}</Empty> :
         <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Remaining to ship', 'Invoice status', 'Value']} numeric={[7]}>{list.flatMap(o => {
           const status = statuses.status(o.id), open = expanded.includes(o.id)
           const key = invoiceKey(o), checked = selectedOrders.includes(key)
@@ -111,15 +129,6 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
           </tr>]
         })}</Table>}
     </Card>
-    {can(s, ['manager', 'warehouse']) && <div ref={wave} tabIndex={-1} className="sales-tool"><WavePicking larder={larder} /></div>}
-    {can(s, ['manager', 'sales']) && <div ref={quote} tabIndex={-1} className="sales-tool"><Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
-      <Choose label="Customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), r => r.name)} />
-      <Field label="Promise date" name="promiseDate" type="date" />
-      <Field label="Customer reference" name="customerReference" required={false} />
-      <Lines items={rows(s, 'items').filter(i => !i.archived)} />
-    </Form></Card></div>}
-    <ChannelOrderImport larder={larder} />
-    <ConfigureQuote larder={larder} />
   </div>
 }
 
@@ -150,10 +159,69 @@ function RemainingToShip({ s, order }: { s: LarderState; order: Rec }) {
   return lines.length ? lines.map((line: any) => <div key={line.id}>{qty(openOf(line))} {unitLabel(unitOf(s, line.itemId))} · {sku(s, line.itemId)}</div>) : <>0</>
 }
 
+function SalesTools({ larder }: { larder: Larder }) {
+  const s = larder.state!, scope = s.actor.scope
+  const sales = can(s, ['manager', 'sales'])
+  const canImport = sales && scope?.locations == null && !scope?.costs && !scope?.removed?.includes('so.confirm')
+  const picking = can(s, ['manager', 'warehouse'])
+  const review = picking && rows(s, 'pickWaves').some(w => w.status === 'review' && w.stateVersion === s.version)
+  const [active, setActive] = useState('')
+  const opener = useRef<HTMLButtonElement>(null)
+  const tools = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!active) return
+    const panel = tools.current?.querySelector<HTMLElement>('.sales-tool:not([hidden])')
+    panel?.scrollIntoView({ block: 'start' })
+    panel?.querySelector<HTMLElement>('form :is(input, select, textarea):enabled')?.focus()
+  }, [active])
+  function close() {
+    setActive('')
+    opener.current?.focus()
+  }
+  function action(id: 'quote' | 'wave' | 'import', label: string) {
+    return <button type="button" className={id === 'quote' ? 'button primary' : 'button'}
+      aria-controls={`sales-${id}`} aria-expanded={active === id} onClick={e => {
+        opener.current = e.currentTarget
+        setActive(active === id ? '' : id)
+      }}>{label}</button>
+  }
+  const dismiss = <button type="button" className="button sales-close" onClick={close}>Close</button>
+  return <>
+    <header className="page-head sales-head">
+      <h1>Sales orders</h1>
+      <div>
+        {canImport && action('import', 'Import')}
+        {picking && action('wave', review ? 'Review wave' : 'Wave picking')}
+        {sales && action('quote', 'New quote')}
+      </div>
+    </header>
+    <div ref={tools} className="sales-tools" onKeyDown={e => {
+      if (e.key === 'Escape' && !e.defaultPrevented) close()
+    }}>
+      {picking && <div id="sales-wave" hidden={active !== 'wave'} className="sales-tool">
+        {dismiss}
+        <WavePicking larder={larder} />
+      </div>}
+      {sales && <div id="sales-quote" hidden={active !== 'quote'} className="sales-tool">
+        {dismiss}
+        <Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
+          <Choose label="Customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), r => r.name)} />
+          <Field label="Promise date" name="promiseDate" type="date" />
+          <Field label="Customer reference" name="customerReference" required={false} />
+          <Lines items={rows(s, 'items').filter(i => !i.archived)} />
+        </Form></Card>
+        <ConfigureQuote larder={larder} />
+      </div>}
+      {canImport && <div id="sales-import" hidden={active !== 'import'} className="sales-tool">
+        {dismiss}
+        <ChannelOrderImport larder={larder} />
+      </div>}
+    </div>
+  </>
+}
+
 function ChannelOrderImport({ larder }: { larder: Larder }) {
   const s = larder.state!
-  const scope = (s.actor as { scope?: { locations: string[] | null; costs: boolean; removed?: string[] } }).scope
-  if (!can(s, ['manager', 'sales']) || scope?.locations != null || scope?.costs || scope?.removed?.includes('so.confirm')) return null
   return <Card title="Import channel orders">
     <Form submit="Import orders" busy={larder.busy} note="Upload a file in the Larder JSON format for one channel and customer. Larder reserves available stock for orders that pass your margin policy." onSubmit={async d => {
       const file = d.get('file') as File

@@ -32,7 +32,7 @@ export function textWidth(text: string, font: string) {
   return g.measureText(text).width
 }
 
-// blocked: spans no label may cover (the greyed weekend).
+// blocked: spans no external label may cover (weekends and the current-time marker).
 export function place(items: Item[], span: (item: Item) => [number, number], total: number, blocked: [number, number][] = []) {
   // Each bar's true span, and for one too narrow for its lines the places its label can go: beside it on the right
   // or the left, as wide as it needs, up to the chart's edge or the weekend.
@@ -82,7 +82,15 @@ export function place(items: Item[], span: (item: Item) => [number, number], tot
     const tries = kinds.flatMap((k, lane) => !item.ghost ? (k === 'op' ? [{ lane, o: flat }] : []) : k === 'op' ? (tall ? [{ lane, o: tall }] : []) : [{ lane, o: flat }])
     let done = false
     for (const { lane, o } of tries) { const got = fit(lanes[lane]!, o); if (got) { put(o, lane, got.tag); done = true; break } }
-    if (!done) { lanes.push([]); kinds.push(item.ghost ? 'ghost' : 'op'); put(flat, lanes.length - 1, flat.tags[0]) }
+    if (!done) {
+      // A proposed step squeezed between the time marker and a weekend can
+      // use a normal-height lane to keep the reference and step legible.
+      const tag = flat.tags[0]
+      const choice = tall && tag && tag.width < item.need.beside + TAG_PAD ? tall : flat
+      lanes.push([])
+      kinds.push(choice.twoLine ? 'op' : 'ghost')
+      put(choice, lanes.length - 1, choice.tags[0])
+    }
   }
   // Step lanes from the top, ghost lanes under them.
   const tops = new Map<number, number>()

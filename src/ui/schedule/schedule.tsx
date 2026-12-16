@@ -2,7 +2,7 @@
 // from the records on every load; a planner's reschedule proposal is drawn as ghosts until a person decides.
 import { Capacity } from './capacity'
 import { Maintenance } from '../maintenance'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { rows } from '../api'
 import type { Larder } from '../app'
 import type { Mode } from '../shell'
@@ -21,7 +21,21 @@ export function Schedule({ larder, mode }: { larder: Larder; mode: Mode }) {
     section?.focus({ preventScroll: true })
     section?.scrollIntoView()
   }
-  const capacity = useRef<HTMLElement>(null), maintenance = useRef<HTMLDivElement>(null)
+  const capacity = useRef<HTMLDetailsElement>(null), maintenance = useRef<HTMLDivElement>(null)
+  function showCapacity() {
+    if (!capacity.current) return
+    capacity.current.open = true
+    showSection(capacity.current.querySelector('summary'))
+  }
+  useEffect(() => {
+    function followLink() {
+      if (location.hash === '#schedule/capacity') showCapacity()
+      if (location.hash === '#schedule/maintenance') showSection(maintenance.current)
+    }
+    followLink()
+    window.addEventListener('hashchange', followLink)
+    return () => window.removeEventListener('hashchange', followLink)
+  }, [])
   const span = mode === 'week' ? 7 : 1, from = addDays(startOfDay(now), offset), last = addDays(from, span - 1)
   const plan = schedule(s, now)
   const proposal = rows(s, 'proposals').find(p => p.status === 'awaiting approval' && p.kind === 'reschedule' && !p.context?.capacity)
@@ -47,7 +61,7 @@ export function Schedule({ larder, mode }: { larder: Larder; mode: Mode }) {
     <div className="schedule-tools">
       <p><strong>Work center load</strong> · Weekday shift estimate</p>
       <div>
-        <button type="button" className="button" onClick={() => showSection(capacity.current)}>Finite capacity</button>
+        <button type="button" className="button" aria-controls="capacity-tools" onClick={showCapacity}>Finite capacity</button>
         <button type="button" className="button" onClick={() => showSection(maintenance.current)}>Maintenance</button>
       </div>
     </div>

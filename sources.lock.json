@@ -5349,7 +5349,7 @@
       "executable": false
     },
     "src/ui/order-status.tsx": {
-      "sha256": "fd1f255f9dde484f55aec5d65cb77c4abc5b4b0ca1f7df469e39e1763c43c796",
+      "sha256": "b6cae395d07072358e80c980ead3a21bc5bd4a4942cae07df63be78a1f227397",
       "executable": false
     },
     "src/ui/order-value.ts": {
@@ -5357,7 +5357,7 @@
       "executable": false
     },
     "src/ui/orders.tsx": {
-      "sha256": "9151cac2f997c317ab569ad0e0a0e1e55a629fe7aed21c746cab3682faa47e41",
+      "sha256": "ab164284ff2e6ee8bf8846a6288f9962355f6c2fb2ab9998b79d62e56d73e790",
       "executable": false
     },
     "src/ui/people.tsx": {
@@ -5413,11 +5413,11 @@
       "executable": false
     },
     "src/ui/schedule/capacity.tsx": {
-      "sha256": "805056835ca99a3b3d69a31236078498c86a0b0a23e68bb8f61367a238d87845",
+      "sha256": "4051039af44bc4da383549c89a5b5141b5b577ffc2d8b7074a143f63413ced82",
       "executable": false
     },
     "src/ui/schedule/gantt.tsx": {
-      "sha256": "9e9d5d9f13bda324be880d2867c571edad5704fa4298737722eefae0bd19b697",
+      "sha256": "eeee4afb3923dede33748fedc4e73f1bc3a5d3954cd2497c8c9dc61051649cd1",
       "executable": false
     },
     "src/ui/schedule/grants.tsx": {
@@ -5425,7 +5425,7 @@
       "executable": false
     },
     "src/ui/schedule/layout.ts": {
-      "sha256": "dfcbfc77cb9cd6f7c86da5978243d42c707902e14bc6a6c48306101c275ee429",
+      "sha256": "f5b6cdcd249840e87ccf6e3b223a0cda32fb10a1103dd95921901dd82c7800cb",
       "executable": false
     },
     "src/ui/schedule/panel.tsx": {
@@ -5445,7 +5445,7 @@
       "executable": false
     },
     "src/ui/schedule/schedule.tsx": {
-      "sha256": "2ce4ec95ba9848c7bc25941b0ebf7f5fd023f644d9058feebd62386f882fab57",
+      "sha256": "a51461cb7672cd926ae707fd9e24a9ae120b9171d480ebc38c0650e2909b1c29",
       "executable": false
     },
     "src/ui/scheduled-alerts.tsx": {
@@ -5489,11 +5489,11 @@
       "executable": false
     },
     "src/ui/styles/pages.css": {
-      "sha256": "468d4e783435cb5e2c636be275fb7247e9caf652f1a65b1f170263e2cb4c8623",
+      "sha256": "1d49769427537297f732c35e158f591a89b62eaf2ce88bc717aebf6df22a079b",
       "executable": false
     },
     "src/ui/styles/schedule.css": {
-      "sha256": "ddebc3aa7fb07d444192206d71daa68c5fc2f971ce257d72b67985b1de411b46",
+      "sha256": "4d542ec83aad72a7aab78edf2b282a67531c65c3a2cb52ef7a3b847178bd4e3a",
       "executable": false
     },
     "src/ui/styles/shell.css": {

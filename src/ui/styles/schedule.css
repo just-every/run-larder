@@ -77,6 +77,7 @@
 .bar.narrow.continues::after { right: 1px; width: 4px; height: 4px; }
 .bar.narrow.exception::before { width: auto; right: 0; border-right: 0; }
 .bar.narrow > .tag { position: absolute; top: -1px; bottom: -1px; display: flex; flex-direction: column; justify-content: center; gap: 0; padding: 0 6px; background: rgba(255, 255, 255, .94); border-radius: 3px; }
+.bar.ghost:not(.oneline) .tag > span { white-space: normal; line-height: 1.15; max-height: 2.3em; }
 .bar.ghost.oneline.narrow > .tag { flex-direction: row; align-items: center; gap: 5px; }
 .bar.narrow > .tag.right { left: calc(100% + 6px); }
 .bar.narrow > .tag.left { right: calc(100% + 6px); text-align: right; }
@@ -174,7 +175,9 @@
   .schedule-side { grid-template-columns: minmax(0, 1fr); }
   .plan-option > p { margin-left: 0; }
   /* With a plan awaiting a decision, the decision comes first on a phone, straight under the title. */
-  .schedule-grid.deciding .schedule-side { display: contents; }
+  .schedule:has(.schedule-grid.deciding) .schedule-head,
+  .schedule-grid.deciding, .schedule-grid.deciding .schedule-side { display: contents; }
+  .schedule-head h1 { order: -2; }
   .schedule-grid.deciding .job-panel { order: -1; }
 }
 
@@ -193,8 +196,20 @@
 .schedule-tools { justify-content: space-between; color: var(--muted); font-size: 14px; }
 .schedule-tools strong { color: var(--ink); }
 .schedule-tools .button { font-size: 14px; }
-.capacity, .schedule-maintenance { scroll-margin-top: 16px; }
-.capacity:focus-visible, .schedule-maintenance:focus-visible { outline: 2px solid var(--rer-focus); outline-offset: 3px; }
+.capacity-tools > summary, .schedule-maintenance { scroll-margin-top: 16px; }
+.capacity-tools > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; cursor: pointer; }
+.capacity-tools > summary::-webkit-details-marker { display: none; }
+.capacity-tools > summary::before { content: ''; width: 8px; height: 8px; border-right: 2px solid; border-bottom: 2px solid; transform: rotate(-45deg); }
+.capacity-tools[open] > summary::before { transform: rotate(45deg); }
+.capacity-tools > summary > span:first-child { flex: 1 1 230px; }
+.capacity-tools > summary strong { font-size: 18px; }
+.capacity-tools > summary small { display: block; margin-top: 3px; font-size: 14px; color: var(--muted); }
+.capacity-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; }
+.capacity-tools[open] > summary { margin-bottom: 12px; }
+@media (max-width: 599px) {
+  .capacity-summary { margin-left: 26px; }
+}
+.schedule-maintenance:focus-visible { outline: 2px solid var(--rer-focus); outline-offset: 3px; }
 .finite-plan > .muted, .finite-plan > .card-head span { font-size: 14px; }
 .finite-window { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 16px; }
 .finite-window > .form { margin: 0; display: flex; align-items: end; gap: 14px; flex-wrap: wrap; padding-block: 8px; }

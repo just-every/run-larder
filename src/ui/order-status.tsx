@@ -43,13 +43,25 @@ export function useOrderStatusList(s: LarderState, kind: Kind, onFilterChange?: 
     return compared || left.rank - right.rank || a.id.localeCompare(b.id)
   })
   const prefix = kind === 'sales' ? 'SO' : 'MO'
+  const sortField = <Choose label={kind === 'sales' ? 'Sort by' : `${prefix} sort`} name={`${kind}-sort`} value={sort} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSort(e.target.value)} options={[{ value: 'rank', label: kind === 'sales' ? 'Rank ↑' : 'Rank (lower first)' }, { value: 'material', label: kind === 'sales' ? 'Materials' : 'Ingredient status' }, { value: 'production', label: kind === 'sales' ? 'Production' : 'Production status' }, ...(kind === 'sales' ? [{ value: 'invoice', label: 'Invoice' }] : [])]} />
+  const rankField = <Field label={kind === 'sales' ? 'Maximum rank' : `${prefix} maximum rank`} name={`${kind}-max-rank`} type="number" min="1" step="1" required={false} value={maxRank} onChange={changeFilter(setMaxRank)} />
+  const materialField = <Choose label={kind === 'sales' ? 'Materials' : `${prefix} ingredient status`} name={`${kind}-material`} value={material} onChange={changeFilter(setMaterial)} options={[{ value: 'all', label: kind === 'sales' ? 'All' : 'All ingredient statuses' }, ...materials.map(value => ({ value, label: value }))]} />
+  const productionField = <Choose label={kind === 'sales' ? 'Production' : `${prefix} production status`} name={`${kind}-production`} value={product} onChange={changeFilter(setProduct)} options={[{ value: 'all', label: kind === 'sales' ? 'All' : 'All production statuses' }, ...production.map(value => ({ value, label: words(value) }))]} />
   const controls = <div className="form-grid" role="group" aria-label={`${prefix} list controls`}>
-    <Choose label={`${prefix} sort`} name={`${kind}-sort`} value={sort} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSort(e.target.value)} options={[{ value: 'rank', label: kind === 'sales' ? 'Rank (low first)' : 'Rank (lower first)' }, { value: 'material', label: 'Ingredient status' }, { value: 'production', label: 'Production status' }, ...(kind === 'sales' ? [{ value: 'invoice', label: 'Invoice status' }] : [])]} />
-    <Field label={`${prefix} maximum rank`} name={`${kind}-max-rank`} type="number" min="1" step="1" required={false} value={maxRank} onChange={changeFilter(setMaxRank)} />
-    <Choose label={`${prefix} ingredient status`} name={`${kind}-material`} value={material} onChange={changeFilter(setMaterial)} options={[{ value: 'all', label: kind === 'sales' ? 'All' : 'All ingredient statuses' }, ...materials.map(value => ({ value, label: value }))]} />
-    <Choose label={`${prefix} production status`} name={`${kind}-production`} value={product} onChange={changeFilter(setProduct)} options={[{ value: 'all', label: kind === 'sales' ? 'All' : 'All production statuses' }, ...production.map(value => ({ value, label: words(value) }))]} />
+    {sortField}{rankField}{materialField}{productionField}
   </div>
-  return { status, list, controls }
+  function clearFilters() {
+    setMaxRank('')
+    setMaterial('all')
+    setProduct('all')
+    onFilterChange?.()
+  }
+  const constraints = [
+    maxRank && `Rank ≤ ${maxRank}`,
+    material !== 'all' && `Materials · ${material}`,
+    product !== 'all' && `Production · ${words(product)}`,
+  ]
+  return { status, list, controls, sortField, rankField, materialField, productionField, constraints, clearFilters }
 }
 
 function SupplyReferences({ supplies }: { supplies: Supply[] }) {

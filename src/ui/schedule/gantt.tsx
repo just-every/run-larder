@@ -88,6 +88,12 @@ export function Gantt({ plan, ghosts, moving, due, from, mode, now, selected, on
     return () => watch.disconnect()
   }, [])
   const span = (i: Item): [number, number] => [x(i.start) / 100 * width, x(i.end) / 100 * width]
+  // Keep external labels clear of the current-time marker as well as weekends.
+  const blocked: [number, number][] = closed.map(([a, b]) => [a / 100 * width, b / 100 * width])
+  if (showNow) {
+    const marker = x(now) / 100 * width
+    blocked.push([marker, marker])
+  }
   const ghostAt = new Map(ghosts.map(g => [g.key, g.start]))
   // Where a displaced original moves to, read on its bar.
   const moveTo = (op: Op, ghost: boolean) => { const t = !ghost && moving.has(op.workOrder.id) ? ghostAt.get(op.key) : undefined; return t ? `${dayName(t)} ${clock(t)}` : '' }
@@ -110,7 +116,7 @@ export function Gantt({ plan, ghosts, moving, due, from, mode, now, selected, on
         const l = load(plan, center, from, to)
         const items = [...plan.ops.filter(o => o.workCenter === center && inView(o)).map(op => ({ op, ghost: false })), ...ghosts.filter(g => g.workCenter === center && inView(g)).map(op => ({ op, ghost: true }))]
           .flatMap(({ op, ghost }) => parts(op, from, to).map((part, i): Item => ({ op, ghost, part: i, ...part, ...needs(op, ghost, flagOf(op, due), moveTo(op, ghost), part.continues ? weekday(part.continues) : '', family) })))
-        const lanes = width ? place(items, span, width, closed.map(([a, b]) => [a / 100 * width, b / 100 * width])) : undefined
+        const lanes = width ? place(items, span, width, blocked) : undefined
         return <div key={center} className="g-row">
           <div className="g-name"><strong>{center}</strong></div>
           <div className="g-load"><strong className="num">{l.percent}%</strong><small className="num">{l.hours} / {l.capacity} hrs</small></div>
