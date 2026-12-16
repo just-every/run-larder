@@ -5,7 +5,7 @@ import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
 import { ScanPanel } from './scan'
 import { serialHint, serialTracked } from './serials'
-import { useState, type ChangeEvent } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, fileBase64, options, readLines, text } from './controls'
@@ -16,7 +16,7 @@ import { FefoPick } from './lot-expiry'
 import { OrderChanges } from './order-changes'
 import { OrderAnswers } from './order-answers'
 import { commercialValue } from './order-value'
-import { invoiceStatuses, salesInvoice, OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
+import { invoiceStatuses, salesInvoice, OrderLines, OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
 
 const reservedFor = (s: LarderState, orderId: string, lineId: string) => plus(...rows(s, 'reservations').filter(r => r.demandId === orderId && r.lineId === lineId).map(r => r.quantity))
 const openOf = (l: any) => minus(minus(l.quantity, l.shipped), l.cancelled)
@@ -43,6 +43,12 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
   const [invoiceFilter, setInvoiceFilter] = useState('all'), [selectedOrders, setSelectedOrders] = useState<string[]>([])
   const clearSelection = () => setSelectedOrders([])
   const statuses = useOrderStatusList(s, 'sales', clearSelection)
+  const [expanded, setExpanded] = useState<string[]>([])
+  function showTool(tool: HTMLDivElement | null) {
+    tool?.focus({ preventScroll: true })
+    tool?.scrollIntoView()
+  }
+  const wave = useRef<HTMLDivElement>(null), quote = useRef<HTMLDivElement>(null)
   const [channel, setChannel] = useState('all')
   const order = id ? byId(s, 'salesOrders', id) : undefined
   if (order) return <OrderWorkspace key={order.id} larder={larder} order={order} />
@@ -54,36 +60,65 @@ export function Orders({ larder, id }: { larder: Larder; id?: string }) {
     if (await larder.run('so.invoice', { orders: selected.map(o => ({ orderId: o.id, version: o.version })) })) clearSelection()
   }
   return <div className="page">
-    <header className="page-head"><p className="eyebrow">Orders</p><h1>Sales orders</h1></header>
-    <WavePicking larder={larder} />
-    <Card title="Open and recent orders">{statuses.controls}
-      <div className="form-grid">
-      <Choose label="Sales channel" name="sales-channel" value={channel} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setChannel(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All channels' }, ...channels]} />
-
-        <Choose label="Invoice status" name="invoice-status" value={invoiceFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => { setInvoiceFilter(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All invoice statuses' }, ...invoiceStatuses.map(value => ({ value, label: value }))]} />
+    <header className="page-head sales-head">
+      <h1>Sales orders</h1>
+      <div>
+        {can(s, ['manager', 'warehouse']) && <button className="button" type="button" onClick={() => showTool(wave.current)}>Wave picking</button>}
+        {can(s, ['manager', 'sales']) && <button className="button primary" type="button" onClick={() => showTool(quote.current)}>New quote</button>}
       </div>
-      {list.some(eligible) && <div className="form-actions">
-        <button type="button" className="button" disabled={larder.busy || !selected.length} onClick={invoiceAll}>Invoice all</button>
-        <small className="muted">{selected.length ? `${selected.length} selected · ` : ''}Records a local invoice for each selected order.</small>
-      </div>}
+    </header>
+    <Card className="sales-list" title="Open and recent orders" aside={<div className="sales-bulk">
+      <span role="status" className="muted">{list.length} of {rows(s, 'salesOrders').length} orders</span>
+      {list.some(eligible) && <button type="button" className="button" disabled={larder.busy || !selected.length} onClick={invoiceAll}>Invoice all</button>}
+    </div>}>
+      <div className="sales-filters">
+        {statuses.controls}
+        <div className="form-grid">
+          <Choose label="Sales channel" name="sales-channel" value={channel} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => { setChannel(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All channels' }, ...channels]} />
+          <Choose label="Invoice status" name="invoice-status" value={invoiceFilter} onChange={(e: ChangeEvent<HTMLSelectElement>) => { setInvoiceFilter(e.target.value || 'all'); clearSelection() }} options={[{ value: 'all', label: 'All' }, ...invoiceStatuses.map(value => ({ value, label: value }))]} />
+        </div>
+      </div>
+      {selected.length > 0 && <p className="sales-selection" role="status">{selected.length} selected · Each selected order will receive a local invoice.</p>}
       {list.length === 0 ? <Empty>{rows(s, 'salesOrders').length ? 'No orders match these filters.' : 'No orders yet. Enter a quote below, or import open orders in Settings → Move in.'}</Empty> :
-        <Table head={['Order', 'Channel', 'Customer', 'Promised', 'Status', 'Materials / production', 'Remaining to ship', 'Invoice status', 'Value']} numeric={[8]}>{list.map(o => {
+        <Table head={['Order', 'Customer', 'Promised', 'Status', 'Materials / production', 'Remaining to ship', 'Invoice status', 'Value']} numeric={[7]}>{list.flatMap(o => {
+          const status = statuses.status(o.id), open = expanded.includes(o.id)
           const key = invoiceKey(o), checked = selectedOrders.includes(key)
-          return <tr key={o.id}><td><a href={`#orders/${o.id}`}>{o.reference}</a>{externalReference(o) && <small>{externalReference(o)}</small>}{o.sourceReference && <small>{moveInReference(o)}</small>}<OrderRank status={statuses.status(o.id)} /><OrderStatusActions larder={larder} kind="sales" order={o} status={statuses.status(o.id)} /></td><td>{channelLabel(o)}</td><td>{partyName(s, o.customerId)}</td><td>{day(o.promiseDate)}</td><td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td><td><OrderStatusDisplay s={s} status={statuses.status(o.id)} /></td>
-            <td><RemainingToShip s={s} order={o} /></td>
+          return [<tr key={o.id}>
+            <td><a href={`#orders/${o.id}`}>{o.reference}</a>{externalReference(o) && <small>{externalReference(o)}</small>}{o.sourceReference && <small>{moveInReference(o)}</small>}<OrderRank status={status} /><OrderStatusActions larder={larder} kind="sales" order={o} status={status} /></td>
+            <td><div>{partyName(s, o.customerId)}<small>{channelLabel(o)}</small></div></td>
+            <td>{day(o.promiseDate)}</td>
+            <td><Chip tone={statusTone(o.status)}>{words(o.status)}</Chip></td>
+            <td>
+              <div>
+                <OrderStatusDisplay s={s} status={status} summaryOnly />
+                {!!status?.lines.length && <button type="button" className="material-toggle" aria-expanded={open}
+                  aria-label={`${open ? 'Hide' : 'View'} materials for ${o.reference}`} aria-controls={open ? `materials-${o.id}` : undefined}
+                  onClick={() => setExpanded(ids => open ? ids.filter(id => id !== o.id) : [...ids, o.id])}>
+                  {open ? 'Hide materials' : 'View materials'}
+                </button>}
+              </div>
+            </td>
+            <td><div><RemainingToShip s={s} order={o} /></div></td>
             <td><div><InvoiceStatus status={salesInvoice(s, o.id)?.status} />{eligible(o) && <label className="check">
-              <input type="checkbox" checked={checked} disabled={larder.busy || (!checked && selected.length >= 100)} onChange={e => setSelectedOrders(keys => e.target.checked ? [...keys, key] : keys.filter(id => id !== key))} /> Invoice {o.reference}
+              <input type="checkbox" checked={checked} disabled={larder.busy || (!checked && selected.length >= 100)} onChange={e => setSelectedOrders(keys => e.target.checked ? [...keys, key] : keys.filter(id => id !== key))} aria-label={`Invoice ${o.reference}`} /> Invoice
             </label>}</div></td>
-            <td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>
+            <td className="num">{o.currency === 'CAD' ? <span style={{ whiteSpace: 'normal' }}>{commercialValue(s, o)}</span> : commercialValue(s, o)}</td></tr>,
+          open && status && <tr key={`materials-${o.id}`} className="material-row">
+            <td colSpan={8}><section id={`materials-${o.id}`} aria-label={`Materials for ${o.reference}`}>
+              <h3>{o.reference} · Materials and production</h3>
+              <div className="material-lines"><OrderLines s={s} status={status} /></div>
+            </section></td>
+          </tr>]
         })}</Table>}
     </Card>
-    <ChannelOrderImport larder={larder} />
-    {can(s, ['manager', 'sales']) && <Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
+    {can(s, ['manager', 'warehouse']) && <div ref={wave} tabIndex={-1} className="sales-tool"><WavePicking larder={larder} /></div>}
+    {can(s, ['manager', 'sales']) && <div ref={quote} tabIndex={-1} className="sales-tool"><Card title="New quote"><Form submit="Save quote" busy={larder.busy} onSubmit={async d => { const r = await larder.run('so.quote', { customerId: text(d, 'customerId'), promiseDate: text(d, 'promiseDate'), customerReference: text(d, 'customerReference'), lines: readLines(d) }); if (r) window.location.hash = `orders/${r.id}`; return r }}>
       <Choose label="Customer" name="customerId" options={options(rows(s, 'parties').filter(p => p.kind !== 'supplier'), r => r.name)} />
       <Field label="Promise date" name="promiseDate" type="date" />
       <Field label="Customer reference" name="customerReference" required={false} />
       <Lines items={rows(s, 'items').filter(i => !i.archived)} />
-    </Form></Card>}
+    </Form></Card></div>}
+    <ChannelOrderImport larder={larder} />
     <ConfigureQuote larder={larder} />
   </div>
 }

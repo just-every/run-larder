@@ -40,8 +40,9 @@ export function TopBar({ larder, view, mode, setMode }: { larder: Larder; view: 
 
 export function Rail({ larder, view }: { larder: Larder; view: string }) {
   const waiting = larder.state ? larder.state.exceptions.length : 0
+  const sections: Record<string, string> = { today: 'Planning', stock: 'Operations', settings: 'Workspace' }
   return <nav className="rail" aria-label={installationBrand.name}>
-    <ul>{destinations.map(d => <li key={d.id}><a href={`#${d.id}`} aria-current={view === d.id ? 'page' : undefined}><Icon name={d.icon} /><span>{d.title}</span>{d.id === 'today' && waiting > 0 && <b className="count" aria-label={`${waiting} need attention`}>{waiting}</b>}</a></li>)}</ul>
+    <ul>{destinations.map(d => <li key={d.id}>{sections[d.id] && <span className="rail-section">{sections[d.id]}</span>}<a href={`#${d.id}`} aria-current={view === d.id ? 'page' : undefined}><Icon name={d.icon} /><span>{d.title}</span>{d.id === 'today' && waiting > 0 && <b className="count" aria-label={`${waiting} need attention`}>{waiting}</b>}</a></li>)}</ul>
     <img className="rail-art" src="/brand/workshop-line.webp" alt="" width="332" height="698" />
   </nav>
 }

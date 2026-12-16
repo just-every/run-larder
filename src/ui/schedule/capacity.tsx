@@ -1,6 +1,6 @@
 import { ScheduleRecovery } from './recovery'
 import { FiniteReschedule } from './reschedule'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Ref } from 'react'
 import { can, personName, rows } from '../api'
 import type { Larder } from '../app'
 import { Area, Card, Choose, Field, Form, Table, text } from '../controls'
@@ -58,7 +58,7 @@ function CalendarEditor({ larder, kind }: { larder: Larder; kind: 'machine' | 'l
   </Card>
 }
 
-export function Capacity({ larder }: { larder: Larder }) {
+export function Capacity({ larder, ref }: { larder: Larder; ref: Ref<HTMLElement> }) {
   const s = larder.state!, [start, setStart] = useState(() => new Date().toISOString()), [days, setDays] = useState(14), [plan, setPlan] = useState<any>(), [error, setError] = useState(''), [filter, setFilter] = useState('all')
   useEffect(() => {
     const controller = new AbortController(); setPlan(undefined); setError('')
@@ -66,31 +66,47 @@ export function Capacity({ larder }: { larder: Larder }) {
     return () => controller.abort()
   }, [s.version, start, days])
   const jobs = (plan?.jobs ?? []).filter((j: any) => filter === 'all' || (filter === 'late' ? j.late : j.unscheduled))
-  return <section className="capacity" aria-label="Finite capacity planning">
-    <Card title="Finite capacity plan">
-      <p>Named machines and qualified people, inside their saved calendars. Unconfigured or infeasible work stays unscheduled. This projection changes no customer promise, execution assignment or resource booking.</p>
-      <Form title="Planning window" submit="Run finite scheduling" onSubmit={d => { setStart(new Date(text(d, 'start')).toISOString()); setDays(Number(text(d, 'days'))); return false }}>
-        <Field label="Finite plan starts (local time)" name="start" type="datetime-local" defaultValue={local(start)} />
-        <Field label="Finite plan horizon days" name="days" type="number" min="1" max="60" defaultValue={days} />
-      </Form>
+  const today = new Date().toISOString().slice(0, 10)
+  const firstBlocked = plan?.unscheduled?.[0]
+  return <section ref={ref} tabIndex={-1} className="capacity" aria-label="Finite capacity planning">
+    <Card className="finite-plan" title="Finite capacity plan" aside={plan && <span className="muted">{plan.horizonDays} {plan.horizonDays === 1 ? 'day' : 'days'} · {plan.operations.length} scheduled {plan.operations.length === 1 ? 'operation' : 'operations'}</span>}>
+      <p className="muted">Based on saved machine and labor calendars. This projection leaves customer promises, assignments and bookings unchanged.</p>
+      <div className="finite-window">
+        {plan?.operations.length === 0 && <p className="finite-empty">
+          <time data-current-day={today >= plan.startsAt.slice(0, 10) && today <= plan.endsAt.slice(0, 10) || undefined} dateTime={today}>Today · {today}</time>
+          <strong>No operations scheduled in this window.</strong>
+          {firstBlocked && <span>{firstBlocked.reference}{firstBlocked.name && ` · ${firstBlocked.name}`} — {firstBlocked.reason}</span>}
+          {plan.counts.unscheduled > 0 && 'Expand an unscheduled job below to review its operations.'}
+        </p>}
+        <Form quiet submit="Run finite scheduling" onSubmit={d => { setStart(new Date(text(d, 'start')).toISOString()); setDays(Number(text(d, 'days'))); return false }}>
+          <Field label="Finite plan starts (local time)" name="start" type="datetime-local" defaultValue={local(start)} />
+          <Field label="Finite plan horizon days" name="days" type="number" min="1" max="60" defaultValue={days} />
+        </Form>
+      </div>
       {error && <p role="alert">{error}</p>}
       {!plan && !error && <p role="status">Calculating finite capacity…</p>}
       {plan && <>
-        <p className="capacity-counts"><button className="button" type="button" onClick={() => setFilter('late')}>Late {plan.counts.late}</button> <button className="button" type="button" onClick={() => setFilter('unscheduled')}>Unscheduled {plan.counts.unscheduled}</button> <button className="button" type="button" onClick={() => setFilter('all')}>All jobs</button></p>
-        <p><strong>Bottleneck: {plan.bottleneck ? `${plan.bottleneck.name} (${plan.bottleneck.kind}, ${plan.bottleneck.percent}% load)` : 'none; no occupied capacity'}</strong></p>
         <details><summary>Machine and labor load</summary><Table head={['Resource', 'Occupied minutes', 'Available minutes', 'Load']}>
           {plan.loads.map((l: any) => <tr key={`${l.kind}:${l.id}`}><td>{l.name} · {l.kind}{l.kind === 'machine' && ` slot ${l.id.split(':').at(-1)}`}</td><td>{l.bookedMinutes}</td><td>{l.capacityMinutes}</td><td>{l.percent}%</td></tr>)}
         </Table></details>
         <details><summary>Customer promises and scheduled operations</summary>{plan.promises.length === 0 ? <p>No open customer promises.</p> : plan.promises.map((p: any, i: number) => <div key={i}><p><a href={`#orders/${p.orderId}`}>{p.reference}</a> · promised {p.promiseDate} · {p.quantity} base units</p><p>{p.basis}</p><ul>{p.workOrderIds.map((id: string) => <li key={id}><a href={`#make/wo/${id}`}>{plan.jobs.find((j: any) => j.workOrderId === id)?.reference}</a> · {p.operationKeys.filter((key: string) => key.startsWith(id + ':')).length} scheduled operations</li>)}</ul></div>)}</details>
-        <h3>Production Gantt</h3>
-        <p>Current day: <time dateTime={new Date().toISOString().slice(0, 10)}>{new Date().toISOString().slice(0, 10)}</time>. Bars show occupied intervals; gaps are breaks or unavailable capacity.</p>
-        <div className="finite-chart" role="img" aria-label="Finite production timeline with current-day marker">
-          <svg viewBox={`0 0 1000 ${Math.max(70, plan.operations.length * 30 + 50)}`} aria-hidden="true">
-            {(() => { const today = new Date().toISOString().slice(0, 10); const x = today >= plan.startsAt.slice(0, 10) && today <= plan.endsAt.slice(0, 10) ? Math.max(230, (Date.now() - Date.parse(plan.startsAt)) / (Date.parse(plan.endsAt) - Date.parse(plan.startsAt)) * 760 + 230) : -1; return x >= 230 && x <= 990 ? <line x1={x} x2={x} y1="0" y2="100%" stroke="currentColor" strokeDasharray="3 3" data-current-day="true" /> : null })()}
-            {Array.from({ length: plan.horizonDays + 1 }, (_, i) => { const x = 230 + i / plan.horizonDays * 760; const day = new Date(Date.parse(plan.startsAt) + i * 86400000).toISOString().slice(5, 10); return <g key={i}><line x1={x} x2={x} y1="22" y2="100%" stroke="#e2e5e3" /><text x={x} y="14" fontSize="10" textAnchor="middle">{day}</text></g> })}
-            {plan.operations.map((o: any, i: number) => <g key={o.key}><text x="0" y={i * 30 + 47} fontSize="12">{o.reference} · {o.sequence} · {o.machineSlot}</text>{o.intervals.map((span: any, n: number) => <rect key={n} x={230 + (Date.parse(span.startsAt) - Date.parse(plan.startsAt)) / (Date.parse(plan.endsAt) - Date.parse(plan.startsAt)) * 760} y={i * 30 + 33} width={Math.max(1, (Date.parse(span.endsAt) - Date.parse(span.startsAt)) / (Date.parse(plan.endsAt) - Date.parse(plan.startsAt)) * 760)} height="17" fill={o.critical ? '#365c3d' : '#88a78d'}><title>{o.reference} · {o.name} · {o.machine} slot {o.machineSlot} · {o.person} · {span.startsAt} – {span.endsAt}</title></rect>)}</g>)}
-          </svg>
-        </div>
+        {plan.operations.length > 0 && <>
+          <h3>Production Gantt</h3>
+          <p>Today · <time dateTime={today}>{today}</time>. Bars show occupied intervals. Gaps are breaks or unavailable capacity.</p>
+          <div className="finite-chart" role="img" aria-label="Finite production timeline with current-day marker">
+            <svg viewBox={`0 0 1000 ${Math.max(70, plan.operations.length * 30 + 50)}`} aria-hidden="true">
+              {(() => { const x = today >= plan.startsAt.slice(0, 10) && today <= plan.endsAt.slice(0, 10) ? Math.max(230, (Date.now() - Date.parse(plan.startsAt)) / (Date.parse(plan.endsAt) - Date.parse(plan.startsAt)) * 760 + 230) : -1; return x >= 230 && x <= 990 ? <line x1={x} x2={x} y1="0" y2="100%" stroke="currentColor" strokeDasharray="3 3" data-current-day="true" /> : null })()}
+              {Array.from({ length: plan.horizonDays + 1 }, (_, i) => { const x = 230 + i / plan.horizonDays * 760; const day = new Date(Date.parse(plan.startsAt) + i * 86400000).toISOString().slice(5, 10); return <g key={i}><line x1={x} x2={x} y1="22" y2="100%" stroke="#e2e5e3" /><text x={x} y="14" fontSize="10" textAnchor="middle">{day}</text></g> })}
+              {plan.operations.map((o: any, i: number) => <g key={o.key}><text x="0" y={i * 30 + 47} fontSize="12">{o.reference} · {o.sequence} · {o.machineSlot}</text>{o.intervals.map((span: any, n: number) => <rect key={n} x={230 + (Date.parse(span.startsAt) - Date.parse(plan.startsAt)) / (Date.parse(plan.endsAt) - Date.parse(plan.startsAt)) * 760} y={i * 30 + 33} width={Math.max(1, (Date.parse(span.endsAt) - Date.parse(span.startsAt)) / (Date.parse(plan.endsAt) - Date.parse(plan.startsAt)) * 760)} height="17" fill={o.critical ? '#365c3d' : '#88a78d'}><title>{o.reference} · {o.name} · {o.machine} slot {o.machineSlot} · {o.person} · {span.startsAt} – {span.endsAt}</title></rect>)}</g>)}
+            </svg>
+          </div>
+        </>}
+        <p className="capacity-counts">
+          <button className="button" type="button" aria-pressed={filter === 'late'} onClick={() => setFilter('late')}>Late {plan.counts.late}</button>
+          <button className="button" type="button" aria-pressed={filter === 'unscheduled'} onClick={() => setFilter('unscheduled')}>Unscheduled {plan.counts.unscheduled}</button>
+          <button className="button" type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All jobs</button>
+        </p>
+        {plan.operations.length > 0 && <p className="muted">Bottleneck: {plan.bottleneck ? `${plan.bottleneck.name} (${plan.bottleneck.kind}, ${plan.bottleneck.percent}% load)` : 'none; no occupied capacity'}</p>}
         <h3>{filter === 'all' ? 'Scheduled and unscheduled jobs' : `${filter === 'late' ? 'Late' : 'Unscheduled'} jobs`}</h3>
         <div aria-label="Finite plan jobs">{jobs.length === 0 ? <p>No {filter === 'all' ? 'open' : filter} jobs.</p> : jobs.map((j: any) => <details key={j.workOrderId}>
           <summary>{j.reference} · {j.unscheduled ? 'Unscheduled' : j.late ? 'Late' : 'On time'} · due {j.dueAt.slice(0, 10)}</summary>

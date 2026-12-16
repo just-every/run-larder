@@ -2,7 +2,7 @@
 // from the records on every load; a planner's reschedule proposal is drawn as ghosts until a person decides.
 import { Capacity } from './capacity'
 import { Maintenance } from '../maintenance'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { rows } from '../api'
 import type { Larder } from '../app'
 import type { Mode } from '../shell'
@@ -17,6 +17,11 @@ import { coveredBy } from '../supply'
 export function Schedule({ larder, mode }: { larder: Larder; mode: Mode }) {
   const s = larder.state!, now = new Date()
   const [offset, setOffset] = useState(0), [picked, setPicked] = useState<string>()
+  function showSection(section: HTMLElement | null) {
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView()
+  }
+  const capacity = useRef<HTMLElement>(null), maintenance = useRef<HTMLDivElement>(null)
   const span = mode === 'week' ? 7 : 1, from = addDays(startOfDay(now), offset), last = addDays(from, span - 1)
   const plan = schedule(s, now)
   const proposal = rows(s, 'proposals').find(p => p.status === 'awaiting approval' && p.kind === 'reschedule' && !p.context?.capacity)
@@ -39,7 +44,13 @@ export function Schedule({ larder, mode }: { larder: Larder; mode: Mode }) {
         <button type="button" className="button" disabled={offset === 0} onClick={() => setOffset(0)}>Today</button>
       </div>
     </header>
-    <p className="schedule-note">The routing estimate below uses the original weekday shift. The finite capacity plan uses your saved machine and labor calendars.</p>
+    <div className="schedule-tools">
+      <p><strong>Work center load</strong> · Weekday shift estimate</p>
+      <div>
+        <button type="button" className="button" onClick={() => showSection(capacity.current)}>Finite capacity</button>
+        <button type="button" className="button" onClick={() => showSection(maintenance.current)}>Maintenance</button>
+      </div>
+    </div>
     {plan.centers.length === 0 ? <Card title="Nothing scheduled yet" className="schedule-empty">
       <p>The schedule lays out draft and released work orders by work center, from the routing on each item's bill of materials: one line per step with its work center and minutes for each unit.</p>
       <div className="actions"><a className="button primary" href="#make/boms">Add a routing</a><a className="button" href="#make/wo">Draft a work order</a></div>
@@ -50,13 +61,13 @@ export function Schedule({ larder, mode }: { larder: Larder; mode: Mode }) {
         <Agenda plan={plan} ghosts={ghosts} due={due} from={from} mode={mode} selected={selected} onSelect={setPicked} />
         <p className="schedule-note">Each work center runs one weekday shift, {hours(SHIFT.start)} to {hours(SHIFT.end)}; steps run in priority order, one job at a time.</p>
         {openWork(s).some(w => w.operationStates?.some((t: any) => t.progress || t.downtime?.length)) && <p className="schedule-note">Reported job minutes and estimated resume times update this plan. A paused operation remains paused until an explicit resume; progress reports never post output or change customer promises.</p>}
+        <Worklog s={s} />
       </div>
       <div className="schedule-side">
         {job && <JobPanel larder={larder} w={job} plan={plan} proposed={proposed} proposal={proposal} now={now} />}
-        <Worklog s={s} />
       </div>
     </div>}
-    <Capacity larder={larder} />
-    <Maintenance larder={larder} plan={plan} />
+    <Capacity larder={larder} ref={capacity} />
+    <div ref={maintenance} tabIndex={-1} className="schedule-maintenance"><Maintenance larder={larder} plan={plan} /></div>
   </div>
 }

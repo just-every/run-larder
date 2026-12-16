@@ -179,7 +179,7 @@
 }
 
 /* Calendar and finite-plan controls reuse the application's existing cards. */
-.capacity { display: grid; gap: 20px; margin-top: 24px; min-width: 0; }
+.capacity { display: grid; gap: 20px; min-width: 0; }
 .capacity details { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); }
 .capacity summary { cursor: pointer; font-weight: 600; }
 .capacity p + p, .capacity details > p { margin-top: 8px; }
@@ -188,3 +188,24 @@
 .finite-chart svg { display: block; width: 100%; min-width: 680px; }
 .capacity time, .capacity td { overflow-wrap: anywhere; }
 .capacity select[multiple] { min-height: 110px; }
+
+.schedule-tools, .schedule-tools > div { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.schedule-tools { justify-content: space-between; color: var(--muted); font-size: 14px; }
+.schedule-tools strong { color: var(--ink); }
+.schedule-tools .button { font-size: 14px; }
+.capacity, .schedule-maintenance { scroll-margin-top: 16px; }
+.capacity:focus-visible, .schedule-maintenance:focus-visible { outline: 2px solid var(--rer-focus); outline-offset: 3px; }
+.finite-plan > .muted, .finite-plan > .card-head span { font-size: 14px; }
+.finite-window { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-top: 16px; }
+.finite-window > .form { margin: 0; display: flex; align-items: end; gap: 14px; flex-wrap: wrap; padding-block: 8px; }
+.finite-window > .form > .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.finite-window > .form .form-actions { margin: 0; }
+.finite-window > .form .button { min-height: 42px; }
+.finite-plan .finite-empty { flex: 1 1 350px; padding: 14px; background: var(--tint); border-radius: var(--radius); font-size: 14px; }
+.finite-empty strong, .finite-empty span { display: block; margin-bottom: 4px; }
+.finite-empty time { display: block; margin-bottom: 4px; color: var(--muted); font-size: 13px; }
+.capacity-counts .button[aria-pressed=true] { background: var(--rail); color: white; border-color: var(--rail); }
+@media (max-width: 599px) {
+  .finite-window > .form > .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .finite-window > .form, .finite-window > .form > * { width: 100%; }
+}

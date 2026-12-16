@@ -155,3 +155,41 @@
 .scan .form-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .scan .scan-refusal { margin: 0; padding: 10px 14px; border-radius: var(--radius); background: var(--red-wash); color: var(--red-ink); font-weight: 600; }
 .scan-camera video { width: 100%; max-width: 420px; border-radius: var(--radius); background: var(--ink); }
+
+/* Sales order queue */
+.sales-head, .sales-head > div, .sales-bulk { display: flex; flex-flow: row wrap; align-items: center; gap: 10px; }
+.sales-head { justify-content: space-between; }
+.sales-tool { scroll-margin-top: 16px; }
+.sales-tool:focus-visible { outline: 2px solid var(--rer-focus); outline-offset: 3px; }
+.sales-list { font-size: 14px; }
+.sales-filters { display: grid; grid-template-columns: minmax(0, 2.12fr) minmax(0, 1fr); gap: 10px; margin-bottom: 16px; }
+.sales-filters .form-grid { grid-template-columns: 1fr .75fr 1.14fr 1.16fr; gap: 10px; align-items: end; }
+.sales-filters .form-grid:last-child { grid-template-columns: .85fr 1.15fr; }
+.sales-filters :is(select, input) { font-size: 14px; padding-inline-start: 9px; }
+.sales-list .sales-selection { margin-bottom: 16px; padding: 12px; background: var(--tint); border-radius: var(--radius); }
+.sales-list td summary { margin-top: 4px; cursor: pointer; font-size: 13px; }
+.sales-list td .check { margin-top: 6px; font-size: 13px; }
+.sales-list .material-toggle { display: block; margin-top: 4px; min-height: 28px; padding: 0 4px; background: none; border: none; color: var(--ink); cursor: pointer; font: inherit; font-weight: 600; font-size: 13px; }
+.material-toggle::before { display: inline-block; content: '▸'; margin-right: 6px; }
+.material-toggle[aria-expanded=true]::before { transform: rotate(90deg); }
+.material-toggle:hover { text-decoration: underline; }
+.sales-list .material-row section { padding: 16px; background: var(--tint); border-radius: var(--radius); }
+.sales-list .material-row h3 { margin: 0 0 12px; }
+.material-lines, .material-lines section { display: grid; gap: 12px; }
+.material-lines > div { padding: 14px; background: var(--card); border-radius: var(--radius); }
+.material-lines section { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); margin-top: 10px; }
+.material-lines section p { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .sales-list tbody > tr:not(.material-row):hover { background: #fafafa; }
+  .sales-list td:first-child { min-width: 136px; }
+  .sales-list td:nth-child(5) { min-width: 210px; }
+}
+@media (max-width: 1350px) {
+  .sales-filters { grid-template-columns: minmax(0, 1fr); }
+  .sales-filters .form-grid, .sales-filters .form-grid:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 599px) {
+  .sales-filters .field span { font-size: 12px; }
+  .sales-list .material-toggle { min-height: 40px; }
+  .sales-list .material-row section { padding: 10px; }
+}

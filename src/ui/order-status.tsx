@@ -44,10 +44,10 @@ export function useOrderStatusList(s: LarderState, kind: Kind, onFilterChange?: 
   })
   const prefix = kind === 'sales' ? 'SO' : 'MO'
   const controls = <div className="form-grid" role="group" aria-label={`${prefix} list controls`}>
-    <Choose label={`${prefix} sort`} name={`${kind}-sort`} value={sort} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSort(e.target.value)} options={[{ value: 'rank', label: 'Rank (lower first)' }, { value: 'material', label: 'Ingredient status' }, { value: 'production', label: 'Production status' }, ...(kind === 'sales' ? [{ value: 'invoice', label: 'Invoice status' }] : [])]} />
+    <Choose label={`${prefix} sort`} name={`${kind}-sort`} value={sort} onChange={(e: ChangeEvent<HTMLSelectElement>) => setSort(e.target.value)} options={[{ value: 'rank', label: kind === 'sales' ? 'Rank (low first)' : 'Rank (lower first)' }, { value: 'material', label: 'Ingredient status' }, { value: 'production', label: 'Production status' }, ...(kind === 'sales' ? [{ value: 'invoice', label: 'Invoice status' }] : [])]} />
     <Field label={`${prefix} maximum rank`} name={`${kind}-max-rank`} type="number" min="1" step="1" required={false} value={maxRank} onChange={changeFilter(setMaxRank)} />
-    <Choose label={`${prefix} ingredient status`} name={`${kind}-material`} value={material} onChange={changeFilter(setMaterial)} options={[{ value: 'all', label: 'All ingredient statuses' }, ...materials.map(value => ({ value, label: value }))]} />
-    <Choose label={`${prefix} production status`} name={`${kind}-production`} value={product} onChange={changeFilter(setProduct)} options={[{ value: 'all', label: 'All production statuses' }, ...production.map(value => ({ value, label: words(value) }))]} />
+    <Choose label={`${prefix} ingredient status`} name={`${kind}-material`} value={material} onChange={changeFilter(setMaterial)} options={[{ value: 'all', label: kind === 'sales' ? 'All' : 'All ingredient statuses' }, ...materials.map(value => ({ value, label: value }))]} />
+    <Choose label={`${prefix} production status`} name={`${kind}-production`} value={product} onChange={changeFilter(setProduct)} options={[{ value: 'all', label: kind === 'sales' ? 'All' : 'All production statuses' }, ...production.map(value => ({ value, label: words(value) }))]} />
   </div>
   return { status, list, controls }
 }
@@ -78,11 +78,15 @@ function LineStatus({ line, s }: { line: StatusLine; s: LarderState }) {
   </div>
 }
 
-export function OrderStatusDisplay({ status, s }: { status?: OrderStatus; s: LarderState }) {
+export function OrderLines({ status, s }: { status: OrderStatus; s: LarderState }) {
+  return <>{status.lines.map(line => <LineStatus key={line.id} line={line} s={s} />)}</>
+}
+
+export function OrderStatusDisplay({ status, s, summaryOnly }: { status?: OrderStatus; s: LarderState; summaryOnly?: boolean }) {
   if (!status) return <span className="muted">Status not available.</span>
   return <div>
     <StatusSummary material={status.ingredientStatus} production={status.productionStatus} supplies={status.lines.flatMap(suppliesOf)} />
-    {status.lines.map(line => <LineStatus key={line.id} line={line} s={s} />)}
+    {!summaryOnly && <OrderLines status={status} s={s} />}
   </div>
 }
 

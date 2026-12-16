@@ -117,3 +117,10 @@ body:has(.larder) { padding: 0; }
 .has-tooltip:hover .control-tooltip { visibility: visible; opacity: 1; transition: opacity 0s .3s, visibility 0s .3s; }
 .has-tooltip:focus-visible .control-tooltip { visibility: visible; opacity: 1; }
 .has-tooltip:focus-visible .control-tooltip { transition-delay: 0s; }
+
+.rail-section { display: none; }
+@media (min-width: 1024px) {
+  .rail ul { padding-top: 0; }
+  .rail-section { display: block; margin: 20px 20px 6px; color: #bdc0c4; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .rail-art { max-height: max(0px, 100% - 506px); }
+}
