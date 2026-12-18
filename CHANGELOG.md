@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.9 (18 Dec 2026)
+
+- On wide screens the menu labels its groups: Planning (Today, Orders, Schedule), Operations (Stock, Make & buy, Handoff) and Workspace (Settings).
+- Sales orders puts the order list straight under its header. Import, Wave picking (Review wave when a wave waits for review) and New quote are header buttons that open their forms above the list, each with Close; Escape also closes. New quote holds the quote and configured-quote forms.
+- The order list shows Sort by and Production. Filters opens Materials, Maximum rank, Sales channel and Invoice status, and active filters show as chips with Clear filters. The order count and Invoice all sit in the list header, the channel is shown under the customer, and each order shows its materials summary with View materials to open the line detail.
+- Schedule shows Work center load with Finite capacity and Maintenance buttons, and Recent activity sits under the board. The finite capacity plan folds into one row that shows the horizon, late and unscheduled counts and flags a move awaiting approval or plans to review. Opened, the Gantt and bottleneck appear only when operations are scheduled, and an empty window names the first job that could not be scheduled. Links to #schedule/capacity and #schedule/maintenance open those sections.
+- Labels beside bars on the schedule board keep clear of the current-time marker as well as weekends, and a proposed step squeezed between them gets a taller lane so its reference and step stay readable.
+
 ## 0.1.8 (12 Dec 2026)
 
 - Business can verify the active Larder owner before opening a paired installation. The check requires a signed request for that installation. Larder now honors revocation of Business access tokens and uses rer 0.2.239.
