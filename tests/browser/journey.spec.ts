@@ -239,6 +239,7 @@ test('owner quotes, confirms and ships an order at 390px', async ({ page }) => {
   await page.reload()
   await waitForRecords(page)
   await page.getByRole('navigation', { name: 'Larder', exact: true }).getByRole('link', { name: 'Orders', exact: true }).click()
+  await page.getByRole('button', { name: 'New quote', exact: true }).click()
   const quote = card(page, 'New quote')
   await quote.getByLabel('Customer', { exact: true }).selectOption(customer.id)
   await quote.getByLabel('Promise date').fill('2026-11-05')

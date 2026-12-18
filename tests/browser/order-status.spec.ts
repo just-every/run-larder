@@ -50,14 +50,18 @@ test('DEMAND-006 both ranked lists update material and production status after r
     const po = await command(page, 'po.draft', { supplierId: supplier.id, expectedDate: date(i), reason: 'Common alloy demand', lines: [{ itemId: raw.id, quantity: '2', unitPrice: '5' }] })
     purchases.push(await command(page, 'po.approve', { poId: po.id, version: po.version }))
   }
+  // Sales orders name their list controls plainly and keep materials and rank behind Filters; work orders keep the MO names.
+  const labels = (kind: 'sales' | 'work') => kind === 'sales'
+    ? { sort: 'Sort by', material: 'Materials', rank: 'Maximum rank', production: 'Production' }
+    : { sort: 'MO sort', material: 'MO ingredient status', rank: 'MO maximum rank', production: 'MO production status' }
   async function openList(kind: 'sales' | 'work') {
     const hash = kind === 'sales' ? 'orders' : 'make/wo'
-    const prefix = kind === 'sales' ? 'SO' : 'MO'
     // Reload the records before navigating by hash so the reload cannot discard the route change.
     await page.reload()
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
     await page.evaluate(hash => { window.location.hash = hash }, hash)
-    await expect(page.getByLabel(`${prefix} sort`, { exact: true })).toBeVisible()
+    await expect(page.getByLabel(labels(kind).sort, { exact: true })).toBeVisible()
+    if (kind === 'sales') await page.getByRole('button', { name: 'Filters', exact: true }).click()
   }
   async function lists(stage: string, expected: string[]) {
     const s = await state(page)
@@ -65,7 +69,7 @@ test('DEMAND-006 both ranked lists update material and production status after r
       await page.setViewportSize({ width, height: 1000 })
       await openList(kind)
       const records = kind === 'sales' ? sales : works
-      const prefix = kind === 'sales' ? 'SO' : 'MO'
+      const label = labels(kind)
       for (let i = 0; i < 3; i++) {
         const record = records[i], current = s.orderStatuses[kind].find((o: any) => o.id === record.id)
         expect(current.ingredientStatus).toBe(expected[i])
@@ -81,27 +85,27 @@ test('DEMAND-006 both ranked lists update material and production status after r
       const orderedReferences = () => ownRows.locator('td:first-child > a').allTextContents()
       const ranked = [...records].sort((a, b) => s.orderStatuses[kind].find((o: any) => o.id === a.id).rank - s.orderStatuses[kind].find((o: any) => o.id === b.id).rank)
       expect(await orderedReferences()).toEqual(ranked.map(r => r.reference))
-      await page.getByLabel(`${prefix} sort`, { exact: true }).selectOption('material')
+      await page.getByLabel(label.sort, { exact: true }).selectOption('material')
       const materialOrder = ['In stock', 'Expected', 'Not available', 'No BOM']
       const byMaterial = [...ranked].sort((a, b) => materialOrder.indexOf(expected[records.indexOf(a)]) - materialOrder.indexOf(expected[records.indexOf(b)]))
       expect(await orderedReferences()).toEqual(byMaterial.map(r => r.reference))
-      await page.getByLabel(`${prefix} sort`, { exact: true }).selectOption('rank')
+      await page.getByLabel(label.sort, { exact: true }).selectOption('rank')
       await shot(page, stage, kind)
-      await page.getByLabel(`${prefix} ingredient status`, { exact: true }).selectOption('Expected')
+      await page.getByLabel(label.material, { exact: true }).selectOption('Expected')
       for (let i = 0; i < 3; i++) {
         const link = page.locator(`a[href="${kind === 'sales' ? '#orders/' : '#make/wo/'}${records[i].id}"]`).first()
         if (expected[i] === 'Expected') await expect(link).toBeVisible(); else await expect(link).toHaveCount(0)
       }
-      await page.getByLabel(`${prefix} ingredient status`, { exact: true }).selectOption('all')
-      await page.getByLabel(`${prefix} maximum rank`, { exact: true }).fill('1')
+      await page.getByLabel(label.material, { exact: true }).selectOption('all')
+      await page.getByLabel(label.rank, { exact: true }).fill('1')
       for (const record of records) {
         const link = page.locator(`a[href="${kind === 'sales' ? '#orders/' : '#make/wo/'}${record.id}"]`).first()
         if (s.orderStatuses[kind].find((o: any) => o.id === record.id).rank <= 1) await expect(link).toBeVisible(); else await expect(link).toHaveCount(0)
       }
-      await page.getByLabel(`${prefix} sort`, { exact: true }).selectOption('production')
-      await page.getByLabel(`${prefix} maximum rank`, { exact: true }).fill('')
-      await page.getByLabel(`${prefix} production status`, { exact: true }).selectOption('not started')
-      await page.getByLabel(`${prefix} production status`, { exact: true }).selectOption('all')
+      await page.getByLabel(label.sort, { exact: true }).selectOption('production')
+      await page.getByLabel(label.rank, { exact: true }).fill('')
+      await page.getByLabel(label.production, { exact: true }).selectOption('not started')
+      await page.getByLabel(label.production, { exact: true }).selectOption('all')
     }
   }
   await lists('initial', ['In stock', 'Expected', 'Expected'])

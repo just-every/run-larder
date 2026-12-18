@@ -137,7 +137,8 @@ test('CAP calendars and finite planning: named intervals, holiday outage and vac
   const planStart = new Date(`${day(2)}T00:00:00Z`)
   const exceptionTime = (hour: string) => local(new Date(`${day(4)}T${hour}:00:00Z`))
   const actor = (await (await page.request.get(origin + '/api/larder/state')).json()).actor
-  await page.goto(origin + '/app#schedule'); await settled(page)
+  // The finite plan is folded on the schedule; its link opens it on every load, including the reloads below.
+  await page.goto(origin + '/app#schedule/capacity'); await settled(page)
   const capacity = page.getByRole('region', { name: 'Finite capacity planning', exact: true })
   async function runFiniteSchedule() {
     await capacity.getByLabel('Finite plan starts (local time)', { exact: true }).fill(local(planStart))
@@ -321,7 +322,7 @@ test('Qualified alternates compare setup, tools, labor, delivery and cost before
   const original=await call('proposal.prepare',{kind:'reschedule',summary:'synthetic-larder-1417 original primary assignment',evidence:['synthetic-larder-1418'],plan:{changes:[{workOrderId:w.id,plannedStart:day(1),priority:1,scheduleChoices:{1:names[0]}}],capacity:{asOf:day(1)+'T00:00:00Z',days:7}}})
   await call('proposal.approve',{proposalId:original.id,version:original.version})
   await call('maintenance.create',{workCentre:names[0],kind:'breakdown',expectedReturnAt:day(5)+'T00:00:00Z',repairOwner:'Owner',note:'synthetic-larder-615 spindle unavailable'})
-  await page.goto(origin+'/app#schedule');await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
+  await page.goto(origin+'/app#schedule/capacity');await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
   for(const [index,name] of names.entries()) {
     await page.getByLabel('Sequence machine',{exact:true}).selectOption({label:name})
     await page.getByLabel('Qualified machine tools',{exact:true}).fill('Fixture')
@@ -417,7 +418,7 @@ isolatedRecovery('Frozen recovery and isolated outage scenarios retain locks, sh
   await call('bom.revise',{itemId:uncoveredItem.id,components:[{itemId:uncoveredRaw.id,quantity:'1'}],routing:[{name:'Awaiting input',workCentre:machines[0].name,minutes:60}]})
   let uncovered=await call('wo.draft',{itemId:uncoveredItem.id,quantity:'1',requiredBy:day(13),plannedStart:day(1),reason:'Material evidence must precede a frozen feasible interval'})
   uncovered=await call('wo.release',{workOrderId:uncovered.id,version:uncovered.version})
-  await page.goto(origin+'/app#schedule');await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
+  await page.goto(origin+'/app#schedule/capacity');await page.reload();await expect(page.locator('main')).toHaveAttribute('aria-busy','false')
   await runWindow()
   await page.getByLabel('Freeze schedule through (local time)',{exact:true}).fill(local(new Date(day(7)+'T00:00:00Z')))
   await page.getByLabel('Manual operation lock',{exact:true}).selectOption(jobs[1].id+':1')
@@ -588,7 +589,7 @@ test('AGENT-001 computed supplier-slip and breakdown recovery preserves the unch
   w=await call('wo.release',{workOrderId:w.id,version:w.version})
   const pinned=await call('proposal.prepare',{kind:'reschedule',summary:'Primary assignment before supplier slip',evidence:['Pinned qualified routing'],plan:{changes:[{workOrderId:w.id,plannedStart:day(1),scheduleChoices:{1:names[0]}}],capacity:{asOf:day(1)+'T00:00:00Z',days:14}}})
   await call('proposal.approve',{proposalId:pinned.id,version:pinned.version})
-  await page.goto(origin+'/app#schedule');await reloadRecovery()
+  await page.goto(origin+'/app#schedule/capacity');await reloadRecovery()
   const supplier=await call('party.save',{name:`Recovery supplier ${suffix}`,kind:'supplier'})
   let supply=await call('po.draft',{supplierId:supplier.id,expectedDate:day(1),reason:'Actual approved recovery input',lines:[{itemId:raw.id,quantity:'1',unitPrice:'8'}]})
   supply=await call('po.approve',{poId:supply.id,version:supply.version})

@@ -334,6 +334,7 @@ test('STOCK-004 review a bin-sequenced three-order wave and sort exact picks at 
     await page.goto(origin + '/app#' + ['more', 'people'].join('/')); await settled(page)
     await expect(page.getByLabel('Sites including future bins', { exact: true })).toBeVisible(); await shot('site-scope-settings')
     await page.goto(origin + '/app#orders'); await settled(page)
+    await page.getByRole('button', { name: 'Wave picking', exact: true }).click()
     const waves = card(page, 'Wave picking')
     for (const [i, order] of orders.entries()) { await waves.getByLabel(`Include ${order.reference}`, { exact: true }).check(); await waves.getByLabel(`Pick quantity ${order.reference} ${bins[i].name}`, { exact: true }).fill('2') }
     await waves.getByLabel('Wave review reason', { exact: true }).fill('Collect three orders in one walk')

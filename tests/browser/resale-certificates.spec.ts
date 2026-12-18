@@ -26,6 +26,7 @@ test('US-002 attach a resale certificate on the quote and read the evidence on t
   await page.setViewportSize({ width: 390, height: 900 })
   await page.goto(origin + '/app#orders')
   await page.reload()
+  await page.getByRole('button', { name: 'New quote', exact: true }).click()
   const saveQuote = page.getByRole('button', { name: 'Save quote', exact: true })
   const quote = page.locator('form').filter({ has: saveQuote })
   await quote.getByLabel('Customer', { exact: true }).selectOption(customer.id)

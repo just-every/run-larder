@@ -123,6 +123,7 @@ test('ENG-003 configure two sizes and finishes on the quote, compare the resolve
     await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
     await page.getByRole('navigation', { name: 'Larder' }).getByRole('link', { name: 'Orders', exact: true }).click()
     await expect(page).toHaveURL(/#orders$/)
+    await page.getByRole('button', { name: 'New quote', exact: true }).click()
     const quote = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Configured quote', exact: true }) })
     await quote.getByLabel('Customer', { exact: true }).selectOption(customer.id)
     await quote.getByLabel('Promise date', { exact: true }).fill('2030-01-10')

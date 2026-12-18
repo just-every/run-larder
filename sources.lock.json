@@ -5805,7 +5805,7 @@
       "executable": false
     },
     "tests/browser/channel-orders.spec.ts": {
-      "sha256": "6e36befd96c71d900744a09564c33d9fd6acf897e4212bad47aacc8d34db794a",
+      "sha256": "9c0a1f7902a2301ca667d0d30d0721eb23568ffa8f899b07bf93dbb96ca313b4",
       "executable": false
     },
     "tests/browser/counts.spec.ts": {
@@ -5837,7 +5837,7 @@
       "executable": false
     },
     "tests/browser/engineering.spec.ts": {
-      "sha256": "3c29a6e65cbc9ef1313253af47f04986532a192ceb19b07bf22e83b58516e4da",
+      "sha256": "009cc39c302e90de6bc20aea70f3fe461962457e4e8c1b9dedfab9f57621201b",
       "executable": false
     },
     "tests/browser/expiry.spec.ts": {
@@ -5865,7 +5865,7 @@
       "executable": false
     },
     "tests/browser/journey.spec.ts": {
-      "sha256": "1b7bf105b762b28a0247ec12c63a249b779653325a0b00a4ee2aefc1f7e9e6f4",
+      "sha256": "9d9e715f6b5d9c6c9e2dda1963827c1da9e326caee997bd87eb9f3735ef0e323",
       "executable": false
     },
     "tests/browser/katana-move-in.spec.ts": {
@@ -5881,7 +5881,7 @@
       "executable": false
     },
     "tests/browser/maintenance.spec.ts": {
-      "sha256": "1adfdf28d757369006d801495c20ece7c8994301f469a2b7acfc4fd0c781b8bc",
+      "sha256": "b81e315366edf806b37bfaf849170368e52930385751e229f44152be142838c7",
       "executable": false
     },
     "tests/browser/mrpeasy-move-in.spec.ts": {
@@ -5901,7 +5901,7 @@
       "executable": false
     },
     "tests/browser/order-status.spec.ts": {
-      "sha256": "a51f87f91fe0981c18843f7d2a01d5473349d207df754d91dad78fc8f696968c",
+      "sha256": "c3507afadd362f3e10f76b9f6ac972518768295ffad8ae4d9907c0179891ce87",
       "executable": false
     },
     "tests/browser/playwright.config.ts": {
@@ -5917,7 +5917,7 @@
       "executable": false
     },
     "tests/browser/resale-certificates.spec.ts": {
-      "sha256": "3324ec5cafc7e64bb27abbef75508fe5a84f7f19b12372f11d9027663b78fd2f",
+      "sha256": "fbb568803036371a53083c44979585315ef3244435b79a7bf404a6ef0d54a97c",
       "executable": false
     },
     "tests/browser/resource-proof.ts": {
@@ -5941,7 +5941,7 @@
       "executable": false
     },
     "tests/browser/sales-invoicing.spec.ts": {
-      "sha256": "05fc340e04bb574f780f35c6f0a91a45bd584fb08b35b7e140cf42fa4059411b",
+      "sha256": "a1cd47cd4fb7ed48e6bb1c3553064937103f06f7dea2656e5798f0efc009f253",
       "executable": false
     },
     "tests/browser/scopes.spec.ts": {
@@ -5965,7 +5965,7 @@
       "executable": false
     },
     "tests/browser/work-transfers.spec.ts": {
-      "sha256": "eae77eef32e25f8449c1d151ae399927967d9fa08f4e8b1cacf556f308d6ec35",
+      "sha256": "23cafaf8c896a58f5c644c5437c924d5b831b390900f0ad453d4d7b271c5db6f",
       "executable": false
     },
     "tests/initialize-agent-owner.mjs": {

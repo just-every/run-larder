@@ -72,7 +72,7 @@ for (const width of [1440, 390]) {
     await expect(bulk).toBeDisabled()
     await expect(selector(unshipped)).toHaveCount(0)
     await selector(first).check()
-    const production = page.getByLabel('SO production status', { exact: true })
+    const production = page.getByLabel('Production', { exact: true })
     await production.selectOption('not started')
     await production.selectOption('all')
     await expect(selector(first)).not.toBeChecked()
@@ -86,6 +86,8 @@ for (const width of [1440, 390]) {
     await expect(row(partial).getByText('Partially invoiced', { exact: true })).toBeVisible()
     await expect(row(unshipped).getByText('Not invoiced', { exact: true })).toBeVisible()
 
+    // Invoice status sits behind the list's Filters button.
+    await page.getByRole('button', { name: 'Filters', exact: true }).click()
     const filter = page.getByLabel('Invoice status', { exact: true })
     for (const [status, visible, hidden] of [
       ['Invoiced', [first, second], [partial, unshipped]],
@@ -97,7 +99,7 @@ for (const width of [1440, 390]) {
       for (const order of hidden) await expect(row(order)).toHaveCount(0)
     }
     await filter.selectOption('all')
-    await page.getByLabel('SO sort', { exact: true }).selectOption('invoice')
+    await page.getByLabel('Sort by', { exact: true }).selectOption('invoice')
     const ownRows = page.getByRole('row').filter({ has: page.locator([unshipped, partial, first, second].map(o => `a[href="#orders/${o.id}"]`).join(',')) })
     const sorted = await ownRows.locator('td:first-child > a').allTextContents()
     expect(sorted.slice(0, 2)).toEqual([unshipped.reference, partial.reference])

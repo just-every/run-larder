@@ -50,6 +50,15 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
   const channelFilter = page.getByLabel('Sales channel', { exact: true })
   await expect(channelFilter).toHaveValue('all')
+  // Import opens from the header's Import button, the channel filter from the list's Filters button,
+  // which folds again whenever the list is opened anew.
+  const importButton = page.getByRole('button', { name: 'Import', exact: true })
+  await importButton.click()
+  const filters = page.getByRole('button', { name: 'Filters', exact: true })
+  async function filterChannel(value: string) {
+    if (await filters.getAttribute('aria-expanded') !== 'true') await filters.click()
+    await channelFilter.selectOption(value)
+  }
   await page.getByLabel('Import channel', { exact: true }).selectOption('shopify')
   await page.getByLabel('Import customer', { exact: true }).selectOption(customer.id)
   const { sourceId, reference, promiseDate, quantity } = fixtures[0]
@@ -60,6 +69,7 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   async function importFixture(fixture: typeof fixtures[number], outcome: 'imported' | 'replayed') {
     const { channel, sourceId, reference, promiseDate, quantity } = fixture
     const content = { currency: 'USD', orders: [{ sourceId, reference, promiseDate, fulfillment: 'merchant', lines: [{ sku: item.sku, quantity, unitPrice: '12' }] }] }
+    if (await importButton.getAttribute('aria-expanded') !== 'true') await importButton.click()
     await page.getByLabel('Import channel', { exact: true }).selectOption(channel)
     await page.getByLabel('Import customer', { exact: true }).selectOption(customer.id)
     await page.getByLabel('Order JSON file').setInputFiles({ name: channel + '.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(content)) })
@@ -83,7 +93,7 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
   const orderLink = (order: { id: string; reference: string }) => page.locator('a[href="#orders/' + order.id + '"]', { hasText: order.reference })
   const orderRow = (order: { id: string; reference: string }) => page.getByRole('row').filter({ has: orderLink(order) })
   async function checkList(shipped: boolean) {
-    await channelFilter.selectOption('all')
+    await filterChannel('all')
     for (const record of orders) {
       const row = orderRow(record.order)
       await expect(row).toHaveCount(1)
@@ -101,15 +111,15 @@ test('DEMAND-008 import and replay channel orders and partially ship all three c
     await page.setViewportSize({ width, height: 950 })
     await checkList(false)
     for (const record of orders) {
-      await channelFilter.selectOption(record.channel)
+      await filterChannel(record.channel)
       for (const other of orders) await expect(orderRow(other.order)).toHaveCount(other === record ? 1 : 0)
     }
-    await channelFilter.selectOption('all')
+    await filterChannel('all')
     if (process.env.LARDER_SCREENSHOTS) await page.screenshot({ path: join(process.env.LARDER_SCREENSHOTS, width + '-DEMAND-008-channels.png'), fullPage: true })
   }
   for (const record of orders) {
     await page.setViewportSize({ width: record.channel === 'amazon' ? 390 : 1440, height: 950 })
-    await channelFilter.selectOption(record.channel)
+    await filterChannel(record.channel)
     await orderLink(record.order).click()
     await expect(page.getByRole('heading', { name: record.order.reference, exact: true })).toBeVisible()
     const picking = page.getByRole('heading', { name: 'Pick reserved stock', exact: true }).locator('..')
