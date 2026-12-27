@@ -32,7 +32,17 @@ export function LarderApp() {
   const larder = useLarder(), { state, error, details, notice, busy } = larder
   const [route, setRoute] = useState<{ view: string; rest: string[] }>({ view: '', rest: [] })
   const [mode, setMode] = useState<Mode>('week')
-  useEffect(() => { const update = () => { setRoute(readHash()); larder.setNotice('') }; update(); window.addEventListener('hashchange', update); return () => window.removeEventListener('hashchange', update) }, [])
+  useEffect(() => {
+    const update = () => {
+      const next = readHash()
+      setRoute(next)
+      larder.setNotice('')
+      if (next.view === 'orders' || next.view === 'stock') larder.load()
+    }
+    setRoute(readHash())
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [larder.load, larder.setNotice])
   // The shop starts on its schedule once there is work to schedule; a new installation starts on Today's first steps.
   const view = state?.blindCounting ? 'stock' : route.view || (state && rows(state, 'workOrders').length ? 'schedule' : 'today')
   return <div className="larder">

@@ -76,6 +76,10 @@ test('DEMAND-006 both ranked lists update material and production status after r
         const row = page.getByRole('row').filter({ has: page.locator(`a[href="${kind === 'sales' ? '#orders/' : '#make/wo/'}${record.id}"]`) })
         await expect(row.getByText(expected[i], { exact: true }).first()).toBeVisible()
         for (const line of current.lines) for (const supply of [...line.supplies, ...(line.supplyingWork ?? []).flatMap((w: any) => w.lines.flatMap((l: any) => l.supplies))]) {
+          if (kind === 'sales' && supply.kind === 'work') {
+            await expect(row.getByRole('link', { name: supply.reference, exact: true }).first()).toBeVisible()
+            await expect(row).toContainText(new Date(supply.date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }))
+          }
           if (supply.kind !== 'purchase' || expected[i] !== 'Expected') continue
           expect(supply.date).toBe(s.purchaseOrders.find((p: any) => p.id === supply.documentId).expectedDate)
           await expect(row.getByRole('link', { name: supply.reference, exact: true }).first()).toBeVisible()

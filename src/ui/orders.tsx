@@ -5,8 +5,8 @@ import { WavePicking } from './wave-picking'
 import { ShipmentCertificates } from './certificates'
 import { ScanPanel } from './scan'
 import { serialHint, serialTracked } from './serials'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { byId, can, itemName, locationName, partyName, rows, sku, unitOf, type LarderState, type Rec } from './api'
+import { Fragment, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { byId, can, itemName, locationName, partyName, pickBalances, rows, sku, spareNow, unitOf, type LarderState, type PickBalance, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Details, Empty, Field, Form, Lines, Table, fileBase64, options, readLines, text } from './controls'
 import { day, isZero, minus, money, negative, perUnit, plus, positive, qty, timesMoney, unitLabel, words } from './format'
@@ -16,7 +16,7 @@ import { FefoPick } from './lot-expiry'
 import { OrderChanges } from './order-changes'
 import { OrderAnswers } from './order-answers'
 import { commercialValue } from './order-value'
-import { invoiceStatuses, salesInvoice, OrderLines, OrderRank, OrderStatusActions, OrderStatusDisplay, useOrderStatusList } from './order-status'
+import { invoiceStatuses, salesInvoice, OrderLines, OrderRank, OrderStatusActions, OrderStatusDisplay, SalesLineSupply, useOrderStatusList } from './order-status'
 
 const reservedFor = (s: LarderState, orderId: string, lineId: string) => plus(...rows(s, 'reservations').filter(r => r.demandId === orderId && r.lineId === lineId).map(r => r.quantity))
 const openOf = (l: any) => minus(minus(l.quantity, l.shipped), l.cancelled)
@@ -243,28 +243,44 @@ function ChannelOrderImport({ larder }: { larder: Larder }) {
 }
 
 
-function Availability({ s, itemId, larder, order }: { s: LarderState; itemId: string; larder: Larder; order: Rec }) {
+function Availability({ s, line, larder, order, balances, showPicking }: { s: LarderState; line: Rec; larder: Larder; order: Rec; balances: PickBalance[]; showPicking: () => void }) {
+  const itemId = line.itemId
   const a = s.availability.find((x: any) => x.itemId === itemId), item = byId(s, 'items', itemId)
-  const pos = rows(s, 'purchaseOrders').filter(p => ['approved', 'confirmed', 'part received'].includes(p.status) && p.lines.some((l: any) => l.itemId === itemId))
+  const pos = rows(s, 'purchaseOrders').filter(p => ['approved', 'confirmed', 'part received'].includes(p.status)).flatMap(p =>
+    p.lines.filter((l: any) => l.itemId === itemId && positive(minus(l.quantity, l.received))).map((l: any) => `${p.reference} · due ${day(l.expectedDate ?? p.expectedDate)}`))
   const wos = rows(s, 'workOrders').filter(w => w.status === 'released' && w.itemId === itemId)
+    .map(w => ({ w, remaining: minus(w.quantity, plus(w.output, w.scrap)) })).filter(x => positive(x.remaining))
   const short = s.shortages.find((x: any) => x.itemId === itemId)
   const reservedHere = plus(...rows(s, 'reservations').filter(r => r.itemId === itemId && r.demandId === order.id).map(r => r.quantity))
+  const held = reservedFor(s, order.id, line.id)
+  const here = balances.filter(x => x.r.lineId === line.id)
+  const picked = plus(...here.map(x => x.picked)), packed = plus(...here.map(x => x.packed)), toPick = plus(...here.map(x => x.toPick))
   const open = ['confirmed', 'part shipped'].includes(order.status)
   return <Card title="Selected line availability" className="availability">
-    <p className="item-title"><span><strong>{itemName(s, itemId)}</strong><span className="muted">{item?.sku} · {unitLabel(item?.baseUnit)}</span></span></p>
-    {a?.restricted ? <p className="muted">{a.restricted}</p> : <dl className="facts">
-      <div><dt>On hand</dt><dd>{qty(a?.onHand)}</dd></div>
-      <div><dt>Reserved for this order</dt><dd>{qty(reservedHere)}</dd></div>
-      <div><dt>Reserved for others</dt><dd>{qty(minus(a?.reserved, reservedHere))}</dd></div>
-      {!isZero(a?.quarantine) && <div><dt>In quarantine</dt><dd>{qty(a?.quarantine)}</dd></div>}
-      <div><dt>Expected from purchase<small>{pos.map(p => `${p.reference} · due ${day(p.expectedDate)}`).join(', ') || 'None open'}</small></dt><dd>{qty(a?.expectedPurchase)}</dd></div>
-      <div><dt>Expected from work orders<small>{wos.map(w => `${w.reference} · BOM rev ${w.bomRevision}`).join(', ') || 'None released'}</small></dt><dd>{qty(a?.expectedProduction)}</dd></div>
-      <div className="atp"><dt>Available to promise</dt><dd className={negative(a?.availableToPromise) ? 'red' : ''}>{qty(a?.availableToPromise)}</dd></div>
-    </dl>}
+    <p className="item-title"><span><strong>{lineLabel(s, order, line.id, itemId)}</strong><span className="muted">{item?.sku} · {unitLabel(item?.baseUnit)}</span></span></p>
+    {!a || a.restricted ? <p className="muted">{a?.restricted || 'Stock figures unavailable.'}</p> : <>
+      {open && <p>{positive(line.shipped) && <>{qty(line.shipped)} shipped · </>}<strong>{qty(openOf(line))} left to ship</strong> · {qty(toPick)} to pick · {qty(picked)} picked · {qty(packed)} packed · {qty(minus(openOf(line), held))} unreserved</p>}
+      <SalesLineSupply s={s} orderId={order.id} lineId={line.id} />
+      <dl className="facts">
+        <div><dt>On hand</dt><dd>{qty(a.onHand)}</dd></div>
+        <div><dt>Reserved for this order</dt><dd>{qty(reservedHere)}</dd></div>
+        <div><dt>Reserved for others</dt><dd>{qty(minus(a.reserved, reservedHere))}</dd></div>
+        {!isZero(a.quarantine) && <div><dt>In quarantine</dt><dd>{qty(a.quarantine)}</dd></div>}
+        {!isZero(a.expired) && <div><dt>Expired or due for retest</dt><dd>{qty(a.expired)}</dd></div>}
+        <div><dt>Free now{negative(a.available) && <small>Reservations exceed usable stock</small>}</dt><dd>{qty(a.available)}</dd></div>
+        <div><dt>Unreserved demand</dt><dd>{qty(a.unreservedDemand)}</dd></div>
+        <div className="atp"><dt>Spare for new orders now</dt><dd>{qty(spareNow(a))}</dd></div>
+        <div><dt>Expected from purchase<small>{pos.join(', ') || 'None open'}</small></dt><dd>{qty(a.expectedPurchase)}</dd></div>
+        <div><dt>Expected from work orders{wos.length ? wos.map(({ w, remaining }) => <small key={w.id}>
+          <a href={`#make/wo/${w.id}`}>{w.reference}</a> · {qty(remaining)} {w.expectedOn ? 'expected' : 'needed by'} {day(w.expectedOn ?? w.requiredBy)} · BOM rev {w.bomRevision}
+        </small>) : <small>None released</small>}</dt><dd>{qty(a.expectedProduction)}</dd></div>
+        <div><dt>Projected balance<small>Includes expected stock. Check dates and lot eligibility before promising.</small></dt><dd className={negative(a.availableToPromise) ? 'red' : ''}>{qty(a.availableToPromise)}</dd></div>
+      </dl>
+    </>}
     {open && <div className="stack">
       {can(s, ['manager', 'sales', 'warehouse']) && <button className="button primary" disabled={larder.busy} onClick={() => larder.run('so.reserve', { orderId: order.id })}>Reserve stock</button>}
       {short && can(s, ['manager', 'buyer', 'production', 'planner', 'agent']) && <button className="button" disabled={larder.busy} onClick={async () => { const r = await larder.run('plan.draft', { itemId }); if (r) window.location.hash = `make/${item?.kind === 'make' ? 'wo' : 'po'}/${r.id}` }}>{item?.kind === 'make' ? 'Draft work order' : 'Draft purchase order'} for {qty(short.shortage)} short</button>}
-      <a className="button" href="#pick">Pick and pack</a>
+      <button type="button" className="button" onClick={showPicking}>Pick and pack</button>
     </div>}
   </Card>
 }
@@ -307,13 +323,54 @@ function OrderTaxEvidence({ larder, order }: { larder: Larder; order: Rec }) {
   </Card>
 }
 
+function lineLabel(s: LarderState, order: Rec, lineId: string, itemId: string) {
+  const repeated = order.lines.some((l: any) => l.id !== lineId && l.itemId === itemId)
+  const prefix = repeated ? `Line ${order.lines.findIndex((l: any) => l.id === lineId) + 1} · ` : ''
+  return prefix + itemName(s, itemId)
+}
+
+function PickReservedStock({ larder, order, balances }: { larder: Larder; order: Rec; balances: PickBalance[] }) {
+  const s = larder.state!
+  if (!balances.length) return <Empty>Reserve stock before picking.</Empty>
+  const picks = balances.filter(x => positive(x.toPick))
+  if (!picks.length) return <Empty>All reserved units are already picked or packed.</Empty>
+  function submit(d: FormData) {
+    const lines = picks.map(({ r }) => {
+      const lot = text(d, `lot.${r.id}`), serials = text(d, `serials.${r.id}`)
+      return { lineId: r.lineId, locationId: r.locationId, quantity: text(d, r.id), lotId: !lot || lot === 'fefo' ? undefined : lot, ...(serials ? { serials } : {}) }
+    }).filter(l => l.quantity && !isZero(l.quantity))
+    return larder.run('shipment.pick', { orderId: order.id, lines })
+  }
+  return <>
+    <ScanPanel larder={larder} use="pick" doc={order} />
+    <Form title="Pick reserved stock" submit="Pick" busy={larder.busy} onSubmit={submit}>
+      {picks.map(({ r, toPick }) => {
+        const item = lineLabel(s, order, r.lineId, r.itemId), shelf = `${item} at ${locationName(s, r.locationId)}`
+        const label = picks.some(x => x.r.lineId === r.lineId && x.r.locationId !== r.locationId) ? shelf : item
+        return <Fragment key={`${r.id}:${toPick}`}>
+          <Field label={`${shelf} (reserved ${qty(r.quantity)}, ${qty(toPick)} to pick)`} name={r.id} defaultValue={toPick} inputMode="decimal" required={false} />
+          {serialTracked(s, r.itemId) && <Field label={`${label} serials`} name={`serials.${r.id}`} hint={serialHint} required={false} />}
+          <FefoPick s={s} orderId={order.id} reservation={r} label={label} />
+        </Fragment>
+      })}
+    </Form>
+  </>
+}
+
 function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
   const s = larder.state!, run = larder.run, busy = larder.busy
-  const [selected, setSelected] = useState<string>(order.lines[0]?.itemId)
+  const [selected, setSelected] = useState<string>(order.lines[0]?.id)
+  const line = order.lines.find((l: any) => l.id === selected) ?? order.lines[0]
+  const pickHeading = useRef<HTMLSpanElement>(null)
+  function showPicking() {
+    pickHeading.current?.focus({ preventScroll: true })
+    pickHeading.current?.scrollIntoView({ block: 'center' })
+  }
   const shipments = rows(s, 'shipments').filter(x => x.orderId === order.id)
   const units = order.lines.reduce((n: string, l: any) => plus(n, minus(l.quantity, l.cancelled ?? '0')), '0')
   const open = ['confirmed', 'part shipped'].includes(order.status), warehouse = can(s, ['manager', 'warehouse'])
   const reservations = rows(s, 'reservations').filter(r => r.demandId === order.id)
+  const balances = pickBalances(s, reservations)
   return <div className="page workspace">
     <header className="page-head"><p className="eyebrow"><a href="#orders">Orders</a></p><h1>{order.reference}</h1>
       <p className="subtitle"><span className="customer">{partyName(s, order.customerId)}</span><Chip tone={statusTone(order.status)}>{words(order.status)}</Chip></p>
@@ -329,16 +386,16 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
         {!!order.invoices?.length && <details><summary>Local invoice history</summary><ul>{order.invoices.map((invoice: any) => <li key={invoice.id}>{invoice.reference} · {invoice.currency} {money(invoice.amount).replace('$', '')}{invoice.currency !== 'USD' && ` · USD ${money(invoice.usdAmount).replace('$', '')}`} · {day(invoice.createdAt)}</li>)}</ul></details>}
         <Table head={['Product', 'Ordered', 'Reserved', 'Shipped', 'Short']} numeric={[1, 2, 3, 4]} stack={false}>{order.lines.map((l: any) => {
           const reserved = reservedFor(s, order.id, l.id), short = order.status === 'quote' ? '0' : minus(openOf(l), reserved)
-          return <tr key={l.id} className={selected === l.itemId ? 'selected' : undefined} onClick={() => setSelected(l.itemId)}>
-            <td><button type="button" className="row-button" aria-pressed={selected === l.itemId} onClick={() => setSelected(l.itemId)}><span><strong>{itemName(s, l.itemId)}</strong><small>{sku(s, l.itemId)} · {positive(openOf(l)) || order.status === 'quote' ? <>Unshipped: {order.currency && order.currency !== 'USD' ? `${order.currency} ` : ''}{money(l.unitPrice)} {perUnit(unitOf(s, l.itemId))}</> : 'Prices retained on shipments'}</small>{l.schedules?.map((d: any, i: number) => <small key={i}>{qty(d.quantity)} due {day(d.date)}</small>)}</span></button></td>
-            <td className="num">{qty(minus(l.quantity, l.cancelled))}{positive(l.cancelled) && <small>{qty(l.cancelled)} cancelled</small>}</td><td className="num">{qty(reserved)}</td><td className="num">{qty(l.shipped)}</td>
+          return <tr key={l.id} className={line.id === l.id ? 'selected' : undefined} onClick={() => setSelected(l.id)}>
+            <td><button type="button" className="row-button" aria-pressed={line.id === l.id} onClick={() => setSelected(l.id)}><span><strong>{lineLabel(s, order, l.id, l.itemId)}</strong><small>{sku(s, l.itemId)} · {positive(openOf(l)) || order.status === 'quote' ? <>Unshipped: {order.currency && order.currency !== 'USD' ? `${order.currency} ` : ''}{money(l.unitPrice)} {perUnit(unitOf(s, l.itemId))}</> : 'Prices retained on shipments'}</small>{l.schedules?.map((d: any, i: number) => <small key={i}>{qty(d.quantity)} due {day(d.date)}</small>)}</span></button></td>
+            <td className="num">{qty(minus(l.quantity, l.cancelled))}{positive(l.cancelled) && <> agreed<small>{qty(l.cancelled)} cancelled</small></>}</td><td className="num">{qty(reserved)}</td><td className="num">{qty(l.shipped)}</td>
             <td className="num"><span className={`short ${positive(short) ? 'bad' : 'ok'}`}>{qty(short)}</span></td></tr>
         })}</Table>
         {order.lines.filter((l: any) => l.configuration).map((l: any) => <div key={`cfg-${l.id}`}><ConfigurationNote s={s} c={l.configuration} />{open && can(s, ['manager', 'production', 'planner']) && <button type="button" className="button" disabled={busy} onClick={() => run('wo.draft', { itemId: l.itemId, quantity: openOf(l), requiredBy: order.promiseDate, reason: `Configured line of ${order.reference}`, orderId: order.id, lineId: l.id })}>Draft work to this configuration</button>}</div>)}
         {order.status === 'quote' && can(s, ['manager', 'sales']) && <div className="actions"><button className="button primary" disabled={busy || !!order.quoteReview} onClick={() => run('so.confirm', { orderId: order.id, version: order.version })}>Confirm order and reserve stock</button></div>}
       </Card>
-      {selected && <Availability s={s} itemId={selected} larder={larder} order={order} />}
-      {open && reservations.length > 0 && <footer className="action-bar"><div><strong>{order.reference}</strong><p><span>{partyName(s, order.customerId)}</span><small>Promised {day(order.promiseDate)} · {qty(plus(...reservations.map(r => r.quantity)))} reserved</small></p></div><a className="button primary" href="#pick">Continue to pick &amp; pack →</a></footer>}
+      {line && <Availability s={s} line={line} larder={larder} order={order} balances={balances} showPicking={showPicking} />}
+      {open && reservations.length > 0 && <footer className="action-bar"><div><strong>{order.reference}</strong><p><span>{partyName(s, order.customerId)}</span><small>Promised {day(order.promiseDate)} · {qty(plus(...reservations.map(r => r.quantity)))} reserved</small></p></div><button type="button" className="button primary" onClick={showPicking}>Continue to pick &amp; pack →</button></footer>}
       <NeedsList larder={larder} compact />
     </div>
     <OrderAnswers key={order.id} s={s} orderId={order.id} />
@@ -348,7 +405,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
     <QuoteReview larder={larder} order={order} />
     <OrderChanges larder={larder} order={order} />
     <div className="split">
-      <Card title="Pick, pack and ship" className="pick"><span id="pick" />
+      <Card title={<span tabIndex={-1} ref={pickHeading}>Pick, pack and ship</span>} className="pick">
         {shipments.length === 0 && <Empty>Nothing picked yet.</Empty>}
         {shipments.map(x => <article key={x.id} className="shipment"><h3>{x.reference} <Chip tone={x.status === 'shipped' ? 'good' : ['reversed', 'cancelled'].includes(x.status) ? 'bad' : 'info'}>{words(x.status)}</Chip></h3>
           <ul>{x.lines.map((l: any, i: number) => <li key={i}>{qty(l.quantity)} {itemName(s, l.itemId)} from {locationName(s, l.locationId)}{l.lotId && `, ${l.serial ? 'serial' : 'lot'} ${rows(s, 'lots').find(x => x.id === l.lotId)?.code ?? ''}`}</li>)}</ul>
@@ -358,13 +415,7 @@ function OrderWorkspace({ larder, order }: { larder: Larder; order: Rec }) {
           {warehouse && ['picked', 'packed'].includes(x.status) && <Form title={`Undo ${x.reference} pick`} submit="Undo pick" quiet busy={busy} note="Use before dispatch. Stock and reservations stay with the order; record a separate cancellation to release them." onSubmit={d => run('shipment.unpick', { shipmentId: x.id, version: x.version, reason: text(d, 'reason') })}><Field label="Reason for undoing pick" name="reason" /></Form>}
           {warehouse && x.status === 'packed' && <Form submit="Ship" busy={busy} onSubmit={d => run('shipment.ship', { shipmentId: x.id, version: x.version, carrier: text(d, 'carrier'), tracking: text(d, 'tracking') })}><Field label="Carrier" name="carrier" /><Field label="Tracking" name="tracking" required={false} /></Form>}
         </article>)}
-        {open && warehouse && reservations.length > 0 && <ScanPanel larder={larder} use="pick" doc={order} />}
-        {open && warehouse && reservations.length > 0 && <Form title="Pick reserved stock" submit="Pick" busy={busy} onSubmit={d => run('shipment.pick', { orderId: order.id, lines: reservations.map(r => ({ lineId: r.lineId, locationId: r.locationId, quantity: text(d, r.id), lotId: ['', 'fefo'].includes(text(d, `lot.${r.id}`)) ? undefined : text(d, `lot.${r.id}`), ...(text(d, `serials.${r.id}`) ? { serials: text(d, `serials.${r.id}`) } : {}) })).filter(l => l.quantity && !isZero(l.quantity)) })}>
-          {reservations.map(r => <Field key={`${r.id}:${r.quantity}`} label={`${itemName(s, r.itemId)} at ${locationName(s, r.locationId)} (reserved ${qty(r.quantity)})`} name={r.id} defaultValue={r.quantity} inputMode="decimal" required={false} />)}
-          {reservations.filter(r => serialTracked(s, r.itemId)).map(r => <Field key={`serials:${r.id}`} label={`${itemName(s, r.itemId)} serials`} name={`serials.${r.id}`} hint={serialHint} required={false} />)}
-          {reservations.map(r => <FefoPick key={`fefo:${r.id}`} s={s} orderId={order.id} reservation={r} />)}
-        </Form>}
-        {open && reservations.length === 0 && <Empty>Reserve stock before picking.</Empty>}
+        {open && warehouse && <PickReservedStock larder={larder} order={order} balances={balances} />}
       </Card>
       <Card title="Changes and returns">
         {warehouse && order.lines.some((l: any) => positive(minus(l.shipped, l.returned))) && <Form title="Receive a return" submit="Receive return" busy={busy} onSubmit={d => run('return.receive', { orderId: order.id, lineId: text(d, 'lineId'), quantity: text(d, 'quantity'), locationId: text(d, 'locationId'), disposition: text(d, 'disposition'), reason: text(d, 'reason'), ...(text(d, 'serials') ? { serials: text(d, 'serials') } : {}) })}>

@@ -62,7 +62,7 @@ Core · published · **done** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 **Requirement.** A person quotes an order and confirms it. For every item Larder shows on hand, reserved, quarantine, expected from purchase, expected from production, unreserved demand and available to promise, each kept separate.
 
 **Acceptance.**
-1. Quote and confirm an order through the order screen/API; inspect on-hand, reserved, quarantine, expected purchase/production and unreserved demand as separate figures.
+1. Quote and confirm an order through the order screen/API. Inspect on-hand, reserved, quarantine, expected purchase/production and unreserved demand as separate figures. Distinguish free stock now from the projected balance after open demand and expected supply.
 
 **Evidence.** `tests/api/flows.test.mjs` — “LARDER-004 quote and confirm an order; physical, reserved and expected stock stay separate”; `tests/api/flows.test.mjs` — “LARDER-007 purchase approval, supplier confirmation and revised delivery are recorded”; `tests/api/flows.test.mjs` — “LARDER-008 partial receipts record supplier lots and quarantine decisions”; `tests/api/flows.test.mjs` — “LARDER-009 released work issues materials and records output and scrap”
 **Gap.** None.
@@ -134,7 +134,7 @@ Core · published · **done** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6
 **Requirement.** A warehouse person picks only reserved stock, packs, and ships part of an order; shipping consumes those reservations, and the remaining commitments stay reserved or short.
 
 **Acceptance.**
-1. Reserve an order, pick only reserved stock, pack and partly ship; read remaining reservations/shortages and refuse an unreserved pick through HTTP.
+1. Reserve an order, pick only reserved stock, pack and partly ship. Reopen it and reconcile remaining reservations and shortages with stock. Picked and packed units stay reserved until dispatch and cannot be picked twice or transferred. Refuse an unreserved pick through HTTP.
 2. Pack a shipment with its carton count, ship it, and read back that count, actual departure timestamp, carrier and tracking against the sales order through the API.
 
 **Evidence.** `tests/api/flows.test.mjs` — “LARDER-010 pick, pack and partially ship against reservations; the rest stays committed”
@@ -183,7 +183,7 @@ Core · published · **done** · From LARDER-011 · Cites BASE-ROLE-001, BASE-DA
 **Requirement.** Reversals restore stock and order state through linked compensating movements, retaining the original. Downstream dependencies block reversal until resolved.
 
 **Acceptance.**
-1. Reverse a shipment by compensating movements and inspect the restored order and retained original; refuse a downstream-dependent reversal.
+1. Reverse a shipment by compensating movements and inspect the restored order and retained original. Refuse a downstream-dependent reversal, including a correction that would remove stock already packed from that lot.
 
 **Evidence.** `tests/api/flows.test.mjs` — “LARDER-011 LARDER-017 LARDER-018 LARDER-019 returns, transfers and approved counts; corrections reverse, never edit”
 **Gap.** None.
@@ -1102,7 +1102,7 @@ Core · target · **done** · Cites BASE-ROLE-001 · Rules D-2, D-3, D-4, D-6, D
 **Requirement.** Warehouse staff batch- or wave-pick several reserved orders in one bin-sequenced pick list and sort the picked stock back to each order. Managers and warehouse staff review exact reserved quantities, collect the displayed bin list and explicitly confirm sorting; one atomic confirmation creates separate picked shipments for the orders, without consuming physical stock or releasing reservations before shipment. The native decision follows RL-16. The [operating rules](docs/contract/OPERATING-DETAILS.md#stock-004) retain the detailed bounds and record semantics.
 
 **Acceptance.**
-1. Wave-pick three reserved orders in one list, sort to each order and confirm each order's picked quantity and remaining reservation.
+1. Wave-pick three reserved orders in one list, sort to each order and confirm each order's picked quantity and remaining reservation. The next wave offers only the units still to pick in each bin.
 
 **Evidence.** `tests/api/flows.test.mjs` — “STOCK-004 exact bin-sequenced wave sorts three orders and carries current site scope”; `tests/browser/work-transfers.spec.ts` — “STOCK-004 review a bin-sequenced three-order wave and sort exact picks at both widths”
 **Gap.** None.

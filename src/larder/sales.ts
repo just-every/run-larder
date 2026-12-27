@@ -7,7 +7,7 @@ import { attach } from './attachments'
 import { assertLotNotHeld } from './quality'
 import { approvedCertificates } from './certificate-policy'
 import { lotDeviations } from './deviations'
-import { open } from './availability'
+import { open, orderReservations } from './availability'
 import { customerAttestation, trimOrderReservations } from './order-changes'
 import { commercialSnapshot, deliveryDate, pickedQuantity, refreshPromise, removeDeliveries, shippingAddressFields, taxJurisdiction } from './sales-schedules'
 import { toBase } from './catalogue'
@@ -19,7 +19,7 @@ import { gate, policyFor } from './approval-policy'
 import { orderMargin } from './margin'
 import { resolveFor } from './configurations'
 import { consume, release, reserve, reservedQuantity, withdraw } from './stock'
-import { dated, pickLots, shipBlock } from './lot-dates'
+import { dated, lotPicker, shipBlock } from './lot-dates'
 import { bump, date, fresh, get, list, newId, nextReference, oneOf, optionalText, row, text, type Context, type Row } from './model'
 
 export function quoteLines(c: Context, lines: unknown) {
@@ -51,11 +51,11 @@ export function salesTaxEvidence(order: Row, today: string) {
 }
 
 function reserveOrder(c: Context, order: Row, locationId?: string) {
-  return order.lines.map((l: any) => {
+  for (const l of order.lines) {
     const wanted = max(0n, open(l) - reservedQuantity(c.s, order.id, l.id))
-    const got = wanted > 0n ? reserve(c, { demandKind: 'sales', demandId: order.id, lineId: l.id, itemId: l.itemId }, wanted, locationId) : 0n
-    return { lineId: l.id, reserved: format(reservedQuantity(c.s, order.id, l.id)), short: format(wanted - got) }
-  })
+    if (wanted > 0n) reserve(c, { demandKind: 'sales', demandId: order.id, lineId: l.id, itemId: l.itemId }, wanted, locationId)
+  }
+  return orderReservations(c.s, order)
 }
 
 function confirmOrder(c: Context, order: Row, reserveStock: boolean) {
@@ -211,23 +211,25 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       const order = get(c.s, 'salesOrders', p.orderId, 'order')
       if (!['confirmed', 'part shipped'].includes(order.status)) fail('STATE', 'Only a confirmed order can be picked.')
       const selecting = new Map<string, bigint>(), picking = new Set<string>()
+      const pickLots = lotPicker(c, order)
       const lines = list(p.lines).flatMap((l: any) => {
         const line = lineOf(order, l.lineId), item = get(c.s, 'items', line.itemId, 'item'), location = get(c.s, 'locations', l.locationId, 'location')
         const q = toBase(item, l.quantity, l.unit)
         const reservedHere = c.s.reservations.find(r => r.demandId === order.id && r.lineId === line.id && r.locationId === location.id)?.quantity ?? 0n
         const selectionKey = `${line.id}:${location.id}`, selected = selecting.get(selectionKey) ?? 0n
-        if (pickedQuantity(c.s, order.id, line.id, location.id) + selected + q > reservedHere) fail('NOT_RESERVED', `Only ${format(reservedHere - pickedQuantity(c.s, order.id, line.id, location.id))} ${item.baseUnit} of ${item.name} is reserved at ${location.name} and not yet picked.`)
+        const remaining = max(0n, reservedHere - pickedQuantity(c.s, order.id, line.id, location.id) - selected)
+        if (q > remaining) fail('NOT_RESERVED', `Only ${format(remaining)} ${item.baseUnit} of ${item.name} is reserved at ${location.name} and not yet picked.`)
         selecting.set(selectionKey, selected + q)
         const promisedSchedules = commercialSnapshot(order).lines.find((snapshot: any) => snapshot.id === line.id)?.schedules
         // TRACE-002: a serial item is picked by naming each serial, once across open picks.
         if (isSerial(item)) return stockSerials(c.s, item, l.serials, q, location.id).map(lot => {
           const held = c.s.shipments.find(x => ['picked', 'packed'].includes(x.status) && x.lines.some((pl: any) => pl.lotId === lot.id))
           if (held || picking.has(lot.id)) fail('SERIAL_PICKED', `Serial ${lot.code} is already picked${held ? ` on ${held.reference}` : ''}.`, { serial: lot.code })
-          picking.add(lot.id); assertLotNotHeld(c.s, lot.id, 'picked'); pickLots(c, order, item.id, location.id, SCALE, lot.id)
+          picking.add(lot.id); assertLotNotHeld(c.s, lot.id, 'picked'); pickLots(item.id, location.id, SCALE, lot.id)
           return { lineId: line.id, itemId: item.id, unitPrice: line.unitPrice, promisedSchedules, locationId: location.id, lotId: lot.id, serial: lot.code, quantity: format(SCALE) }
         })
         if (l.lotId) assertLotNotHeld(c.s, get(c.s, 'lots', l.lotId, 'lot').id, 'picked')
-        return pickLots(c, order, item.id, location.id, q, l.lotId ? get(c.s, 'lots', l.lotId, 'lot').id : '').map(x => ({ lineId: line.id, itemId: item.id, unitPrice: line.unitPrice, promisedSchedules, locationId: location.id, lotId: x.lotId, quantity: format(x.quantity) }))
+        return pickLots(item.id, location.id, q, l.lotId ? get(c.s, 'lots', l.lotId, 'lot').id : '').map(x => ({ lineId: line.id, itemId: item.id, unitPrice: line.unitPrice, promisedSchedules, locationId: location.id, lotId: x.lotId, quantity: format(x.quantity) }))
       })
       return row(c, 'shipments', { reference: nextReference(c.s.shipments, 'SH'), orderId: order.id, lines, commercialTerms: { currency: order.currency ?? 'USD', usdRate: order.usdRate ?? '1', rateDate: order.rateDate ?? null, rateReference: order.rateReference ?? '', allocationPolicy: 'cumulative exact products; source-negating corrections', billingAddress: order.billingAddress ?? '', shippingAddress: order.shippingAddress ?? '', customerReference: order.customerReference, promiseDate: order.promiseDate, commercialRevision: order.commercialRevision ?? 1, orderVersion: order.version, recordedAt: c.now }, status: 'picked', packages: 0, weightKg: '0', carrier: '', tracking: '' })
     }
@@ -264,7 +266,7 @@ export function sales(c: Context, type: string, p: any): Row | undefined {
       }
       refreshPromise(order)
       order.status = order.lines.every((l: any) => open(l) === 0n) ? 'shipped' : 'part shipped'
-      bump(order, {})
+      bump(order, { reservation: orderReservations(c.s, order) })
       return bump(shipment, { status: 'shipped', carrier: text(p.carrier, 'carrier', 120), tracking: optionalText(p.tracking, 'tracking', 120), shippedAt: c.now, shippedBy: c.actor.id })
     }
   }

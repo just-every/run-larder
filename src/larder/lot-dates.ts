@@ -4,10 +4,10 @@
 import { attach } from './attachments'
 import { authorize, gate } from './approval-policy'
 import { commandTime } from './clock'
-import { decimal, format, times } from './decimal'
+import { decimal, format, max, min, times } from './decimal'
 import { fail, forbidden } from './problem'
 import { allow } from './roles'
-import { averageCost, balance, move } from './stock'
+import { averageCost, balance, move, pickedByLot } from './stock'
 import { bump, date, fresh, get, list, oneOf, optionalText, text, type Context, type Row, type State } from './model'
 
 export const utcToday = () => commandTime().slice(0, 10)
@@ -92,11 +92,19 @@ export function fefoOrder(s: State, lotIds: string[]): string[] {
 
 // The FEFO proposal for an item at a location for a customer shipping on a day.
 export function fefo(s: State, itemId: string, locationId: string, on: string, customerId: string) {
-  const lots = [...new Set(s.movements.filter(m => m.itemId === itemId && m.locationId === locationId && m.status === 'available').map(m => m.lotId))]
+  // Keep first-receipt order without rescanning the movement history for
+  // every batch that has ever been on this shelf.
+  const quantities = new Map<string, bigint>()
+  for (const m of s.movements) if (m.itemId === itemId && m.locationId === locationId && m.status === 'available') {
+    quantities.set(m.lotId, (quantities.get(m.lotId) ?? 0n) + m.quantity)
+  }
+  const lots = [...quantities.keys()].filter(id => quantities.get(id)! > 0n)
+  const picked = pickedByLot(s, itemId, locationId)
   return fefoOrder(s, lots).map(lotId => {
-    const lot = s.lots.find(l => l.id === lotId), quantity = balance(s, itemId, locationId, 'available', lotId), reason = shipBlock(s, lotId, on, customerId)
-    return { lotId, code: lot?.code ?? '', quantity, expiresOn: lot?.dates?.expiresOn ?? '', retestOn: lot?.dates?.retestOn ?? '', remainingDays: lot?.dates?.expiresOn ? daysBetween(on, lot.dates.expiresOn) : null, eligible: !reason, reason }
-  }).filter(x => x.quantity > 0n)
+    const lot = s.lots.find(l => l.id === lotId), quantity = quantities.get(lotId)!, reason = shipBlock(s, lotId, on, customerId)
+    const unpicked = max(0n, quantity - (picked.get(lotId) ?? 0n))
+    return { lotId, code: lot?.code ?? '', quantity, unpicked, expiresOn: lot?.dates?.expiresOn ?? '', retestOn: lot?.dates?.retestOn ?? '', remainingDays: lot?.dates?.expiresOn ? daysBetween(on, lot.dates.expiresOn) : null, eligible: !reason, reason }
+  })
 }
 
 // The planned ship day: the order's promise date, or today when that has passed.
@@ -111,34 +119,43 @@ export function fefoPlans(s: State, today: string) {
     const on = shipDay(o, today)
     return o.lines.filter((l: any) => dated(s, l.itemId, o.customerId)).flatMap((l: any) => s.reservations.filter(r => r.demandId === o.id && r.lineId === l.id).map(r => ({
       orderId: o.id, lineId: l.id, itemId: l.itemId, locationId: r.locationId, on, minShelfLifeDays: customerMinimum(s, o.customerId) ?? null,
-      lots: fefo(s, l.itemId, r.locationId, on, o.customerId).map(x => ({ ...x, quantity: format(x.quantity) })),
+      lots: fefo(s, l.itemId, r.locationId, on, o.customerId).map(x => ({ ...x, quantity: format(x.quantity), unpicked: format(x.unpicked) })),
     })))
   })
 }
 
-// The lots a pick takes for a FEFO-governed line: the named lot if eligible on
-// the planned ship day, otherwise eligible lots in FEFO order, net of quantities
-// already picked into unshipped shipments.
-export function pickLots(c: Context, order: Row, itemId: string, locationId: string, quantity: bigint, lotId: string): { lotId: string; quantity: bigint }[] {
-  if (!dated(c.s, itemId, order.customerId)) return [{ lotId, quantity }]
-  const on = shipDay(order, c.now.slice(0, 10)), proposal = fefo(c.s, itemId, locationId, on, order.customerId)
-  const picked = (lot: string) => c.s.shipments.filter(x => ['picked', 'packed'].includes(x.status)).flatMap(x => x.lines).filter((l: any) => l.itemId === itemId && l.locationId === locationId && l.lotId === lot).reduce((n: bigint, l: any) => n + decimal(l.quantity), 0n)
-  const free = (x: { lotId: string; quantity: bigint }) => x.quantity - picked(x.lotId)
-  if (lotId) {
-    const named = proposal.find(x => x.lotId === lotId), reason = named ? named.reason : shipBlock(c.s, lotId, on, order.customerId) || 'no available stock in that lot here'
-    if (!named || !named.eligible) fail('FEFO_INELIGIBLE', `Lot ${c.s.lots.find(l => l.id === lotId)?.code ?? ''} cannot be picked for ${order.reference}: ${reason}.`, { lotId, on })
-    if (free(named!) < quantity) fail('INSUFFICIENT_STOCK', `Only ${format(free(named!))} is unpicked in lot ${named!.code}.`, { lotId })
-    return [{ lotId, quantity }]
+// One pool per item and shelf for the whole parcel, including repeated lines.
+// Choose undated batches at pick time too, before another parcel can use them.
+export function lotPicker(c: Context, order: Row) {
+  const on = shipDay(order, c.now.slice(0, 10))
+  const pools = new Map<string, ReturnType<typeof fefo>>()
+  return (itemId: string, locationId: string, quantity: bigint, lotId: string) => {
+    const key = `${itemId}:${locationId}`
+    const proposal = pools.get(key) ?? fefo(c.s, itemId, locationId, on, order.customerId)
+    pools.set(key, proposal)
+    if (lotId) {
+      const named = proposal.find(x => x.lotId === lotId)
+      if (!named?.eligible) {
+        const reason = named?.reason || shipBlock(c.s, lotId, on, order.customerId) || 'no available stock in that lot here'
+        return fail('FEFO_INELIGIBLE', `Lot ${c.s.lots.find(l => l.id === lotId)?.code ?? ''} cannot be picked for ${order.reference}: ${reason}.`, { lotId, on })
+      }
+      if (named.unpicked < quantity) fail('INSUFFICIENT_STOCK', `Only ${format(named.unpicked)} is unpicked in lot ${named.code}.`, { lotId })
+      named.unpicked -= quantity
+      return [{ lotId, quantity }]
+    }
+    const out: { lotId: string; quantity: bigint }[] = []
+    let left = quantity
+    for (const x of proposal) {
+      if (!left) break
+      if (!x.eligible || !x.unpicked) continue
+      const take = min(x.unpicked, left)
+      out.push({ lotId: x.lotId, quantity: take })
+      x.unpicked -= take
+      left -= take
+    }
+    if (left > 0n) fail('FEFO_INELIGIBLE', `Only ${format(quantity - left)} is in lots eligible to ship on ${on} for ${order.reference}: ${proposal.filter(x => !x.eligible).map(x => `${x.code || 'unlotted'} ${x.reason}`).join('; ') || 'no other stock here'}.`, { on, needed: format(quantity) })
+    return out
   }
-  const out: { lotId: string; quantity: bigint }[] = []
-  let left = quantity
-  for (const x of proposal.filter(x => x.eligible)) {
-    if (left === 0n) break
-    const take = free(x) < left ? free(x) : left
-    if (take > 0n) { out.push({ lotId: x.lotId, quantity: take }); left -= take }
-  }
-  if (left > 0n) fail('FEFO_INELIGIBLE', `Only ${format(quantity - left)} is in lots eligible to ship on ${on} for ${order.reference}: ${proposal.filter(x => !x.eligible).map(x => `${x.code || 'unlotted'} ${x.reason}`).join('; ') || 'no other stock here'}.`, { on, needed: format(quantity) })
-  return out
 }
 
 // Lot expiry state for the stock view and Today alerts.

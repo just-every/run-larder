@@ -16,7 +16,7 @@ import { engineeringAffectedWork } from './engineering'
 import { masterSchedule } from './forecast-plan'
 import { orderStatuses } from './order-status'
 import { blindView } from './count-visibility'
-import { availability } from './availability'
+import { availability, orderReservations } from './availability'
 import { kitAvailability } from './kits'
 import { format } from './decimal'
 import { exceptionRows } from './exceptions'
@@ -98,6 +98,9 @@ function fullView(s: State, actor: Actor, extra: Record<string, unknown>) {
       ...(a.recommendation.kind === 'cancel' ? { revisedOrderedQuantity: cancellationOrderedQuantity(a) } : {}) }
   })
   if (scopeOf(actor).locations !== null) records.salesOrders = s.salesOrders.map(({ quoteReview, quoteReviewHistory, quotePromise, ...order }) => order)
+  // An older order can still carry the result of its last reserve command.
+  // Read current holds without rewriting history or changing a replayed result.
+  records.salesOrders = records.salesOrders.map(order => order.status === 'quote' ? order : { ...order, reservation: orderReservations(s, order) })
   // GOV-001: a rework wage rate, and every figure it follows from, is read only with wage authority (see wage-view.ts).
   records.reworkOrders = s.reworkOrders.map(r => readsWages(actor, r) ? r : withoutWages(r))
   const wages = wageCarriers(s, actor), job = <T>(w: Row, value: T) => wages.jobs.has(w.id) ? redactCosts(value) : value

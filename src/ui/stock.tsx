@@ -6,12 +6,12 @@ import { SerialNumbers } from './serials'
 import { ScanPanel } from './scan'
 import { Certificates } from './certificates'
 import { PrintDocument } from './print-document'
-import { can, itemName, locationName, personName, rows, sku, type LarderState } from './api'
+import { can, itemName, locationName, personName, rows, sku, spareNow, type LarderState } from './api'
 import type { Larder } from './app'
 import { CountSessions } from './counts'
 import { LotDateFields, LotExpiry, readLotDates } from './lot-expiry'
 import { Card, Chip, Choose, Empty, Field, Form, Table, fileBase64, options, readLines, text } from './controls'
-import { plus, qty, when, words } from './format'
+import { negative, plus, qty, when, words } from './format'
 
 const documents = (s: LarderState) => [
   ...rows(s, 'receipts').filter(r => r.status !== 'reversed').map(r => ({ kind: 'receipts', id: r.id, label: `${r.reference} receipt (${r.supplierReference})` })),
@@ -37,10 +37,31 @@ export function Stock({ larder }: { larder: Larder }) {
     <Certificates larder={larder} />
     <LotExpiry larder={larder} />
     <Card title="By item">{s.availability.length === 0 ? <Empty>No items yet. Add items under More → Items, contacts and locations, or move them in from Odoo.</Empty> :
-      <Table head={['Item', 'On hand', 'Reserved', 'Expired', 'Available', 'Quarantine', 'Expected', 'To promise']} numeric={[1, 2, 3, 4, 5, 6, 7]}>{s.availability.map((a: any) => a.restricted ? <tr key={a.itemId}><td><strong>{itemName(s, a.itemId)}</strong><small>{sku(s, a.itemId)}</small></td><td colSpan={7} className="muted">{a.restricted}</td></tr> : <tr key={a.itemId}><td><strong>{itemName(s, a.itemId)}</strong><small>{sku(s, a.itemId)}</small></td><td className="num">{qty(a.onHand)}</td><td className="num">{qty(a.reserved)}</td><td className="num">{qty(a.expired)}</td><td className="num">{qty(a.available)}</td><td className="num">{qty(a.quarantine)}</td><td className="num">{qty(plus(a.expectedPurchase, a.expectedProduction))}</td><td className="num"><strong>{qty(a.availableToPromise)}</strong></td></tr>)}</Table>}
+      <>
+        <p className="muted">Spare now is what remains of free stock after open, unreserved demand. The projected balance includes expected supply. Check dates before promising.</p>
+        <Table head={['Item', 'On hand', 'Reserved', 'Expired', 'Quarantine', 'Free now', 'Unreserved demand', 'Spare now', 'Expected', 'Projected balance']} numeric={[1, 2, 3, 4, 5, 6, 7, 8, 9]}>
+          {s.availability.map((a: any) => a.restricted ? <tr key={a.itemId}>
+            <td><strong>{itemName(s, a.itemId)}</strong><small>{sku(s, a.itemId)}</small></td>
+            <td colSpan={9} className="muted">{a.restricted}</td>
+          </tr> : <tr key={a.itemId}>
+            <td><strong>{itemName(s, a.itemId)}</strong><small>{sku(s, a.itemId)}</small></td>
+            <td className="num">{qty(a.onHand)}</td><td className="num">{qty(a.reserved)}</td><td className="num">{qty(a.expired)}</td><td className="num">{qty(a.quarantine)}</td>
+            <td className="num">{qty(a.available)}{negative(a.available) && <small>Reservations exceed usable stock</small>}</td>
+            <td className="num">{qty(a.unreservedDemand)}</td><td className="num"><strong>{qty(spareNow(a))}</strong></td>
+            <td className="num">{qty(plus(a.expectedPurchase, a.expectedProduction))}</td><td className="num">{qty(a.availableToPromise)}</td>
+          </tr>)}
+        </Table>
+      </>}
     </Card>
     <Card title="By location">{s.positions.length === 0 ? <Empty>No stock recorded yet. Record an opening count below.</Empty> :
-      <Table head={['Location', 'Item', 'Lot', 'Status', 'Quantity']} numeric={[4]}>{s.positions.map((p: any, i: number) => <tr key={i}><td>{locationName(s, p.locationId)}</td><td>{itemName(s, p.itemId)}</td><td>{lot(p.lotId) ?? '—'}</td><td><Chip tone={p.status === 'quarantine' ? 'warn' : 'good'}>{words(p.status)}</Chip></td><td className="num">{qty(p.quantity)}</td></tr>)}</Table>}
+      <>
+        <p className="muted">Physical counts include picked and packed units until shipment. Check By item for free stock.</p>
+        <Table head={['Location', 'Item', 'Lot', 'Status', 'Physical quantity']} numeric={[4]}>{s.positions.map((p: any, i: number) => <tr key={i}>
+          <td>{locationName(s, p.locationId)}</td><td>{itemName(s, p.itemId)}</td><td>{lot(p.lotId) ?? '—'}</td>
+          <td><Chip tone={p.status === 'quarantine' ? 'warn' : 'neutral'}>{words(p.status)}</Chip>{p.status === 'available' && <small>Before reservations and expiry checks</small>}</td>
+          <td className="num">{qty(p.quantity)}</td>
+        </tr>)}</Table>
+      </>}
     </Card>
     {lots.length > 0 && <Card title="Lot labels">
       <p className="muted">Zebra ZPL · 4 × 2 in · 203 dpi</p>

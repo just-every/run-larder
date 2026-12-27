@@ -2,9 +2,16 @@
 import { decimal, format, max } from './decimal'
 import { onHand, reservedQuantity } from './stock'
 import { blockedQuantity, utcToday } from './lot-dates'
-import type { State } from './model'
+import type { Row, State } from './model'
 
 export const open = (line: any) => decimal(line.quantity) - decimal(line.shipped ?? '0') - decimal(line.cancelled ?? '0')
+
+export function orderReservations(s: State, order: Row) {
+  return order.lines.map((line: any) => {
+    const reserved = reservedQuantity(s, order.id, line.id)
+    return { lineId: line.id, reserved: format(reserved), short: format(max(0n, open(line) - reserved)) }
+  })
+}
 
 export function expectedPurchase(s: State, itemId: string) {
   let n = 0n

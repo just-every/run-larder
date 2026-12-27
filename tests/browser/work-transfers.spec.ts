@@ -349,12 +349,13 @@ test('STOCK-004 review a bin-sequenced three-order wave and sort exact picks at 
     await section.getByRole('button', { name: 'Confirm picked and sorted wave', exact: true }).click(); await settled(page)
     await expect(section.getByRole('heading', { name: `${wave.reference} · picked`, exact: true })).toBeVisible()
     const after = await state(); expect(after.movements).toEqual(before.movements)
-    for (const order of orders) {
+    for (const [i, order] of orders.entries()) {
       const shipment = after.shipments.find((s: any) => s.orderId === order.id)
       expect(shipment.lines[0].quantity).toBe('2')
       expect(after.reservations.find((r: any) => r.demandId === order.id).quantity).toBe('4')
       await expect(section).toContainText('reservation retained until shipment')
       await expect(section).toContainText('unpicked reserved 2')
+      await expect(waves.getByLabel(`Pick quantity ${order.reference} ${bins[i].name}`, { exact: true })).toHaveValue('2')
     }
     await shot('sorted-orders')
   }

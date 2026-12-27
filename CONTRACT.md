@@ -132,7 +132,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 **Requirement.** A person quotes an order and confirms it. For every item Larder shows on hand, reserved, quarantine, expected from purchase, expected from production, unreserved demand and available to promise, each kept separate.
 
 **Acceptance.**
-1. Quote and confirm an order through the order screen/API; inspect on-hand, reserved, quarantine, expected purchase/production and unreserved demand as separate figures.
+1. Quote and confirm an order through the order screen/API. Inspect on-hand, reserved, quarantine, expected purchase/production and unreserved demand as separate figures. Distinguish free stock now from the projected balance after open demand and expected supply.
 
 #### LARDER-005 — Atomic reservation
 
@@ -174,7 +174,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 **Requirement.** A warehouse person picks only reserved stock, packs, and ships part of an order; shipping consumes those reservations, and the remaining commitments stay reserved or short.
 
 **Acceptance.**
-1. Reserve an order, pick only reserved stock, pack and partly ship; read remaining reservations/shortages and refuse an unreserved pick through HTTP.
+1. Reserve an order, pick only reserved stock, pack and partly ship. Reopen it and reconcile remaining reservations and shortages with stock. Picked and packed units stay reserved until dispatch and cannot be picked twice or transferred. Refuse an unreserved pick through HTTP.
 2. Pack a shipment with its carton count, ship it, and read back that count, actual departure timestamp, carrier and tracking against the sales order through the API.
 
 #### LARDER-011 — Customer returns
@@ -203,7 +203,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 **Requirement.** Reversals restore stock and order state through linked compensating movements, retaining the original. Downstream dependencies block reversal until resolved.
 
 **Acceptance.**
-1. Reverse a shipment by compensating movements and inspect the restored order and retained original; refuse a downstream-dependent reversal.
+1. Reverse a shipment by compensating movements and inspect the restored order and retained original. Refuse a downstream-dependent reversal, including a correction that would remove stock already packed from that lot.
 
 #### LARDER-012 — Accountant handoff
 
@@ -901,7 +901,7 @@ The primary journey: bring the workshop’s records across, quote and confirm re
 **Requirement.** Warehouse staff batch- or wave-pick several reserved orders in one bin-sequenced pick list and sort the picked stock back to each order. Managers and warehouse staff review exact reserved quantities, collect the displayed bin list and explicitly confirm sorting; one atomic confirmation creates separate picked shipments for the orders, without consuming physical stock or releasing reservations before shipment. The native decision follows RL-16. The [operating rules](docs/contract/OPERATING-DETAILS.md#stock-004) retain the detailed bounds and record semantics.
 
 **Acceptance.**
-1. Wave-pick three reserved orders in one list, sort to each order and confirm each order's picked quantity and remaining reservation.
+1. Wave-pick three reserved orders in one list, sort to each order and confirm each order's picked quantity and remaining reservation. The next wave offers only the units still to pick in each bin.
 
 ### Actual costs and reporting
 

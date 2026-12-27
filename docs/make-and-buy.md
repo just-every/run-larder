@@ -40,10 +40,12 @@ An approved order past its expected date appears on **Today** as late.
 
 1. **Release and reserve materials** pins the work order to the current BOM revision, reserves the components and records a standard cost.
 2. **Issue materials** records what was actually used, from which location.
-3. **Record output** records the good quantity, anything scrapped with its reason, and an optional batch.
+3. **Record output** records the good quantity, anything scrapped with its reason, and an optional batch. For partial batches, enter the actual quantity used from each issued component lot.
 4. **Close work order** releases leftover reservations and records the material cost and the variance against standard.
 
-Finished goods count as on hand the moment they are recorded, and the orders waiting for them can reserve them.
+Release makes the planned output **expected**. Issuing materials takes those components out of stock. Recording good output puts finished units on hand. Reopen the waiting [order](orders.md) and choose **Reserve stock** to claim free units.
+
+In **Work orders**, compare the date needed with expected completion. Open **Update** beside the work order and **Save expected completion** when the plan changes. Check the affected order's promise separately. Reducing a sales order leaves released work in place.
 
 ## Configured items and kits
 

@@ -1,4 +1,5 @@
 import { purchaseNextDate } from './supplier-terms'
+import { orderReservations } from './availability'
 // Corrections by compensating movements. A reversal never edits or deletes the
 // original; it posts the exact opposite and links back. If later work already
 // used the stock, the reversal is refused until that work is reversed first.
@@ -40,7 +41,7 @@ function effects(c: Context, kind: string, doc: Row, m: Movement) {
       reserve(c, { demandKind: 'sales', demandId: order.id, lineId: orderLine.id, itemId: m.itemId }, q, m.locationId)
     }
     order.status = order.lines.some((l: any) => decimal(l.shipped) > 0n) ? 'part shipped' : 'confirmed'
-    bump(order, {})
+    bump(order, { reservation: orderReservations(c.s, order) })
   }
   if (kind === 'returns') {
     const order = get(c.s, 'salesOrders', doc.orderId), orderLine = order.lines.find((l: any) => l.id === doc.lineId)

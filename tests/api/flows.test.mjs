@@ -94,6 +94,55 @@ const checkQuoteConfirmAnOrderPhysicalReservedExpected = ['LARDER-004 quote and 
   assert.deepEqual(confirmed.reservation.map(r => [r.reserved, r.short]), [['4', '6']])
   a = avail(await h.state(), w.board.id)
   assert.deepEqual([a.onHand, a.reserved, a.available, a.expectedProduction, a.unreservedDemand, a.availableToPromise], ['4', '4', '0', '3', '6', '-3'])
+
+  // Finish the three expected boards in two batches on the same dispatch shelf.
+  let job = await h.command('wo.issue', { workOrderId: wo.id, lines: [
+    { itemId: w.timber.id, locationId: w.loc.id, quantity: '3' }, { itemId: w.oil.id, locationId: w.loc.id, quantity: '150', unit: 'ml' },
+  ] })
+  const issues = (await h.state()).movements.filter(m => m.documentId === wo.id && m.kind === 'issue')
+  for (const [lot, quantity, oil] of [['First', '1', '0.05'], ['Second', '2', '0.1']]) {
+    job = await h.command('wo.output', { workOrderId: wo.id, version: job.version, locationId: w.store.id, quantity, lot,
+      allocations: issues.map(m => ({ movementId: m.id, quantity: m.itemId === w.oil.id ? oil : quantity })) })
+  }
+  await h.command('wo.close', { workOrderId: wo.id, version: job.version })
+  const made = await h.invariant()
+  assert.deepEqual([avail(made, w.timber.id).onHand, avail(made, w.oil.id).onHand, avail(made, w.board.id).onHand, avail(made, w.board.id).expectedProduction], ['3', '1.85', '7', '0'])
+
+  // A second order packs the first batch. The other boards can still be promised and shipped.
+  const otherQuote = await h.command('so.quote', { customerId: w.customer.id, promiseDate: '2026-10-27', lines: [{ itemId: w.board.id, quantity: '1' }] })
+  const other = await h.command('so.confirm', { orderId: otherQuote.id, version: otherQuote.version })
+  const lotId = job.outputs[0].lotId
+  const pick = (order, quantity, lotId) => ({ orderId: order.id, lines: [{ lineId: order.lines[0].id, locationId: w.store.id, quantity, lotId }] })
+  const pack = parcel => h.command('shipment.pack', { shipmentId: parcel.id, version: parcel.version, packages: 1 })
+  const held = await pack(await h.command('shipment.pick', pick(other, '1', lotId)))
+  await h.command('transfer.create', { itemId: w.board.id, fromLocationId: w.store.id, toLocationId: w.loc.id, lotId, quantity: '1', reason: 'Move a free board' }, { error: 'RESERVED_STOCK' })
+  await h.command('so.reserve', { orderId: confirmed.id })
+  await h.command('shipment.pick', pick(confirmed, '1', lotId), { error: 'INSUFFICIENT_STOCK' })
+  const parcel = await pack(await h.command('shipment.pick', pick(confirmed, '2')))
+  assert.deepEqual(parcel.lines.map(l => l.lotId), [job.outputs[1].lotId])
+  const dispatch = { shipmentId: parcel.id, version: parcel.version, carrier: 'synthetic-larder-carrier' }
+  const attempt = await h.send('shipment.ship', dispatch)
+  assert.equal(attempt.body.ok, true)
+  await h.restart()
+  assert.deepEqual((await h.send('shipment.ship', dispatch, { commandId: attempt.commandId })).body, attempt.body)
+  const reopened = await h.invariant()
+  const balance = (state, order) => state.salesOrders.find(o => o.id === order.id).reservation.map(l => [l.reserved, l.short])
+  assert.deepEqual(balance(reopened, confirmed), [['4', '4']])
+  assert.deepEqual(balance(reopened, other), [['1', '0']])
+  assert.deepEqual(reopened.movements.filter(m => m.kind === 'shipment').map(m => [m.lotId, m.quantity]), [[job.outputs[1].lotId, '-2']])
+
+  const cancel = { orderId: other.id, version: other.version, lineId: other.lines[0].id, quantity: '1',
+    customerApproval: { name: 'synthetic-larder-814 customer', reference: 'synthetic-larder-814 confirmed quantity', approvedOn: other.createdAt.slice(0, 10) } }
+  await h.command('so.cancelLine', cancel, { error: 'PICKED_COMMITMENT' })
+  await h.command('shipment.unpick', { shipmentId: held.id, version: held.version, reason: 'Board put back before dispatch' })
+  assert.equal(avail(await h.state(), w.board.id).available, '0')
+  const cancelled = await h.command('so.cancelLine', cancel)
+  assert.deepEqual(cancelled.reservation, [{ lineId: other.lines[0].id, reserved: '0', short: '0' }])
+  assert.equal(avail(await h.state(), w.board.id).available, '1')
+  await h.command('so.reserve', { orderId: confirmed.id })
+  const final = await h.invariant()
+  assert.deepEqual(balance(final, confirmed), [['5', '3']])
+  assert.deepEqual([avail(final, w.board.id).onHand, avail(final, w.board.id).available], ['5', '0'])
 }]
 
 const checkReservationsAreAtomicCompetingOrdersNeverConsume = ['LARDER-005 reservations are atomic: competing orders never consume the same stock', async t => {

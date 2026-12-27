@@ -1,6 +1,6 @@
 // Reviewed sales reservation splits. Physical movements and commercial terms
 // stay with their existing doors; approval never implies a customer date change.
-import { open } from './availability'
+import { open, orderReservations } from './availability'
 import { decimal, format, max, min, times } from './decimal'
 import { bump, fresh, get, list, row, text, type Context, type Row } from './model'
 import { fail, forbidden } from './problem'
@@ -69,7 +69,7 @@ export function salesAllocation(c: Context, type: string, p: any): Row | undefin
   }
   for (const id of new Set<string>(preview.effects.map((e: any) => e.orderId))) {
     const order = get(c.s, 'salesOrders', id)
-    bump(order, { allocationApprovalIds: [...(order.allocationApprovalIds ?? []), preview.id], reservation: order.lines.map((l: any) => ({ lineId: l.id, reserved: format(reservedQuantity(c.s, order.id, l.id)), short: format(max(0n, open(l) - reservedQuantity(c.s, order.id, l.id))) })) })
+    bump(order, { allocationApprovalIds: [...(order.allocationApprovalIds ?? []), preview.id], reservation: orderReservations(c.s, order) })
   }
   return bump(preview, { status: 'approved', approvedBy: c.actor.id, approvedAt: c.now, approvalReason: reason })
 }

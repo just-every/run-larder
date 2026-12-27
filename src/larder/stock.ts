@@ -6,7 +6,7 @@ import { lotRecalls, workRecalls, recallReason } from './recall-policy'
 import { requireCatalogLot } from './catalog-fields'
 import { isSerial, requireSerialUnit } from './serials'
 import { blockedQuantity, fefoOrder, lotBlock, utcToday } from './lot-dates'
-import { decimal, divide, format, min, times } from './decimal'
+import { decimal, divide, format, max, min, times } from './decimal'
 import { fail } from './problem'
 import { get, newId, type Context, type Movement, type Reservation, type State } from './model'
 
@@ -40,6 +40,20 @@ export function reservedFor(s: State, demandId: string, lineId?: string) {
 
 export const reservedQuantity = (s: State, demandId: string, lineId: string) => reservedFor(s, demandId, lineId).reduce((n, r) => n + r.quantity, 0n)
 
+// Reservations protect the whole shelf. A pick also commits specific units
+// on that shelf until the parcel ships or the pick is undone.
+export function pickedByLot(s: State, itemId: string, locationId: string, exceptShipmentId?: string) {
+  const picked = new Map<string, bigint>()
+  for (const parcel of s.shipments) {
+    if (parcel.id === exceptShipmentId || !['picked', 'packed'].includes(parcel.status)) continue
+    for (const line of parcel.lines) if (line.itemId === itemId && line.locationId === locationId) {
+      const lot = line.lotId ?? ''
+      picked.set(lot, (picked.get(lot) ?? 0n) + decimal(line.quantity))
+    }
+  }
+  return picked
+}
+
 // Weighted average cost of what is on hand (both statuses); the last inbound
 // cost when nothing is on hand.
 export function averageCost(s: State, itemId: string): bigint {
@@ -62,6 +76,8 @@ function recoveryCost(s: State, lotId: string) {
   const source = s.movements.find(m => m.lotId === lotId && ['repair-output', 'recovered-component', 'subcontract-output', 'output'].includes(m.kind))
   return source ? valuedRate(s, source) : undefined
 }
+
+const usesStock = ['shipment', 'issue', 'transfer']
 
 export function move(c: Context, x: MoveInput): Movement {
   get(c.s, 'locations', x.locationId, 'location')
@@ -88,6 +104,12 @@ export function move(c: Context, x: MoveInput): Movement {
     }
     const lotBalance = balance(c.s, x.itemId, x.locationId, x.status, lotId)
     if (lotBalance + x.quantity < 0n) fail('INSUFFICIENT_STOCK', 'Not enough stock at that location for this movement.', { itemId: x.itemId, locationId: x.locationId, status: x.status, lotId, onHand: format(lotBalance), needed: format(-x.quantity) })
+    // An inbound correction goes straight through move(), even when other
+    // lots on the shelf would cover the total reservation.
+    if (x.status === 'available' && (x.reversesId || usesStock.includes(x.kind))) {
+      const picked = pickedByLot(c.s, x.itemId, x.locationId, x.kind === 'shipment' ? x.documentId : undefined).get(lotId) ?? 0n
+      if (lotBalance + x.quantity < picked) fail('RESERVED_STOCK', 'That quantity includes units already picked or packed. Choose another lot or undo the pick first.', { itemId: x.itemId, locationId: x.locationId, lotId, picked: format(picked) })
+    }
     if (x.status === 'available' && balance(c.s, x.itemId, x.locationId) + x.quantity < reservedAt(c.s, x.itemId, x.locationId))
       fail('RESERVED_STOCK', 'That stock is reserved for orders or work. Release or use the reservation first.', { itemId: x.itemId, locationId: x.locationId, reserved: format(reservedAt(c.s, x.itemId, x.locationId)) })
   }
@@ -105,27 +127,30 @@ export function move(c: Context, x: MoveInput): Movement {
 // stock first, then from lots first-expiry-first-out, posting one movement per
 // lot. Shipments, issues and transfers never use available stock in an expired
 // or retest-due lot; counts still record it.
-const usesStock = ['shipment', 'issue', 'transfer']
 export function withdraw(c: Context, x: Omit<MoveInput, 'lotId'> & { lotId?: string }): Movement[] {
   // A person names each serial they take; stock never chooses one for them.
   if (!x.lotId && isSerial(c.s.items.find(i => i.id === x.itemId))) return [move(c, { ...x, lotId: '' })]
-  const today = c.now.slice(0, 10), blocked = (lotId: string) => x.status === 'available' && usesStock.includes(x.kind) ? lotBlock(c.s.lots.find(l => l.id === lotId), today) : ''
+  const today = c.now.slice(0, 10), using = x.status === 'available' && usesStock.includes(x.kind)
+  const blocked = (lotId: string) => using ? lotBlock(c.s.lots.find(l => l.id === lotId), today) : ''
   if (x.lotId !== undefined && x.lotId !== '') {
     if (blocked(x.lotId)) fail('LOT_BLOCKED', `Lot ${c.s.lots.find(l => l.id === x.lotId)?.code} ${blocked(x.lotId)} and cannot be used until an owner or manager records its disposition.`, { lotId: x.lotId })
     return [move(c, x)]
   }
   const need = -x.quantity
   if (need <= 0n) return [move(c, { ...x, lotId: '' })]
+  const picked = using ? pickedByLot(c.s, x.itemId, x.locationId, x.kind === 'shipment' ? x.documentId : undefined) : new Map<string, bigint>()
+  const unpicked = (lot: string) => max(0n, balance(c.s, x.itemId, x.locationId, x.status, lot) - (picked.get(lot) ?? 0n))
   const present = [...new Set(c.s.movements.filter(m => m.itemId === x.itemId && m.locationId === x.locationId && m.status === x.status).map(m => m.lotId))]
   const lots = [...(present.includes('') ? [''] : []), ...fefoOrder(c.s, present.filter(lot => lot !== '' && !blocked(lot)))]
-  const total = lots.reduce((n, lot) => n + balance(c.s, x.itemId, x.locationId, x.status, lot), 0n)
+  const total = lots.reduce((n, lot) => n + unpicked(lot), 0n)
   if (total < need && present.some(lot => lot && blocked(lot))) fail('LOT_BLOCKED', 'Only expired or retest-due lots cover the rest; an owner or manager records their disposition first.', { itemId: x.itemId, locationId: x.locationId, usable: format(total), needed: format(need) })
+  if (total < need && picked.size) fail('RESERVED_STOCK', 'There is not enough unpicked stock at this location.')
   if (total < need) return [move(c, { ...x, lotId: '' })]
   const out: Movement[] = []
   let left = need
   for (const lot of lots) {
     if (left === 0n) break
-    const have = balance(c.s, x.itemId, x.locationId, x.status, lot)
+    const have = unpicked(lot)
     if (have <= 0n) continue
     const take = min(have, left)
     out.push(move(c, { ...x, lotId: lot, quantity: -take }))

@@ -2,7 +2,7 @@
 import { can, itemName, locationName, personName, rows, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Card, Chip, Choose, Field, Form, Table, fileBase64, options, text } from './controls'
-import { day, qty } from './format'
+import { day, positive, qty } from './format'
 
 // Manufacture, expiry, retest, supplier shelf life and storage for one new lot.
 export function LotDateFields({ prefix, manufactured = true }: { prefix: string; manufactured?: boolean }) {
@@ -48,12 +48,12 @@ export function LotExpiry({ larder }: { larder: Larder }) {
 }
 
 // The FEFO proposal for one reservation and the lot chooser the pick sends.
-export function FefoPick({ s, orderId, reservation }: { s: LarderState; orderId: string; reservation: Rec }) {
+export function FefoPick({ s, orderId, reservation, label }: { s: LarderState; orderId: string; reservation: Rec; label: string }) {
   const plan = (s.fefoPlans ?? []).find((p: Rec) => p.orderId === orderId && p.lineId === reservation.lineId && p.locationId === reservation.locationId)
   if (!plan) return null
-  return <div className="wide fefo-proposal" aria-label={`FEFO for ${itemName(s, reservation.itemId)}`}>
+  return <div className="wide fefo-proposal" aria-label={`FEFO for ${label}`}>
     <p className="muted">First expiry first out for shipping {day(plan.on)}{plan.minShelfLifeDays !== null && `; the customer needs ${plan.minShelfLifeDays} days of shelf life`}.</p>
-    <Table head={['Lot', 'Expires', 'Shelf life left', 'Available', 'Eligible']} numeric={[3]}>{plan.lots.map((x: Rec) => <tr key={x.lotId || 'unlotted'}><td>{x.code || 'Unlotted'}</td><td>{x.expiresOn ? day(x.expiresOn) : '—'}</td><td>{x.remainingDays === null ? 'no expiry' : `${x.remainingDays} days`}</td><td className="num">{qty(x.quantity)}</td><td>{x.eligible ? <Chip tone="good">Eligible</Chip> : <Chip tone="bad">{x.reason}</Chip>}</td></tr>)}</Table>
-    <Choose label={`Lot for ${itemName(s, reservation.itemId)}`} name={`lot.${reservation.id}`} required={false} options={[{ value: 'fefo', label: 'First eligible to expire (FEFO)' }, ...plan.lots.filter((x: Rec) => x.eligible && x.lotId).map((x: Rec) => ({ value: x.lotId, label: `Lot ${x.code}` }))]} defaultValue="fefo" />
+    <Table head={['Lot', 'Expires', 'Shelf life left', 'Unpicked', 'Eligible']} numeric={[3]}>{plan.lots.map((x: Rec) => <tr key={x.lotId || 'unlotted'}><td>{x.code || 'Unlotted'}</td><td>{x.expiresOn ? day(x.expiresOn) : '—'}</td><td>{x.remainingDays === null ? 'no expiry' : `${x.remainingDays} days`}</td><td className="num">{qty(x.unpicked)}</td><td>{x.eligible ? <Chip tone="good">Eligible</Chip> : <Chip tone="bad">{x.reason}</Chip>}</td></tr>)}</Table>
+    <Choose label={`Lot for ${label}`} name={`lot.${reservation.id}`} required={false} options={[{ value: 'fefo', label: 'First eligible to expire (FEFO)' }, ...plan.lots.filter((x: Rec) => x.eligible && x.lotId && positive(x.unpicked)).map((x: Rec) => ({ value: x.lotId, label: `Lot ${x.code}` }))]} defaultValue="fefo" />
   </div>
 }

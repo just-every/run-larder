@@ -4,9 +4,15 @@ Record opening stock, move it between shelves, count it, and correct mistakes wi
 
 ## How Larder counts stock
 
-Every quantity on **Stock** is the sum of its recorded movements: receipts, shipments, issues, output, transfers, counts and corrections. Nothing is typed over. Stock is kept by item, location, lot and status (available or quarantine), and the database refuses any movement that would take a shelf below zero or leave reserved stock larger than what is there.
+On-hand stock is the sum of recorded movements including receipts, shipments, issues, output, transfers, counts and corrections. Nothing is typed over. Stock is kept by item, location, lot and status (available or quarantine), and the database refuses any movement that would take a shelf below zero or leave reserved stock larger than what is there.
 
-**By item** shows each item's on hand, reserved, available, quarantine, expected and still-to-promise figures. **By location** shows what sits on each shelf, by lot.
+Start with **By item** when taking a new order.
+
+- **Free now** is on hand less expired or retest-blocked stock and reservations. Quarantine is listed separately. Picking and packing keep units on hand and reserved until shipment. If a lot expires while reserved, a negative balance shows how much usable stock is missing.
+- **Spare now** is the free quantity left after allowing for **Unreserved demand** from confirmed orders and released work. If demand exceeds free stock, nothing is spare.
+- **Projected balance** adds expected purchases and production to free stock and subtracts unreserved demand. A positive balance can depend on work finishing later. Check the dates on the [order](orders.md), any safety stock target and the lot's eligibility before committing.
+
+**By location** shows physical quantities by shelf and lot. A lot marked **Available** may already be reserved. To check a handover, reopen the order and compare what is left to pick, picked and packed with its reservation. Only shipping takes stock off the shelf.
 
 ## Opening stock
 
@@ -39,3 +45,5 @@ Printing and scanning these codes require access to every location in the lot or
 ## Correcting a mistake
 
 **Correct a recorded movement** reverses a receipt, transfer, opening count, count adjustment or return by posting its exact opposite, pointing back to the original. The original stays in the record. If later work already uses that stock (it was shipped, issued or reserved), the reversal is refused: reverse the later work first, newest first.
+
+Other lots on the same shelf cannot replace units already picked or packed from a particular lot. If a transfer needs correcting before dispatch, put the affected units back and record **Undo pick** on the order first. The reservation stays on that shelf. Check that enough stock will remain to cover it.

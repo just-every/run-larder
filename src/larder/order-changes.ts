@@ -1,7 +1,7 @@
 // Human-reviewed amendments preserve issued documents and production spend.
 import { attach } from './attachments'
 import { amendmentTerms, commercialClassification, reviewedAmendment } from './commercial-classification'
-import { open } from './availability'
+import { open, orderReservations } from './availability'
 import { decimal, format, max, min } from './decimal'
 import { changeImpact } from './order-change-impact'
 import { fail } from './problem'
@@ -23,6 +23,7 @@ export function trimOrderReservations(c: Context, order: Row) {
     if (excess) fail('PICKED_COMMITMENT', 'Undo the picked or packed shipment before reducing its reserved quantity.')
   }
   c.s.reservations = c.s.reservations.filter(reservation => reservation.quantity > 0n)
+  order.reservation = orderReservations(c.s, order)
 }
 
 function changedOrder(c: Context, order: Row, p: any): Row {

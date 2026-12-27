@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from 'react'
 import { byId, can, itemName, type LarderState, type Rec } from './api'
 import type { Larder } from './app'
 import { Chip, Choose, Field, Form, text } from './controls'
-import { day, qty, words } from './format'
+import { day, minus, positive, qty, words } from './format'
 
 type Kind = 'sales' | 'work'
 type Supply = { kind: 'stock' | 'reservation' | 'purchase' | 'work'; documentId: string; reference: string; date: string; quantity: string }
@@ -71,14 +71,25 @@ function SupplyReferences({ supplies }: { supplies: Supply[] }) {
 }
 
 function StatusSummary({ material, production: product, supplies }: { material: string; production: string; supplies: Supply[] }) {
-  return <><Chip tone={material === 'In stock' ? 'good' : material === 'Expected' ? 'info' : 'warn'}>{material}</Chip> <Chip>{words(product)}</Chip>{material === 'Expected' && <SupplyReferences supplies={supplies} />}</>
+  return <>Materials <Chip tone={material === 'In stock' ? 'good' : material === 'Expected' ? 'info' : 'warn'}>{material}</Chip> <Chip>{words(product)}</Chip><SupplyReferences supplies={supplies} /></>
+}
+
+// A make item's ingredients can be in stock while its finished units are still due.
+export function SalesLineSupply({ s, orderId, lineId }: { s: LarderState; orderId: string; lineId: string }) {
+  const orders: OrderStatus[] = Array.isArray(s.orderStatuses?.sales) ? s.orderStatuses.sales : []
+  const line = orders.find(o => o.id === orderId)?.lines.find(l => l.id === lineId)
+  if (!line || !positive(minus(line.required, line.available))) return null
+  return <p className="muted">At this rank, stock covers {qty(line.available)} of {qty(line.required)}.
+    {line.supplies.filter(x => x.kind === 'work' || x.kind === 'purchase').map((x, i) =>
+      <span key={i}> {qty(x.quantity)} planned from {x.reference} · {day(x.date)}.</span>)}
+  </p>
 }
 
 function LineStatus({ line, s }: { line: StatusLine; s: LarderState }) {
   return <div>
     <strong>{itemName(s, line.itemId)}</strong><br />
     <StatusSummary material={line.ingredientStatus} production={line.productionStatus} supplies={suppliesOf(line)} />
-    <small>Required {qty(line.required)} · Available {qty(line.available)} · Missing {qty(line.missing)}</small>
+    <small>Required {qty(line.required)} · Covered by stock {qty(line.available)} · Missing after planned supply and materials {qty(line.missing)}</small>
     {(line.ingredients ?? []).map((ingredient, index) => <LineStatus key={`${ingredient.id}:${index}`} line={ingredient} s={s} />)}
     {(line.supplyingWork ?? []).map(work => {
       const supply = line.supplies.find(source => source.kind === 'work' && source.documentId === work.documentId)
