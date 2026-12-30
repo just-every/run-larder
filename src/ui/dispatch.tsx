@@ -15,7 +15,9 @@ export function Dispatch({ larder, onSignOut }: { larder: Larder; onSignOut: () 
     const readiness = operationReadiness(s, w, step)
     const rank = s.orderStatuses?.work?.find((r: any) => r.id === w.id)?.rank
     return { w, step, task, readiness, rank }
-  })).sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || String(a.w.requiredBy).localeCompare(String(b.w.requiredBy)) || a.w.id.localeCompare(b.w.id) || a.step.sequence - b.step.sequence)
+  // Equal jobs follow the order that allocates material (order-status.ts): the older job comes first.
+  })).sort((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity) || String(a.w.requiredBy).localeCompare(String(b.w.requiredBy)) ||
+    (a.w.createdAt ?? '').localeCompare(b.w.createdAt ?? '') || a.w.id.localeCompare(b.w.id) || a.step.sequence - b.step.sequence)
   const selected = all.filter(({ task }) => scope === 'all' && supervisor || task.assignment?.operatorId === s.actor.id)
   const list = selected.filter(({ task, readiness }) => filter === 'all' || filter === 'ready' && task.status === 'pending' && readiness.reasons.length === 0 || filter === 'blocked' && task.status === 'pending' && readiness.reasons.length > 0 || filter === task.status)
   return <div className="dispatch page">

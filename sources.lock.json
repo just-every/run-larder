@@ -209,7 +209,7 @@
       "executable": false
     },
     "API.md": {
-      "sha256": "6756bd5206ddaae8717f7870169ee31b4c2a5f0745e7d7b3c0b99db09700aa00",
+      "sha256": "9e8145c5b913d2e6713a4c4a668d540f47ee40cb645dea21ef704a1a132c14c6",
       "executable": false
     },
     "base-copies.json": {
@@ -5237,7 +5237,7 @@
       "executable": false
     },
     "src/ui/dispatch.tsx": {
-      "sha256": "97c7ac736836f71a9194b4f459b6735547c340cf97da530d3f1bcc0f123e21cf",
+      "sha256": "2a7e66ea796f221a5bf300865306446a50fb5ec22099d452e5d60325566cbd78",
       "executable": false
     },
     "src/ui/document-preview.tsx": {

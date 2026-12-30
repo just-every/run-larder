@@ -459,7 +459,7 @@ Lot `dates` are `{manufacturedOn?, expiresOn?, retestOn?, supplierShelfLifeDays?
 
 ## Assigned shop-floor dispatch (FLOOR-001)
 
-State includes `dispatch` with each released operation’s assigned person, live start gates, readiness and as-of time. The Make & buy → Shop-floor dispatch screen shows the same checks and the pinned instructions/drawings.
+State includes `dispatch` with each released operation’s assigned person, live start gates, readiness and as-of time. The Make & buy → Shop-floor dispatch screen shows the same checks and the pinned instructions/drawings. It lists jobs in the order that allocates material: rank, needed date, then the older job first.
 
 `wo.operation.assign {workOrderId,version,sequence,operatorId}` is owner/manager-only and checks an active operator/production/manager/owner target in the handler and atomic transaction. Every new start requires that assignment plus `{workCentre,station,reason}`. Completion requires the same assigned starter and `{reason}`. Existing pause/resume record the task’s station and equipment as well as the named operator/reason. These commands never post stock/output. An older active task without assignment requires an explicit manager assignment to its recorded starter with `reason`; the absent historical station remains not recorded. Native shared-station sign-out revokes the session; the next operator uses their own native sign-in.
 
