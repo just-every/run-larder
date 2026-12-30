@@ -124,6 +124,35 @@ test('FLOOR-001 dispatch two jobs, deny blocked work, execute named station reas
       expect(end.operationStates[0].startedBy).toBe(ids[0]); expect(end.operationStates[0].completedBy).toBe(ids[0]); expect(end.output).toBe('0'); expect(end.scrap).toBe('0')
     } finally { await Promise.all(contexts.map(context => context.close())) }
   }
+
+  // Material for one of two jobs with equal rank and due date goes to the older, so the queue starts with it too.
+  const rod = await command(page, 'item.save', { sku: `DISPATCH-ROD-${suffix}`, name: `Steel rod ${suffix}`, kind: 'buy', baseUnit: 'each' })
+  const bracket = await command(page, 'item.save', { sku: `DISPATCH-BRACKET-${suffix}`, name: `Shelf bracket ${suffix}`, kind: 'make', baseUnit: 'each' })
+  await command(page, 'opening.record', { locationId: location.id, countedOn: today, countedBy: 'Olive', valuationBasis: 'supplier-invoice', evidence: { name: 'rods.txt', contentType: 'text/plain', base64: Buffer.from('Counted 2 steel rods').toString('base64') }, lines: [{ itemId: rod.id, quantity: '2', unitCost: '3' }] })
+  await command(page, 'bom.revise', { itemId: bracket.id, components: [{ itemId: rod.id, quantity: '1' }], routing: ['Cut rod', 'Weld bracket'].map(name => ({ name, workCentre: `Weld bay ${suffix}`, minutes: 5, instructions: 'Follow the drawing.' })) })
+  // Record IDs are random: draft until a newer job sorts first by ID, the order that must not decide the queue.
+  const drafts: any[] = []
+  let pair: any[] | undefined
+  while (!pair) {
+    const next = await command(page, 'wo.draft', { itemId: bracket.id, quantity: '2', requiredBy: today, reason: `Equal rank ${drafts.length + 1}` })
+    const earlier = drafts.find(draft => draft.id > next.id)
+    if (earlier) pair = [earlier, next]
+    drafts.push(next)
+  }
+  for (const draft of pair) {
+    const work = await command(page, 'wo.release', { workOrderId: draft.id, version: draft.version })
+    await command(page, 'order.rank', { kind: 'work', orderId: work.id, version: work.version, rank: 3 })
+  }
+  const saved = await state(page), [older, newer] = pair.map(({ id }) => saved.workOrders.find((w: any) => w.id === id))
+  expect([older.rank, older.requiredBy]).toEqual([newer.rank, newer.requiredBy]); expect(older.createdAt < newer.createdAt).toBe(true)
+  expect([older, newer].map(({ id }) => saved.orderStatuses.work.find((r: any) => r.id === id).ingredientStatus)).toEqual(['In stock', 'Not available'])
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 1000 }); await open(page)
+    await page.getByLabel('Dispatch assignments', { exact: true }).selectOption('all')
+    const queue = page.locator('section.card').getByRole('heading', { name: new RegExp(`^(${older.reference}|${newer.reference}) · `) })
+    await expect(queue).toHaveText([older, newer].flatMap(({ reference }) => ['Cut rod', 'Weld bracket'].map(name => `${reference} · ${name}`)))
+    await shot(page, 'equal-rank-older-first')
+  }
 })
 
 test('CAP-003 configure and execute material, transfer, overlap and QC dependencies through tablet dispatch at 1440/390', async ({ page }) => {
