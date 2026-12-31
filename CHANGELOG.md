@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.10 (31 Dec 2026)
+
+- In Make & buy → Shop-floor dispatch, jobs with the same rank and due date now appear oldest first, matching material allocation. Rank and due date still take priority. This display change leaves stock and existing reservations untouched.
+- Back up v0.1.9 and rehearse on an isolated copy. Preserve settings, branding, first-run content, pairing and applied migrations. Merge v0.1.10 and run rer 0.2.239 install and setup. No new migrations are required. Check tied jobs in Dispatch against material availability.
+- To undo this update from v0.1.9, stop writes and test the signed v0.1.9 code with a copy of the current data and settings. Check jobs and stock before switching back. Tied jobs will again sort by record ID. A backup restore can lose later work. Restore only at the backup version into an empty installation. Carry forward later unexpired Business access denials or keep Business bearer access closed until they expire. Never restore installer grants.
+
 ## 0.1.9 (18 Dec 2026)
 
 - On wide screens the menu labels its groups: Planning (Today, Orders, Schedule), Operations (Stock, Make & buy, Handoff) and Workspace (Settings).
