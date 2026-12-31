@@ -1,16 +1,21 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
+import { type startDev, withFreshInstallation } from './runtime.mjs'
+
 const origin = process.env.LARDER_BASE_URL || 'http://127.0.0.1:8787'
 const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
+const commandUrl = (page: Page) => new URL('/api/larder/commands', page.url())
 async function command(page: Page, type: string, payload: object) {
-  const r = await page.request.post(origin + '/api/larder/commands', { headers: { Origin: origin }, data: { commandId: crypto.randomUUID(), type, payload } })
+  const url = commandUrl(page)
+  const r = await page.request.post(url.href, { headers: { Origin: url.origin }, data: { commandId: crypto.randomUUID(), type, payload } })
   const b = await r.json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); return b.result
 }
 async function settled(page: Page) { await expect(page.locator('main')).toHaveAttribute('aria-busy', 'false'); await expect(page.getByRole('alert')).toHaveCount(0) }
 const form = (region: Locator, button: string) => region.locator('form').filter({ has: region.page().getByRole('button', { name: button, exact: true }) })
 async function save(page: Page, f: Locator, button: string) {
-  const reply = page.waitForResponse(r => r.url() === origin + '/api/larder/commands' && r.request().method() === 'POST')
+  const url = commandUrl(page)
+  const reply = page.waitForResponse(r => r.url() === url.href && r.request().method() === 'POST')
   await f.getByRole('button', { name: button, exact: true }).click(); const b = await (await reply).json(); expect(b.ok, JSON.stringify(b.error)).toBe(true); await settled(page)
 }
 async function shot(page: Page, region: Locator, name: string) {
@@ -69,9 +74,14 @@ test('AUTO-001 LARDER-013 assign, evidence, in-app escalation and source-cleared
   }
 })
 
-test('AUTO-002 Today configures, displays and snoozes in-app alerts', async ({ page }) => {
-  if (!process.env.LARDER_OPEN) throw new Error('Private local owner entry required.')
-  await page.goto(process.env.LARDER_OPEN); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
+// The scheduler can record alerts for overdue purchases created by later
+// journeys. Those writes invalidate reviews that require unchanged inputs.
+const isolatedAlerts = test.extend<{ alertRuntime: Awaited<ReturnType<typeof startDev>> }>({
+  alertRuntime: [async ({}, use) => withFreshInstallation(process.cwd(), use), { timeout: 600_000 }],
+})
+
+isolatedAlerts('AUTO-002 Today configures, displays and snoozes in-app alerts', async ({ page, alertRuntime: { origin, entry } }) => {
+  await page.goto(entry); await page.waitForURL(u => ['/app', '/setup'].includes(u.pathname))
   if (new URL(page.url()).pathname === '/setup') { await page.getByRole('checkbox').check(); await page.getByRole('button', { name: 'Finish setup', exact: true }).click(); await page.waitForURL(u => u.pathname === '/app') }
   await page.setViewportSize({ width: 1440, height: 1000 })
   await settled(page)
